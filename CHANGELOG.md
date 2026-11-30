@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Bug Fixes
+
+- The **Clinical Workspace** view showed nothing below its top-level folders on SAS Clinical Acceleration servers whose repository service is 1.23, such as SAS Viya stable 2026.11, which ships it with the 1.24 web app. Creating a folder below the top level failed too. The extension put workspace paths into the URL (`items/<path>`), a form the 1.23 service doesn't know, and the server answered with a 404 "No static resource". The extension now falls back to the `path` query parameter (`items?path=<path>`) on that error and keeps using it for the server. This covers listing folders, reading file details, saving, creating folders, renaming and uploading
+
 ## 1.3.1 - 2026-11-27
 
 Still based on SAS Extension for VS Code 1.21.0 (tag v1.21.0).

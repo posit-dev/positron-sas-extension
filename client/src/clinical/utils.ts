@@ -452,15 +452,36 @@ export const encodePath = (path: string): string =>
 const withSlash = (path: string): string =>
   path.startsWith("/") ? path : `/${path}`;
 
+/**
+ * How a workspace path goes into `items` and `folders` URLs.
+ *
+ * - `segments`: as path segments (`items/Acme/a.sas`), what SAS Clinical
+ *   Acceleration's own web app sends from repository service 1.24 on.
+ * - `query`: as the `path` query parameter (`items?path=/Acme/a.sas`). The
+ *   1.23 service only knows this form; it answers the segment form with a
+ *   routing 404 (see `isMissingRouteError`). Some releases ship the 1.24 app
+ *   with the 1.23 service, so both must work.
+ *
+ * The root is the same URL either way (the collection itself).
+ */
+export type WorkspacePathStyle = "segments" | "query";
+
+const queryString = (query: Record<string, string | boolean>): string =>
+  new URLSearchParams(
+    Object.entries(query).map(([k, v]) => [k, String(v)]),
+  ).toString();
+
 /** `items` URL of a workspace path; the root is the empty path. */
 export function buildWorkspaceItemsUrl(
   path: string | undefined,
   query: Record<string, string | boolean> = {},
+  style: WorkspacePathStyle = "segments",
 ): string {
   const root = !path || path === "/";
-  const params = new URLSearchParams(
-    Object.entries(query).map(([k, v]) => [k, String(v)]),
-  ).toString();
+  if (style === "query" && !root) {
+    return `${WORKSPACE_ITEMS}?${queryString({ path: withSlash(path), ...query })}`;
+  }
+  const params = queryString(query);
   return `${WORKSPACE_ITEMS}${root ? "" : encodePath(withSlash(path))}${params ? `?${params}` : ""}`;
 }
 
@@ -468,9 +489,42 @@ export function buildWorkspaceItemsUrl(
 export function buildWorkspaceFolderUrl(
   parentPath: string,
   name: string,
+  style: WorkspacePathStyle = "segments",
 ): string {
   const root = !parentPath || parentPath === "/";
+  if (style === "query" && !root) {
+    return `${WORKSPACE_FOLDERS}?${queryString({ path: withSlash(parentPath), name })}`;
+  }
   return `${WORKSPACE_FOLDERS}${root ? "" : encodePath(withSlash(parentPath))}?name=${encodeURIComponent(name)}`;
+}
+
+/**
+ * Whether a request failed because the server has no such route, rather than
+ * no such item: Spring's "No static resource" 404. A missing workspace item
+ * is a different 404 ("No resource with the identifier ...").
+ */
+export function isMissingRouteError(error: unknown): boolean {
+  if (typeof error !== "object" || error === null || !("response" in error)) {
+    return false;
+  }
+  const response: unknown = error.response;
+  if (
+    typeof response !== "object" ||
+    response === null ||
+    !("status" in response) ||
+    response.status !== 404 ||
+    !("data" in response)
+  ) {
+    return false;
+  }
+  const data: unknown = response.data;
+  const text =
+    typeof data === "string"
+      ? data
+      : typeof data === "object" && data !== null && "details" in data
+        ? JSON.stringify(data.details)
+        : "";
+  return text.includes("No static resource");
 }
 
 /** Path of `name` inside the workspace folder `parentPath`. */

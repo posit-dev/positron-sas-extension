@@ -228,6 +228,122 @@ describe("Clinical WorkspaceModel", () => {
     });
   });
 
+  // Repository service 1.23 has no `items/<path>` route: Spring answers 404
+  // "No static resource". It takes the path as a query parameter instead.
+  describe("servers that take the path as a query parameter", () => {
+    const missingRoute = (path: string) =>
+      Object.assign(new Error("Request failed with status code 404"), {
+        isAxiosError: true,
+        response: {
+          status: 404,
+          data: {
+            details: [
+              `No static resource workspaces/@currentUser/items${path}.`,
+            ],
+            errorCode: 0,
+            httpStatusCode: 404,
+            message: "Not Found",
+          },
+        },
+      });
+
+    it("lists a folder with ?path= after a routing 404, then keeps that form", async () => {
+      connection.get
+        .withArgs(`${WS}/items/Acme/Study1?includeSynchronizationInfo=true`)
+        .rejects(missingRoute("/Acme/Study1"));
+      connection.get
+        .withArgs(
+          `${WS}/items?path=%2FAcme%2FStudy1&includeSynchronizationInfo=true`,
+        )
+        .resolves({ data: { items: [file] } });
+      connection.get
+        .withArgs(`${WS}/items?path=%2FAcme&includeSynchronizationInfo=true`)
+        .resolves({ data: { items: [folder] } });
+
+      const children = await model.getChildren(folder);
+      expect(children.map((c) => c.name)).to.deep.equal(["adsl.sas"]);
+      // The retry asks for a collection too.
+      expect(connection.get.secondCall.args[1]?.headers?.Accept).to.equal(
+        "application/vnd.sas.collection+json",
+      );
+
+      // Later requests go straight to the query form.
+      await model.getChildren({ ...folder, path: "/Acme" });
+      expect(connection.get.callCount).to.equal(3);
+      expect(connection.get.thirdCall.args[0]).to.equal(
+        `${WS}/items?path=%2FAcme&includeSynchronizationInfo=true`,
+      );
+    });
+
+    it("does not retry when the item itself is missing", async () => {
+      const missingItem = Object.assign(new Error("404"), {
+        isAxiosError: true,
+        response: {
+          status: 404,
+          data: {
+            details: ["Repository item was not found."],
+            errorCode: 145014,
+          },
+        },
+      });
+      connection.get.rejects(missingItem);
+      let caught: unknown;
+      try {
+        await model.getItem(file.path);
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).to.equal(missingItem);
+      expect(connection.get.callCount).to.equal(1);
+    });
+
+    it("resends a save with a fresh multipart body", async () => {
+      connection.put
+        .withArgs(`${WS}/items/Acme/Study1/adsl.sas?expand=false`)
+        .rejects(missingRoute("/Acme/Study1/adsl.sas"));
+      connection.put.resolves({ data: file });
+      await model.saveContent(file.path, new Uint8Array([1, 2, 3]));
+      expect(connection.put.callCount).to.equal(2);
+      const [url, body] = connection.put.secondCall.args;
+      expect(url).to.equal(
+        `${WS}/items?path=%2FAcme%2FStudy1%2Fadsl.sas&expand=false`,
+      );
+      expect(body).to.not.equal(connection.put.firstCall.args[1]);
+      const form = body instanceof FormData ? body : new FormData();
+      expect(form.get("file")).to.have.property("size", 3);
+    });
+
+    it("creates folders, renames and uploads with ?path=", async () => {
+      connection.post
+        .withArgs(`${WS}/folders/Acme?name=new%20folder`)
+        .rejects(missingRoute("/Acme"));
+      connection.post.resolves({ data: folder });
+      await model.createFolder("/Acme", "new folder");
+      expect(connection.post.secondCall.args[0]).to.equal(
+        `${WS}/folders?path=%2FAcme&name=new+folder`,
+      );
+
+      // Already switched: no second try in the segment form.
+      connection.post.resolves({ data: file });
+      await model.rename(file, "adsl2.sas");
+      expect(connection.post.thirdCall.args[0]).to.equal(
+        `${WS}/items?path=%2FAcme%2FStudy1%2Fadsl.sas&action=RENAME`,
+      );
+
+      batchFinishes();
+      await model.upload(
+        "/Acme",
+        "a.sas",
+        new Uint8Array([1]),
+        false,
+        () => false,
+      );
+      expect(connection.put.firstCall.args[0]).to.equal(
+        `${WS}/items?path=%2FAcme%2Fa.sas&expand=false&actionStatusId=act-1`,
+      );
+    });
+  });
+
   describe("batch actions", () => {
     it("copies the latest version of files and folders", async () => {
       batchFinishes();
