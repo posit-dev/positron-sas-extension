@@ -32,6 +32,7 @@ import {
   getNextVersion,
   getWorkspaceCheckoutState,
   isAvailable,
+  isMissingRouteError,
   isSameOrUnder,
   isVersionRow,
   isWorkspaceItem,
@@ -1133,6 +1134,63 @@ describe("workspace paths", () => {
     expect(buildWorkspaceFolderUrl("/", "top")).to.equal(
       "/clinicalRepository/workspaces/@currentUser/folders?name=top",
     );
+  });
+
+  it("puts the path into the query for 1.23 services", () => {
+    expect(
+      buildWorkspaceItemsUrl(
+        "/Acme/a b.sas",
+        { type: "FILE", includeSynchronizationInfo: true },
+        "query",
+      ),
+    ).to.equal(
+      "/clinicalRepository/workspaces/@currentUser/items?path=%2FAcme%2Fa+b.sas&type=FILE&includeSynchronizationInfo=true",
+    );
+    expect(buildWorkspaceItemsUrl("Acme", {}, "query")).to.equal(
+      "/clinicalRepository/workspaces/@currentUser/items?path=%2FAcme",
+    );
+    // The root is the collection itself in both styles.
+    expect(buildWorkspaceItemsUrl("/", {}, "query")).to.equal(
+      "/clinicalRepository/workspaces/@currentUser/items",
+    );
+    expect(
+      buildWorkspaceFolderUrl("/Acme/Study1", "new folder", "query"),
+    ).to.equal(
+      "/clinicalRepository/workspaces/@currentUser/folders?path=%2FAcme%2FStudy1&name=new+folder",
+    );
+    expect(buildWorkspaceFolderUrl("/", "top", "query")).to.equal(
+      "/clinicalRepository/workspaces/@currentUser/folders?name=top",
+    );
+  });
+
+  it("tells a missing route from a missing item", () => {
+    const notFound = (data: unknown) => ({ response: { status: 404, data } });
+    expect(
+      isMissingRouteError(
+        notFound({
+          details: ["No static resource workspaces/@currentUser/items/Acme."],
+          errorCode: 0,
+          httpStatusCode: 404,
+          message: "Not Found",
+        }),
+      ),
+    ).to.be.true;
+    expect(
+      isMissingRouteError(
+        notFound({
+          details: ["Repository item was not found."],
+          errorCode: 145014,
+          message: 'No resource with the identifier "Acme" was found.',
+        }),
+      ),
+    ).to.be.false;
+    expect(
+      isMissingRouteError({
+        response: { status: 400, data: { details: ["No static resource"] } },
+      }),
+    ).to.be.false;
+    expect(isMissingRouteError(new Error("No static resource"))).to.be.false;
+    expect(isMissingRouteError(undefined)).to.be.false;
   });
 
   it("joins a folder path and a name", () => {

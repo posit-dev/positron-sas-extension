@@ -19,9 +19,11 @@ import type {
   WorkspaceItem,
 } from "./types";
 import {
+  WorkspacePathStyle,
   buildWorkspaceFolderUrl,
   buildWorkspaceItemsUrl,
   collectPages,
+  isMissingRouteError,
   joinWorkspacePath,
 } from "./utils";
 
@@ -45,33 +47,69 @@ function assertActionSucceeded(status: ActionStatus): void {
  * It shares the connection (and sign-in) of the `RepositoryModel`.
  */
 export class WorkspaceModel {
+  /**
+   * How this server takes workspace paths. Starts with the current form and
+   * switches for good on the first routing 404 (see `WorkspacePathStyle`).
+   */
+  private pathStyle: WorkspacePathStyle = "segments";
+
   constructor(private readonly repository: RepositoryModel) {}
+
+  /**
+   * Send a request that has a workspace path in its URL, in the path style
+   * the server understands. `request` builds its URL (and any body) anew for
+   * each style it is called with.
+   */
+  private async withPathStyle<T>(
+    request: (style: WorkspacePathStyle) => Promise<T>,
+  ): Promise<T> {
+    if (this.pathStyle === "segments") {
+      try {
+        return await request("segments");
+      } catch (error) {
+        if (!isMissingRouteError(error)) {
+          throw error;
+        }
+        this.pathStyle = "query";
+      }
+    }
+    return request("query");
+  }
 
   async getChildren(
     item: WorkspaceItem | undefined,
     onTruncated?: (reason: string) => void,
   ): Promise<WorkspaceItem[]> {
     const connection = await this.repository.getConnection();
-    return collectPages<WorkspaceItem>(
-      async (url) =>
-        (
-          await connection.get<ResourceCollection<WorkspaceItem>>(url, {
-            headers: { Accept: COLLECTION_MEDIA_TYPE },
-          })
-        ).data,
-      buildWorkspaceItemsUrl(item?.path, { includeSynchronizationInfo: true }),
-      onTruncated,
+    return this.withPathStyle((style) =>
+      collectPages<WorkspaceItem>(
+        async (url) =>
+          (
+            await connection.get<ResourceCollection<WorkspaceItem>>(url, {
+              headers: { Accept: COLLECTION_MEDIA_TYPE },
+            })
+          ).data,
+        buildWorkspaceItemsUrl(
+          item?.path,
+          { includeSynchronizationInfo: true },
+          style,
+        ),
+        onTruncated,
+      ),
     );
   }
 
   /** A file with its size, modification time and synchronization state. */
   async getItem(path: string): Promise<WorkspaceItem> {
     const connection = await this.repository.getConnection();
-    const response = await connection.get<WorkspaceItem>(
-      buildWorkspaceItemsUrl(path, {
-        type: "FILE",
-        includeSynchronizationInfo: true,
-      }),
+    const response = await this.withPathStyle((style) =>
+      connection.get<WorkspaceItem>(
+        buildWorkspaceItemsUrl(
+          path,
+          { type: "FILE", includeSynchronizationInfo: true },
+          style,
+        ),
+      ),
     );
     return response.data;
   }
@@ -92,13 +130,15 @@ export class WorkspaceModel {
    */
   async saveContent(path: string, content: Uint8Array): Promise<WorkspaceItem> {
     const connection = await this.repository.getConnection();
-    const body = new FormData();
-    // slice() hands Blob a plain ArrayBuffer-backed copy.
-    body.append("file", new Blob([content.slice()]), baseName(path));
-    const response = await connection.put<WorkspaceItem>(
-      buildWorkspaceItemsUrl(path, { expand: false }),
-      body,
-    );
+    const response = await this.withPathStyle((style) => {
+      const body = new FormData();
+      // slice() hands Blob a plain ArrayBuffer-backed copy.
+      body.append("file", new Blob([content.slice()]), baseName(path));
+      return connection.put<WorkspaceItem>(
+        buildWorkspaceItemsUrl(path, { expand: false }, style),
+        body,
+      );
+    });
     return response.data;
   }
 
@@ -111,8 +151,10 @@ export class WorkspaceModel {
 
   async createFolder(parentPath: string, name: string): Promise<WorkspaceItem> {
     const connection = await this.repository.getConnection();
-    const response = await connection.post<WorkspaceItem>(
-      buildWorkspaceFolderUrl(parentPath, name),
+    const response = await this.withPathStyle((style) =>
+      connection.post<WorkspaceItem>(
+        buildWorkspaceFolderUrl(parentPath, name, style),
+      ),
     );
     return response.data;
   }
@@ -120,16 +162,18 @@ export class WorkspaceModel {
   /** Rename an item and return it as it is named now. */
   async rename(item: WorkspaceItem, name: string): Promise<WorkspaceItem> {
     const connection = await this.repository.getConnection();
-    const response = await connection.post<WorkspaceItem | undefined>(
-      buildWorkspaceItemsUrl(item.path, { action: "RENAME" }),
-      // The body is the new name as a JSON string.
-      JSON.stringify(name),
-      {
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
+    const response = await this.withPathStyle((style) =>
+      connection.post<WorkspaceItem | undefined>(
+        buildWorkspaceItemsUrl(item.path, { action: "RENAME" }, style),
+        // The body is the new name as a JSON string.
+        JSON.stringify(name),
+        {
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
         },
-      },
+      ),
     );
     const parent = item.path.slice(0, item.path.length - item.name.length);
     return {
@@ -278,18 +322,24 @@ export class WorkspaceModel {
       [filePath],
     );
     const connection = await this.repository.getConnection();
-    const body = new FormData();
-    body.append("file", new Blob([content.slice()]), name);
     const root = parentPath === "/" || parentPath === "";
-    await connection.put(
-      buildWorkspaceItemsUrl(expand ? parentPath : filePath, {
-        // A root can't be told from the items collection without `path`.
-        ...(expand && root ? { path: "/" } : {}),
-        expand,
-        actionStatusId: token,
-      }),
-      body,
-    );
+    await this.withPathStyle((style) => {
+      const body = new FormData();
+      body.append("file", new Blob([content.slice()]), name);
+      return connection.put(
+        buildWorkspaceItemsUrl(
+          expand ? parentPath : filePath,
+          {
+            // A root can't be told from the items collection without `path`.
+            ...(expand && root ? { path: "/" } : {}),
+            expand,
+            actionStatusId: token,
+          },
+          style,
+        ),
+        body,
+      );
+    });
     assertActionSucceeded(
       await this.repository.waitForAction(token, isCancelled),
     );
