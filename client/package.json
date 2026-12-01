@@ -9,25 +9,25 @@
     "vscode": "^1.95.0"
   },
   "dependencies": {
-    "ag-grid-community": "^36.1.0",
-    "ag-grid-react": "^36.1.0",
-    "axios": "^1.21.0",
+    "ag-grid-community": "^36.3.0",
+    "ag-grid-react": "^36.3.0",
+    "axios": "^1.21.1",
     "highlight.js": "^11.12.0",
     "iconv-lite": "^0.7.3",
     "katex": "^0.18.10",
-    "marked": "^18.1.2",
+    "marked": "^18.3.0",
     "marked-katex-extension": "^5.1.13",
     "media-typer": "^2.0.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "ssh2": "^1.17.0",
     "uuid": "^14.0.3",
-    "vscode-languageclient": "^11.0.0",
-    "zustand": "^5.0.16"
+    "vscode-languageclient": "^12.0.0",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@posit-dev/positron": "^0.2.13",
-    "@types/react": "^19.3.0",
+    "@posit-dev/positron": "^0.2.15",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@types/ssh2": "^1.15.6",
     "@types/uuid": "^11.0.0",
