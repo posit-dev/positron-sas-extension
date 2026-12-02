@@ -37,7 +37,8 @@ import {
   WORK_DIR_END_TAG,
   WORK_DIR_START_TAG,
 } from "./const";
-import { DEFAULT_SSH_PORT_NUMBER, findSasOnServer } from "./findSas";
+import { DEFAULT_SSH_PORT_NUMBER, sshUsername } from "./defaults";
+import { findSasOnServer } from "./findSas";
 import {
   DetachReason,
   PersistentChannel,
@@ -68,7 +69,8 @@ let sessionInstance: SSHSession;
 
 export interface Config extends BaseConfig {
   host: string;
-  username: string;
+  /** Default: the user name on this machine. */
+  username?: string;
   /** Without it, SAS is looked for on the server (see findSas.ts). */
   saspath?: string;
   /** Default: 22. */
@@ -91,6 +93,11 @@ export interface Config extends BaseConfig {
 interface SasStream {
   write(data: string | Buffer): unknown;
   close(): unknown;
+}
+
+/** The config with the user to sign in as, by default the local user. */
+function withUsername(c: Config | undefined): Config | undefined {
+  return c && { ...c, username: sshUsername(c) };
 }
 
 export function getSession(c: Config): Session {
@@ -143,7 +150,7 @@ export class SSHSession extends Session {
 
   constructor(c?: Config, client?: Client) {
     super();
-    this._config = c;
+    this._config = withUsername(c);
     this._conn = client;
     this._sessionReady = false;
     this._authHandler = new AuthHandler();
@@ -168,7 +175,7 @@ export class SSHSession extends Session {
   }
 
   set config(newValue: Config) {
-    this._config = newValue;
+    this._config = withUsername(newValue);
   }
 
   protected establishConnection = (): Promise<void> => {

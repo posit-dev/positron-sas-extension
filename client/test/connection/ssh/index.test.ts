@@ -1,5 +1,6 @@
 import { assert, expect } from "chai";
 import { EventEmitter } from "events";
+import { userInfo } from "os";
 import * as sinon from "sinon";
 import { Client, ClientChannel } from "ssh2";
 import { StubbedInstance, stubInterface } from "ts-sinon";
@@ -131,7 +132,7 @@ describe("ssh connection", () => {
       beforeEach(() => clearFoundSasPaths());
       afterEach(() => clearFoundSasPaths());
 
-      it("connects on port 22 and starts the SAS it finds", async () => {
+      it("connects on port 22 as the local user and starts the SAS it finds", async () => {
         const connectStub = sandbox
           .stub(Client.prototype, "connect")
           .callsFake(function () {
@@ -153,12 +154,14 @@ describe("ssh connection", () => {
 
         session = new SSHSession({
           host: "host",
-          username: "username",
           sasOptions: [],
         });
         await session.setup();
 
-        expect(connectStub.firstCall.args[0]).to.include({ port: 22 });
+        expect(connectStub.firstCall.args[0]).to.include({
+          port: 22,
+          username: userInfo().username,
+        });
         expect(String(execStub.firstCall.args[0])).to.include("command -v sas");
         const launch = writeStub.args
           .map((args) => String(args[0]))

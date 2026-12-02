@@ -89,6 +89,7 @@ import {
   unregisterConsoleSession,
 } from "./index";
 import { Session } from "../connection/session";
+import { sshUsername } from "../connection/ssh/defaults";
 import { PersistentSessionGoneError } from "../connection/ssh/persistent/channel";
 import {
   forgetConsole,
@@ -478,6 +479,10 @@ export class SASLanguageRuntimeSession implements LanguageRuntimeSession {
       } catch {
         return undefined;
       }
+    }
+    // An SSH profile without username signs in as the local user.
+    if (profile.connectionType === ConnectionType.SSH) {
+      return sshUsername(profile);
     }
     return "username" in profile && typeof profile.username === "string"
       ? profile.username

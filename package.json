@@ -421,8 +421,7 @@
                       },
                       "then": {
                         "required": [
-                          "host",
-                          "username"
+                          "host"
                         ],
                         "properties": {
                           "host": {

@@ -13,6 +13,7 @@ import { ITCProtocol, ShellProcess } from "../itc/types";
 import { escapePowershellString, getDirectorySeparator } from "../itc/util";
 import { Session } from "../session";
 import { SSHConnectionConfig, sshConnectConfig } from "./connect";
+import { sshUsername } from "./defaults";
 import { toWindowsSasOptions } from "./platform";
 
 /**
@@ -137,6 +138,8 @@ export class SSHWindowsSession extends ITCSession {
 
   /** Sets the profile; the ITC side reaches SAS on the server itself. */
   configure(config: Config): void {
+    // The user to sign in as, by default the local user, as with `ssh`.
+    config = { ...config, username: sshUsername(config) };
     this._sshConfig = config;
     const { options, dropped } = toWindowsSasOptions(config.sasOptions);
     this._droppedOptions = dropped;

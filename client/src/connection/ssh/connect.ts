@@ -16,13 +16,14 @@ import {
   KEEPALIVE_INTERVAL,
   KEEPALIVE_UNANSWERED_THRESHOLD,
 } from "./const";
-import { DEFAULT_SSH_PORT_NUMBER } from "./findSas";
+import { DEFAULT_SSH_PORT_NUMBER, sshUsername } from "./defaults";
 
 export interface SSHConnectionConfig {
   host: string;
   /** Default: 22. */
   port?: number;
-  username: string;
+  /** Default: the user name on this machine. */
+  username?: string;
   privateKeyFilePath?: string;
 }
 
@@ -37,6 +38,8 @@ export function sshConnectConfig(
   onError: (error: unknown) => void,
   authHandler = new AuthHandler(),
 ): ConnectConfig {
+  // The user to sign in as, by default the local user, as with `ssh`.
+  config = { ...config, username: sshUsername(config) };
   const authenticate = createAuthMiddleware(config, authHandler, onError);
   return {
     host: config.host,

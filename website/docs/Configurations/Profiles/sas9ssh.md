@@ -21,22 +21,23 @@ A SAS 9.4 (remote – SSH) connection profile includes the following parameters:
 | Name                 | Description                          | Additional Notes                                                              |
 | -------------------- | ------------------------------------ | ----------------------------------------------------------------------------- |
 | `host`               | SSH Server Host                      | Appears when hovering over the status bar.                                    |
-| `username`           | SSH Server Username                  | The username to establish the SSH connection to the server.                   |
+| `username`           | SSH Server Username (optional)       | The username to establish the SSH connection to the server. The default is your user name on the machine where Positron runs, as with the `ssh` command. |
 | `port`               | SSH Server Port (optional)           | The SSH port of the SSH server. The default is 22, so set it only for another port. |
 | `saspath`            | Path to SAS Executable on the server (optional on UNIX and Linux) | A fully qualified path on the SSH server to a SAS executable file. Without it, the extension [finds SAS on the server](#finding-sas-on-the-server). |
 | `privateKeyFilePath` | SSH Private Key File (optional)      | Must be a fully qualified path on the same machine that Positron is running on. |
 | `persistent`         | Keep SAS running on the server (optional) | UNIX and Linux servers. See [Keeping the SAS Session When the Connection Drops](#keeping-the-sas-session-when-the-connection-drops). |
 | `persistentIdleTimeout` | Idle timeout in minutes (optional) | With `persistent`: minutes without a connected client after which the SAS session ends. The default is 480; 0 means never. |
 
-The smallest profile for a UNIX or Linux server names only the host and the user:
+The smallest profile for a UNIX or Linux server names only the host. It signs in as your user name on the machine where Positron runs (on Windows, without the domain), on port 22, and [finds SAS on the server](#finding-sas-on-the-server):
 
 ```json
 "linux-sas": {
     "connectionType": "ssh",
-    "host": "sas.example.com",
-    "username": "me"
+    "host": "sas.example.com"
 }
 ```
+
+Add `username` if your account on the server has another name.
 
 The extension opens a shell on the server, turns off the terminal echo with `stty -echo`, and starts SAS with `-nodms -noterminal -nosyntaxcheck -linesize max`, followed by the `sasOptions` of the profile. With `-linesize max`, SAS doesn't wrap log lines, so the Positron console can hide the code the extension adds around each submission. A `-linesize` in `sasOptions` comes later and takes precedence.
 
@@ -111,7 +112,6 @@ A key without a passphrase lets the extension sign in without asking anything. A
    "linux-sas": {
        "connectionType": "ssh",
        "host": "sas.example.com",
-       "username": "username",
        "privateKeyFilePath": "/home/username/.ssh/id_ecdsa"
    }
    ```
@@ -255,7 +255,6 @@ Restarting the console, or ending it, ends the SAS session on the server. A sess
     "linux-sas": {
       "connectionType": "ssh",
       "host": "sas.example.com",
-      "username": "me",
       "persistent": true,
       "persistentIdleTimeout": 480
     }

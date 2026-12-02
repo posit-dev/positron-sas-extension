@@ -37,14 +37,13 @@ Add a profile to the Positron settings:
     "sas-server": {
       "connectionType": "ssh",
       "host": "sas.example.com",
-      "username": "jdoe",
       "privateKeyFilePath": "/home/jdoe/.ssh/id_ecdsa"
     }
   }
 }
 ```
 
-The extension finds SAS on the host, in the usual SAS 9.4 and SAS Analytics Pro install folders or on the `PATH`, and connects on port 22. Add `saspath` or `port` to the profile if yours differ. Then choose **SAS (sas-server)** in the interpreter picker. For all profile settings, see the [SSH connection profile](../../Configurations/Profiles/sas9ssh.md).
+The extension signs in with your Workbench user name, connects on port 22, and finds SAS on the host, in the usual SAS 9.4 and SAS Analytics Pro install folders or on the `PATH`. Add `username`, `port` or `saspath` to the profile if yours differ. Then choose **SAS (sas-server)** in the interpreter picker. For all profile settings, see the [SSH connection profile](../../Configurations/Profiles/sas9ssh.md).
 
 ## Limitations
 

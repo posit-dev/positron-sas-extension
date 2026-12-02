@@ -15,6 +15,7 @@ import {
   toAutoExecLines,
 } from "../../components/profile";
 import { ITCProtocol } from "../../connection/itc/types";
+import { sshUsername } from "../../connection/ssh/defaults";
 import { findSasOnServer } from "../../connection/ssh/findSas";
 import {
   isWindowsSSHProfile,
@@ -174,14 +175,14 @@ function hostFor(profile: Profile): JobHost {
           host: "localhost",
           port: iom ? profile.iomPort || DEFAULT_IOM_PORT : 0,
           protocol,
-          username: iom ? profile.username : "",
+          username: iom ? sshUsername(profile) : "",
           sasOptions: toWindowsSasOptions(profile.sasOptions).options,
           interopLibraryFolderPath: profile.interopLibraryFolderPath,
         }),
         // The stored IOM password belongs to the SSH host (ssh/windows.ts).
         () =>
           iom
-            ? password(`ssh:${profile.host}${protocol}${profile.username}`)
+            ? password(`ssh:${profile.host}${protocol}${sshUsername(profile)}`)
             : Promise.resolve(""),
       );
     }

@@ -11,7 +11,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "fs";
-import { tmpdir } from "os";
+import { tmpdir, userInfo } from "os";
 import { join } from "path";
 
 import { ConnectionType, SSHProfile } from "../../../src/components/profile";
@@ -163,6 +163,8 @@ describe("finding SAS on an SSH server", function () {
     expect(withFoundSasPath({ ...profile, saspath: "/mine/sas" })).to.include({
       saspath: "/mine/sas",
     });
+    // Without username, the local user signs in.
+    expect(serverKey({ host: "h" })).to.equal(`${userInfo().username}@h:22`);
     // Another port is another server.
     expect(foundSasPath({ ...server, port: 2222 })).to.equal(undefined);
   });

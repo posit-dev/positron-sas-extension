@@ -85,7 +85,7 @@
   "configuration.SAS.connectionProfiles.profiles.ssh.port": "SAS SSH Connection port. Default: 22",
   "configuration.SAS.connectionProfiles.profiles.ssh.privateKeyFilePath": "SAS SSH Connection private key file path",
   "configuration.SAS.connectionProfiles.profiles.ssh.saspath": "SAS SSH Connection executable path. Leave it out to find SAS on a UNIX or Linux server",
-  "configuration.SAS.connectionProfiles.profiles.ssh.username": "SAS SSH Connection username",
+  "configuration.SAS.connectionProfiles.profiles.ssh.username": "SAS SSH Connection username. Default: your user name on this machine",
   "configuration.SAS.connectionProfiles.profiles.ssh.platform": "Platform of the SAS server. Without it, a Windows-style saspath (such as D:\\SAS\\sas.exe) means Windows. SAS on Windows runs through SAS Integration Technologies on the server, and saspath isn't used.",
   "configuration.SAS.connectionProfiles.profiles.ssh.windowsProtocol": "SAS on Windows: how the server starts SAS. com (default) starts SAS for the SSH user; iom connects to the SAS object spawner on the server and asks for a password.",
   "configuration.SAS.connectionProfiles.profiles.ssh.iomPort": "SAS on Windows: the SAS object spawner port on the server, for windowsProtocol iom",

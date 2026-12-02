@@ -8,10 +8,8 @@ import { l10n } from "vscode";
 
 import { ConnectionType, Profile } from "../../components/profile";
 import { KNOWN_SAS_PATHS, SAS_COMMAND } from "../sasLocations";
+import { DEFAULT_SSH_PORT_NUMBER, sshUsername } from "./defaults";
 import { shellQuote } from "./persistent/scripts";
-
-/** The default SSH port, when a profile doesn't set one. */
-export const DEFAULT_SSH_PORT_NUMBER = 22;
 
 /** Runs a command on the server. */
 export type RunOnServer = (
@@ -21,12 +19,12 @@ export type RunOnServer = (
 /** The server an SSH profile connects to, as `user@host:port`. */
 export interface ServerAddress {
   host: string;
-  username: string;
+  username?: string;
   port?: number;
 }
 
 export function serverKey(server: ServerAddress): string {
-  return `${server.username}@${server.host}:${server.port ?? DEFAULT_SSH_PORT_NUMBER}`;
+  return `${sshUsername(server)}@${server.host}:${server.port ?? DEFAULT_SSH_PORT_NUMBER}`;
 }
 
 /**
