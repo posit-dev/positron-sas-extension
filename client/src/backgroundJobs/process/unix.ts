@@ -226,13 +226,25 @@ export function cancelCommand(id: string, graceSeconds = 10): string {
   ].join("\n");
 }
 
-/** Stops the job if it is running, and removes its folder. */
+/**
+ * Stops the job if it is running, and removes its folder. The wrapper is
+ * killed outright, not asked to stop: on TERM it would write its exit code
+ * while rm runs, and rm would fail with "Directory not empty". A job that
+ * is just starting can still add its first files, so rm is tried again,
+ * stopping the job again if its pid has appeared.
+ */
 export function deleteCommand(id: string): string {
   const dir = jobDir(id);
   return [
-    `cd ${dir} 2>/dev/null || exit 0`,
-    'if [ ! -e exitcode ] && [ -f pid ]; then set -- $(cat pid); kill -TERM "$1" 2>/dev/null; kill -KILL "$2" 2>/dev/null; fi',
-    `cd / && rm -rf ${dir}`,
+    `[ -d ${dir} ] || exit 0`,
+    "cd /",
+    "for attempt in 1 2 3 4 5; do",
+    `  if [ ! -e ${dir}/exitcode ] && [ -f ${dir}/pid ]; then set -- $(cat ${dir}/pid); kill -KILL "$1" "$2" 2>/dev/null; fi`,
+    `  rm -rf ${dir} 2>/dev/null`,
+    `  [ -e ${dir} ] || exit 0`,
+    "  sleep 1",
+    "done",
+    `rm -rf ${dir}`,
   ].join("\n");
 }
 
