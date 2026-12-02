@@ -52,7 +52,7 @@ The notes of a pre-release list the unreleased changes and the commits since the
 
 Each open pull request also has a build, so you can try a change before it is merged. A comment on the pull request links to its VSIX file, `positron-sas-pr<number>.vsix`, and the build is on the [Releases](https://github.com/posit-dev/positron-sas-extension/releases) page as the pre-release `Pull request #<number>`. Each push to the pull request replaces the build, under the same link, and the build is deleted when the pull request is merged or closed.
 
-A pull request's build is the main branch with the pull request merged in. When the pull request builds on other open pull requests, they are merged in too: the pull request whose branch is its base branch, and those its description names in a line such as `Depends on #203`. The release notes list the pull requests a build includes.
+A pull request's build is the main branch with the pull request merged in. When the pull request builds on other open pull requests, they are merged in too: the pull request whose branch is its base branch, and those its description names in a line that starts with `Depends on #203`. The release notes list the pull requests a build includes.
 
 ## Install the SAS Extension for Visual Studio Code
 

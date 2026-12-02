@@ -10,7 +10,8 @@
 # Stacks: the VSIX is main with the pull request merged in, and with every
 # open pull request it builds on merged in first (see tools/pr-stack.mjs):
 # - the pull request whose branch is its base branch (a GitHub stack), and
-# - those its description names: "Depends on #12", "Stacked on #12 and #13".
+# - those its description names in a line that starts with "Depends on #12"
+#   or "Stacked on #12 and #13".
 # A push to a pull request also rebuilds the open pull requests that build
 # on it. CHANGELOG.md entries of the stack are all kept (a union merge);
 # other conflicts fail the build, naming the files.
