@@ -3,6 +3,11 @@
 
 import { EventEmitter, ExtensionContext, commands, workspace, window } from "vscode";
 import { SASLanguageRuntimeManager } from "./PositronLanguageRuntimeManager";
+import {
+  attachToSasSession,
+  initPersistentSessions,
+  restoresSettled,
+} from "./persistentSessions";
 import { SASLanguageRuntimeManager_Supervisor } from "./PositronLanguageRuntimeManager_Supervisor";
 import { SASLanguageRuntimeSession } from "./PositronLanguageRuntimeSession";
 import {
@@ -131,6 +136,13 @@ export async function initializePositronIntegration(
 
   console.log("Initializing Positron integration for SAS extension");
   console.log(`Using ${USE_SUPERVISOR_APPROACH ? "SUPERVISOR" : "DIRECT"} approach`);
+
+  // Before the runtime manager: Positron asks it right away whether the
+  // consoles of the last window can be reattached.
+  initPersistentSessions(context);
+  context.subscriptions.push(
+    commands.registerCommand("SAS.attachSasSession", attachToSasSession),
+  );
 
   // Register SAS Language Runtime Manager
   runtimeManager = USE_SUPERVISOR_APPROACH
@@ -339,15 +351,29 @@ export function setActiveSession(session: SASLanguageRuntimeSession | undefined)
   activeSessionChanged.fire(session);
 }
 
+// The start in progress, so that callers waiting at the same time start
+// one console between them.
+let consoleStart: Promise<boolean> | undefined;
+
 /**
  * Start a SAS console with the preferred SAS runtime, unless one is running.
  * False when there is no SAS runtime to start (no connection profile).
  */
-export async function startSasConsole(): Promise<boolean> {
+export function startSasConsole(): Promise<boolean> {
+  consoleStart ??= doStartSasConsole().finally(() => {
+    consoleStart = undefined;
+  });
+  return consoleStart;
+}
+
+async function doStartSasConsole(): Promise<boolean> {
   const api = getPositronApi();
   if (!api) {
     return false;
   }
+  // After a reload, a console of a persistent SSH session may be on its way
+  // back; it isn't among the active sessions until Positron restores it.
+  await restoresSettled();
   const sessions = await api.runtime.getActiveSessions();
   const hasConsole = sessions.some(
     (s) =>
@@ -402,6 +428,11 @@ export function registerConsoleSession(session: SASLanguageRuntimeSession): void
  * Called when a SAS console session stops. Clears the active session only if
  * it is this one, so stopping one console leaves another console active.
  */
+/** The ids of this window's SAS consoles. */
+export function consoleSessionIds(): string[] {
+  return [...consoleSessions.keys()];
+}
+
 export function unregisterConsoleSession(session: SASLanguageRuntimeSession): void {
   if (consoleSessions.get(session.sessionId) === session) {
     consoleSessions.delete(session.sessionId);

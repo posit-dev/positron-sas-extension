@@ -123,10 +123,12 @@ export function getSession(): Session {
  * A new session for a profile. `overrides.context` replaces a SAS Viya
  * profile's compute context, so a SAS console can keep the context it was
  * created with when the profile changes; other connection types ignore it.
+ * `overrides.attachTo` attaches a persistent SSH profile's session to that
+ * running SAS session on the server instead of starting SAS.
  */
 export function createSessionForProfile(
   name: string,
-  overrides?: { context?: string },
+  overrides?: { context?: string; attachTo?: string },
 ): Session {
   const profile = validate(getProfileConfig().getProfileDetail(name));
 
@@ -140,7 +142,11 @@ export function createSessionForProfile(
     case ConnectionType.SSH:
       return isWindowsSSHProfile(profile)
         ? createSSHWindowsSession(profile)
-        : createSSHSession(profile);
+        : createSSHSession({
+            ...profile,
+            profileName: name,
+            attachTo: overrides?.attachTo,
+          });
     case ConnectionType.Stdio:
       return createStdioSession(profile);
     case ConnectionType.COM:

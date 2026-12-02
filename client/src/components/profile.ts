@@ -107,6 +107,13 @@ export interface SSHProfile extends BaseProfile, ProfileWithFileRootOptions {
   iomPort?: number;
   /** SAS on Windows: the folder on the server with SASInterop.dll. */
   interopLibraryFolderPath?: string;
+  /**
+   * UNIX and Linux: SAS runs detached from the SSH connection, so it
+   * survives a dropped connection and a Positron reload.
+   */
+  persistent?: boolean;
+  /** Minutes without a client after which a persistent session ends. */
+  persistentIdleTimeout?: number;
 }
 
 export interface COMProfile extends BaseProfile, ProfileWithFileRootOptions {
