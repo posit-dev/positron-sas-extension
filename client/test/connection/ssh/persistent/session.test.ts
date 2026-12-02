@@ -7,15 +7,14 @@ import { expect } from "chai";
 import { execFileSync } from "child_process";
 import { existsSync, mkdtempSync, readdirSync, rmSync } from "fs";
 import { tmpdir } from "os";
-import { join, resolve } from "path";
+import { join } from "path";
 import * as sinon from "sinon";
 
 import { LogLine } from "../../../../src/connection";
 import { SSHSession } from "../../../../src/connection/ssh";
 import { assertThrowsAsync } from "../../../utils";
-import { LocalSsh } from "./localClient";
+import { LocalSsh, fakeSas } from "./localClient";
 
-const fakeSas = `sh ${resolve(__dirname, "fakesas.sh")}`;
 
 const until = async (check: () => boolean, ms = 10_000) => {
   const end = Date.now() + ms;

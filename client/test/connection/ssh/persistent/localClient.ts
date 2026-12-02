@@ -5,8 +5,22 @@
 // ssh2's exec() would run on the server run here, with sh, under a test HOME.
 import { ChildProcess, spawn } from "child_process";
 import { EventEmitter } from "events";
+import { existsSync } from "fs";
+import { dirname, join } from "path";
 import * as sinon from "sinon";
 import { Client } from "ssh2";
+
+/**
+ * The command for the fake SAS. The script stays in the source tree (the
+ * compiled tests run from client/out), found from the repository root.
+ */
+export const fakeSas = (() => {
+  let dir = __dirname;
+  while (!existsSync(join(dir, "package.nls.json"))) {
+    dir = dirname(dir);
+  }
+  return `sh ${join(dir, "client", "test", "connection", "ssh", "persistent", "fakesas.sh")}`;
+})();
 
 /** A local process that looks like an ssh2 exec channel. */
 class LocalChannel extends EventEmitter {

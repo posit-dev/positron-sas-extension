@@ -4,7 +4,7 @@ import { expect } from "chai";
 import { execFileSync, spawnSync } from "child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "fs";
 import { tmpdir } from "os";
-import { join, resolve } from "path";
+import { join } from "path";
 
 import {
   closeCommand,
@@ -19,8 +19,7 @@ import {
   statusCommand,
   wrapperScript,
 } from "../../../../src/connection/ssh/persistent/scripts";
-
-const fakeSas = `sh ${resolve(__dirname, "fakesas.sh")}`;
+import { fakeSas } from "./localClient";
 
 const until = async (check: () => boolean, ms = 10_000) => {
   const end = Date.now() + ms;
