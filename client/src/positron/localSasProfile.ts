@@ -10,35 +10,13 @@ import type {
   Profile,
   StdioProfile,
 } from "../components/profile";
+import { KNOWN_SAS_PATHS, SAS_COMMAND } from "../connection/sasLocations";
 
-/** Where SAS Analytics Pro images install the SAS launcher. */
-export const DEFAULT_LOCAL_SAS_PATH = "/opt/sas/viya/home/SASFoundation/sas";
-
-/**
- * The UTF-8 launcher of a SAS Viya-based installation. Some images have only
- * this one, without the `sas` script of DEFAULT_LOCAL_SAS_PATH.
- */
-export const VIYA_SAS_U8_PATH = "/opt/sas/viya/home/SASFoundation/bin/sas_u8";
-
-/** Common SAS 9.4 Foundation install locations. */
-const SAS94_FOUNDATION_DIRS: readonly string[] = [
-  "/opt/sas/SASHome/SASFoundation/9.4",
-  "/usr/local/SASHome/SASFoundation/9.4",
-  "/opt/sasinside/SASHome/SASFoundation/9.4",
-  "/opt/SASHome/SASFoundation/9.4",
-];
-
-/**
- * The SAS 9.4 launchers to look for: in each install, the `sas` script, which
- * starts SAS in the encoding the site configured, then the UTF-8 launcher
- * `bin/sas_u8`. The connection reads SAS output in the session encoding
- * (#182), so the site's choice works.
- */
-export const SAS94_LOCAL_SAS_PATHS: readonly string[] =
-  SAS94_FOUNDATION_DIRS.flatMap((dir) => [`${dir}/sas`, `${dir}/bin/sas_u8`]);
-
-/** Name of the SAS launcher looked up on PATH when no known location has SAS. */
-const SAS_COMMAND = "sas";
+export {
+  DEFAULT_LOCAL_SAS_PATH,
+  SAS94_LOCAL_SAS_PATHS,
+  VIYA_SAS_U8_PATH,
+} from "../connection/sasLocations";
 
 /** globalState key: set once the local profile was added, so a deleted profile stays deleted. */
 export const LOCAL_PROFILE_ADDED_KEY = "SAS.localProfileAdded";
@@ -128,9 +106,7 @@ export function localSasCandidates(
     ...extraPaths.filter(
       (path) => typeof path === "string" && isAbsolute(path),
     ),
-    DEFAULT_LOCAL_SAS_PATH,
-    VIYA_SAS_U8_PATH,
-    ...SAS94_LOCAL_SAS_PATHS,
+    ...KNOWN_SAS_PATHS,
     ...pathCandidates(SAS_COMMAND, pathEnv),
   ];
 }

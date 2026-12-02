@@ -16,11 +16,15 @@ import {
   KEEPALIVE_INTERVAL,
   KEEPALIVE_UNANSWERED_THRESHOLD,
 } from "./const";
+import { DEFAULT_SSH_PORT_NUMBER, sshUsername } from "./defaults";
+import { KeyAttempts, publicKeyAttempts, publicKeyAuth } from "./keys";
 
 export interface SSHConnectionConfig {
   host: string;
-  port: number;
-  username: string;
+  /** Default: 22. */
+  port?: number;
+  /** Default: the user name on this machine. */
+  username?: string;
   privateKeyFilePath?: string;
 }
 
@@ -35,10 +39,12 @@ export function sshConnectConfig(
   onError: (error: unknown) => void,
   authHandler = new AuthHandler(),
 ): ConnectConfig {
+  // The user to sign in as, by default the local user, as with `ssh`.
+  config = { ...config, username: sshUsername(config) };
   const authenticate = createAuthMiddleware(config, authHandler, onError);
   return {
     host: config.host,
-    port: config.port,
+    port: config.port ?? DEFAULT_SSH_PORT_NUMBER,
     username: config.username,
     readyTimeout: CONNECT_READY_TIMEOUT,
     keepaliveInterval: KEEPALIVE_INTERVAL,
@@ -60,8 +66,11 @@ function createAuthMiddleware(
   // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
   const END_AUTH = false as unknown as AuthenticationType;
   let remaining: AuthenticationType[] = [];
+  const keys = new KeyAttempts(() => publicKeyAttempts(config));
   return async (authsLeft, partialSuccess, nextAuth) => {
     if (!authsLeft) {
+      // A new connection: start over with the keys.
+      keys.reset();
       // "none" makes the server send the methods it supports.
       return nextAuth({ type: "none", username: config.username });
     }
@@ -80,16 +89,19 @@ function createAuthMiddleware(
         | KeyboardInteractiveAuthMethod
         | undefined;
       switch (authMethod) {
-        case "publickey":
-          if (config.privateKeyFilePath) {
-            authPayload = await authHandler.privateKeyAuth(
-              config.privateKeyFilePath,
-              config.username,
-            );
-          } else if (process.env.SSH_AUTH_SOCK) {
-            authPayload = authHandler.sshAgentAuth(config.username);
+        case "publickey": {
+          // One key per call: offer "publickey" again while keys are left.
+          const { attempt, more } = keys.next();
+          if (more) {
+            remaining.unshift("publickey");
           }
+          authPayload = await publicKeyAuth(
+            attempt,
+            config.username,
+            authHandler,
+          );
           break;
+        }
         case "password":
           authPayload = await authHandler.passwordAuth(config.username);
           break;
@@ -101,8 +113,8 @@ function createAuthMiddleware(
         default:
           return nextAuth(authMethod);
       }
-      // Without a key file or agent, the payload is undefined, and ssh2
-      // skips to the next method.
+      // Without a key to try, the payload is undefined, and ssh2 skips to
+      // the next method.
       return nextAuth(authPayload);
     } catch (e) {
       onError(e);

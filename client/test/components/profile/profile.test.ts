@@ -708,6 +708,20 @@ describe("Profiles", async function () {
         );
       });
     });
+    describe("Validate Profile", async function () {
+      it("needs only the host", async function () {
+        const profile: SSHProfile = {
+          connectionType: ConnectionType.SSH,
+          host: "ssh.host",
+        };
+        const validateProfile = await profileConfig.validateProfile({
+          name: testProfileName,
+          profile,
+        });
+        expect(validateProfile.error).to.equal("");
+        expect(validateProfile.profile).to.eql(profile);
+      });
+    });
   });
 
   describe("COM Profile", async function () {

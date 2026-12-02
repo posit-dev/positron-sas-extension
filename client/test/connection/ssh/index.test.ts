@@ -1,7 +1,10 @@
 import { assert, expect } from "chai";
 import { EventEmitter } from "events";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "fs";
+import { tmpdir, userInfo } from "os";
+import { join } from "path";
 import * as sinon from "sinon";
-import { Client, ClientChannel } from "ssh2";
+import { AuthenticationType, Client, ClientChannel, ConnectConfig } from "ssh2";
 import { StubbedInstance, stubInterface } from "ts-sinon";
 
 import {
@@ -9,6 +12,8 @@ import {
   createSession,
   getSession,
 } from "../../../src/connection/ssh";
+import { AuthHandler } from "../../../src/connection/ssh/auth";
+import { clearFoundSasPaths } from "../../../src/connection/ssh/findSas";
 import { assertThrowsAsync } from "../../utils";
 
 /** Bytes from text (as UTF-8) and single byte values, in order. */
@@ -107,6 +112,88 @@ describe("ssh connection", () => {
       expect(launch).to.include("-linesize max");
     });
 
+    describe("without saspath and port", () => {
+      // Answers the command that looks for SAS on the server.
+      const stubExec = (stdout: string, code: number) => {
+        const channel = Object.assign(new EventEmitter(), {
+          stderr: new EventEmitter(),
+        });
+        // Answer once the reader listens (the sandbox fakes the timers).
+        channel.on("newListener", (event: string) => {
+          if (event === "close") {
+            void Promise.resolve().then(() => {
+              channel.emit("data", Buffer.from(stdout));
+              channel.emit("close", code);
+            });
+          }
+        });
+        return sandbox
+          .stub(Client.prototype, "exec")
+          .callsArgWith(1, undefined, channel);
+      };
+
+      beforeEach(() => clearFoundSasPaths());
+      afterEach(() => clearFoundSasPaths());
+
+      it("connects on port 22 as the local user and starts the SAS it finds", async () => {
+        const connectStub = sandbox
+          .stub(Client.prototype, "connect")
+          .callsFake(function () {
+            this.emit("ready");
+            return undefined;
+          });
+        const execStub = stubExec("Welcome!\n/opt/sas/found/sas\n", 0);
+        const writeStub = sandbox.stub();
+        const onStub = sandbox.stub().callsFake((event, callback) => {
+          if (event === "data") {
+            callback("?");
+            callback(systemVarsOutput());
+          }
+        });
+        sandbox.stub(Client.prototype, "shell").callsArgWithAsync(0, null, {
+          on: onStub,
+          write: writeStub,
+        });
+
+        session = new SSHSession({
+          host: "host",
+          sasOptions: [],
+        });
+        await session.setup();
+
+        expect(connectStub.firstCall.args[0]).to.include({
+          port: 22,
+          username: userInfo().username,
+        });
+        expect(String(execStub.firstCall.args[0])).to.include("command -v sas");
+        const launch = writeStub.args
+          .map((args) => String(args[0]))
+          .find((chunk) => chunk.startsWith("stty -echo; "));
+        expect(launch).to.include("/opt/sas/found/sas -nodms");
+        expect(session.foundSasPath()).to.equal("/opt/sas/found/sas");
+      });
+
+      it("fails setup when SAS isn't on the server", async () => {
+        sandbox.stub(Client.prototype, "connect").callsFake(function () {
+          this.emit("ready");
+          return undefined;
+        });
+        stubExec("", 1);
+        const shellStub = sandbox.stub(Client.prototype, "shell");
+        sandbox.stub(Client.prototype, "end");
+
+        session = new SSHSession({
+          host: "host",
+          username: "username",
+          sasOptions: [],
+        });
+        await assertThrowsAsync(async () => {
+          await session.setup();
+        }, "SAS was not found on host.");
+        expect(shellStub.called).to.be.false;
+      });
+    });
+
     it("rejects on connection error", async () => {
       const config = {
         host: "host",
@@ -153,6 +240,148 @@ describe("ssh connection", () => {
       await assertThrowsAsync(async () => {
         await session.setup();
       }, "Shell Connection Failed");
+    });
+  });
+
+  describe("signing in", () => {
+    const config = {
+      host: "host",
+      username: "username",
+      saspath: "/path/to/sas_u8",
+    };
+    let home: string;
+    let saved: { home?: string; sock?: string };
+    let notes: string[];
+
+    beforeEach(() => {
+      home = mkdtempSync(join(tmpdir(), "positron-sas-signin-"));
+      mkdirSync(join(home, ".ssh"));
+      saved = { home: process.env.HOME, sock: process.env.SSH_AUTH_SOCK };
+      process.env.HOME = home;
+      process.env.SSH_AUTH_SOCK = "";
+      notes = [];
+    });
+
+    afterEach(() => {
+      process.env.HOME = saved.home;
+      if (saved.sock === undefined) {
+        delete process.env.SSH_AUTH_SOCK;
+      } else {
+        process.env.SSH_AUTH_SOCK = saved.sock;
+      }
+      rmSync(home, { recursive: true, force: true });
+    });
+
+    /** The session's ssh2 auth handler, as one call per answer. */
+    const signIn = (session: SSHSession) => {
+      let connectConfig: ConnectConfig | undefined;
+      sandbox.stub(Client.prototype, "connect").callsFake(function (cfg) {
+        connectConfig = cfg;
+        return this;
+      });
+      session.onExecutionLogFn = (lines) =>
+        notes.push(...lines.map((l) => l.line));
+      void session.setup().catch(() => undefined);
+      const handler = connectConfig?.authHandler;
+      if (typeof handler !== "function") {
+        expect.fail("no auth handler");
+      }
+      return (authsLeft: AuthenticationType[] | null) =>
+        new Promise((resolve) => {
+          void handler(authsLeft, false, resolve);
+        });
+    };
+
+    const stubAuth = (session: SSHSession) => {
+      const handler: AuthHandler = Reflect.get(session, "_authHandler");
+      sandbox.stub(handler, "privateKeyAuth").callsFake(async (path) => {
+        if (path.endsWith("id_rsa")) {
+          throw new Error("Unsupported key format");
+        }
+        return { type: "publickey", key: path, username: "username" };
+      });
+      return sandbox
+        .stub(handler, "passwordAuth")
+        .resolves({ type: "password", password: "pw", username: "username" });
+    };
+
+    it("tries the key again on a new connection, before the password", async () => {
+      writeFileSync(join(home, ".ssh", "id_ecdsa"), "");
+      const session = new SSHSession(config);
+      const password = stubAuth(session);
+      const ask = signIn(session);
+      expect(await ask(null)).to.include({ type: "none" });
+      expect(await ask(["publickey", "password"])).to.include({
+        type: "publickey",
+      });
+      // The key was accepted. A reconnect starts over.
+      expect(await ask(null)).to.include({ type: "none" });
+      expect(await ask(["publickey", "password"])).to.include({
+        type: "publickey",
+      });
+      expect(password.called).to.be.false;
+    });
+
+    it("says which keys it skipped and which the server turned down", async () => {
+      writeFileSync(join(home, ".ssh", "id_ecdsa"), "");
+      writeFileSync(join(home, ".ssh", "id_rsa"), "");
+      const session = new SSHSession(config);
+      stubAuth(session);
+      const ask = signIn(session);
+      await ask(null);
+      expect(await ask(["publickey", "password"])).to.include({
+        type: "publickey",
+      });
+      expect(await ask(["publickey", "password"])).to.equal(undefined);
+      expect(await ask(["publickey", "password"])).to.include({
+        type: "password",
+      });
+      expect(notes.join("\n")).to.contain(
+        `host did not accept the key from ${join(home, ".ssh", "id_ecdsa")}.`,
+      );
+      expect(notes.join("\n")).to.contain(
+        `Skipped the key file ${join(home, ".ssh", "id_rsa")}: Unsupported key format`,
+      );
+    });
+
+    it("says when there is no key to try", async () => {
+      const session = new SSHSession(config);
+      stubAuth(session);
+      const ask = signIn(session);
+      await ask(null);
+      expect(await ask(["publickey", "password"])).to.equal(undefined);
+      expect(notes.join("\n")).to.contain("No SSH key to sign in with");
+    });
+
+    it("goes on when the SSH agent fails", async () => {
+      const agentError = Object.assign(
+        new Error("Failed to connect to agent"),
+        {
+          level: "agent",
+        },
+      );
+      sandbox.stub(Client.prototype, "connect").callsFake(function () {
+        this.emit("error", agentError);
+        this.emit("ready");
+        return this;
+      });
+      sandbox.stub(Client.prototype, "shell").callsArgWithAsync(0, null, {
+        on: (streamOnStub = sandbox.stub()),
+        write: sandbox.stub(),
+      });
+      streamOnStub.callsFake((event, callback) => {
+        if (event === "data") {
+          callback("?");
+          callback(systemVarsOutput());
+        }
+      });
+      const session = new SSHSession(config);
+      session.onExecutionLogFn = (lines) =>
+        notes.push(...lines.map((l) => l.line));
+      await session.setup();
+      expect(notes.join("\n")).to.contain(
+        "Skipped the SSH agent: Failed to connect to agent",
+      );
     });
   });
 

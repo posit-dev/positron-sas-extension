@@ -3,7 +3,8 @@
 import { l10n } from "vscode";
 
 import { randomUUID } from "crypto";
-import { hostname } from "os";
+import { homedir, hostname } from "os";
+import { join } from "path";
 import {
   AgentAuthMethod,
   AuthHandlerMiddleware,
@@ -37,6 +38,16 @@ import {
   WORK_DIR_END_TAG,
   WORK_DIR_START_TAG,
 } from "./const";
+import { DEFAULT_SSH_PORT_NUMBER, sshUsername } from "./defaults";
+import { findSasOnServer } from "./findSas";
+import {
+  DEFAULT_KEY_FILE_NAMES,
+  KeyAttempt,
+  KeyAttempts,
+  describeKeyAttempt,
+  publicKeyAttempts,
+  publicKeyAuth,
+} from "./keys";
 import {
   DetachReason,
   PersistentChannel,
@@ -67,9 +78,12 @@ let sessionInstance: SSHSession;
 
 export interface Config extends BaseConfig {
   host: string;
-  username: string;
-  saspath: string;
-  port: number;
+  /** Default: the user name on this machine. */
+  username?: string;
+  /** Without it, SAS is looked for on the server (see findSas.ts). */
+  saspath?: string;
+  /** Default: 22. */
+  port?: number;
   privateKeyFilePath?: string;
   /**
    * Run SAS detached from the SSH connection, so it survives a dropped
@@ -88,6 +102,11 @@ export interface Config extends BaseConfig {
 interface SasStream {
   write(data: string | Buffer): unknown;
   close(): unknown;
+}
+
+/** The config with the user to sign in as, by default the local user. */
+function withUsername(c: Config | undefined): Config | undefined {
+  return c && { ...c, username: sshUsername(c) };
 }
 
 export function getSession(c: Config): Session {
@@ -135,10 +154,12 @@ export class SSHSession extends Session {
   private _encodingTimer: ReturnType<typeof setTimeout> | undefined;
   // Setup has finished: SAS is up and its encoding is known.
   private _connected = false;
+  // Where SAS was found on the server, for a profile without saspath.
+  private _foundSasPath: string | undefined;
 
   constructor(c?: Config, client?: Client) {
     super();
-    this._config = c;
+    this._config = withUsername(c);
     this._conn = client;
     this._sessionReady = false;
     this._authHandler = new AuthHandler();
@@ -149,13 +170,21 @@ export class SSHSession extends Session {
     throw new Error(l10n.t("Method not implemented."));
   };
 
+  /**
+   * Where SAS was found on the server, when the profile has no saspath and
+   * this session started SAS.
+   */
+  public foundSasPath(): string | undefined {
+    return this._foundSasPath;
+  }
+
   /** The id of the persistent SAS session on the server, once started. */
   public persistentSessionId(): string | undefined {
     return this._channel?.id;
   }
 
   set config(newValue: Config) {
-    this._config = newValue;
+    this._config = withUsername(newValue);
   }
 
   protected establishConnection = (): Promise<void> => {
@@ -171,7 +200,7 @@ export class SSHSession extends Session {
       const authHandlerFn = this.handleSSHAuthentication();
       const cfg: ConnectConfig = {
         host: this._config.host,
-        port: this._config.port,
+        port: this._config.port ?? DEFAULT_SSH_PORT_NUMBER,
         username: this._config.username,
         readyTimeout: CONNECT_READY_TIMEOUT,
         keepaliveInterval: KEEPALIVE_INTERVAL,
@@ -196,7 +225,14 @@ export class SSHSession extends Session {
       this._conn
         .on("close", this.onConnectionClose)
         .on("ready", () => {
-          this._conn.shell(this.onShell);
+          const conn = this._conn;
+          this.sasPath(conn).then(
+            (saspath) => conn.shell((err, s) => this.onShell(err, s, saspath)),
+            (err) => {
+              this._reject?.(err);
+              conn.end();
+            },
+          );
         })
         .on("error", this.onConnectionError);
 
@@ -349,13 +385,14 @@ export class SSHSession extends Session {
           this.useEncoding(encoding);
         }
       } else {
+        const saspath = await this.sasPath(conn);
         const wrapper = wrapperScript(
-          sasCommandLine(this._config.saspath, this._config.sasOptions),
+          sasCommandLine(saspath, this._config.sasOptions),
           this._config.persistentIdleTimeout ?? DEFAULT_IDLE_TIMEOUT_MINUTES,
         );
         const meta = {
           profile: this._config.profileName ?? "",
-          saspath: this._config.saspath,
+          saspath,
           createdAt: new Date().toISOString(),
           client: hostname(),
         };
@@ -575,6 +612,15 @@ export class SSHSession extends Session {
   };
 
   private onConnectionError = (err: Error) => {
+    if ("level" in err && err.level === "agent") {
+      // The SSH agent failed (a socket left over from an ended session,
+      // say); ssh2 goes on with the next method.
+      this.logNotice(
+        "note",
+        l10n.t("Skipped the SSH agent: {error}", { error: err.message }),
+      );
+      return;
+    }
     this.clearAuthState();
     this._reject?.(err);
   };
@@ -762,7 +808,30 @@ export class SSHSession extends Session {
     }
   };
 
-  private onShell = (err: Error, s: ClientChannel): void => {
+  /** The profile's saspath, or where SAS is on the server. */
+  private sasPath = async (conn: Client): Promise<string> => {
+    if (this._config.saspath) {
+      return this._config.saspath;
+    }
+    const saspath = await findSasOnServer(this._config, (command) =>
+      execText(conn, command),
+    );
+    this._foundSasPath = saspath;
+    this.logNotice(
+      "note",
+      l10n.t("Using SAS at {saspath} on {host}.", {
+        saspath,
+        host: this._config.host,
+      }),
+    );
+    return saspath;
+  };
+
+  private onShell = (
+    err: Error | undefined,
+    s: ClientChannel,
+    saspath: string,
+  ): void => {
     if (err) {
       this._reject?.(err);
       return;
@@ -780,7 +849,7 @@ export class SSHSession extends Session {
     // wraps the echo at 80 columns) into the output, ahead of SAS's own log.
     // Turn the echo off first.
     this._stream.write(
-      `stty -echo; ${sasCommandLine(this._config.saspath, this._config.sasOptions)} \n`,
+      `stty -echo; ${sasCommandLine(saspath, this._config.sasOptions)} \n`,
     );
   };
 
@@ -796,12 +865,28 @@ export class SSHSession extends Session {
     //The ssh2 library supports sending false to stop the authentication process
     // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
     const END_AUTH = false as unknown as AuthenticationType;
+    const keys = new KeyAttempts(() => publicKeyAttempts(this._config));
+    // The key last sent: when ssh2 asks again, the server turned it down.
+    let offered: KeyAttempt | undefined;
     return async (
       authsLeft: AuthenticationType[],
       partialSuccess: boolean, //used in scenarios which require multiple auth methods to denote partial success
       nextAuth: NextAuthHandler,
     ) => {
+      if (offered && authsLeft) {
+        this.logNotice(
+          "note",
+          l10n.t("{host} did not accept the key from {source}.", {
+            host: this._config.host,
+            source: describeKeyAttempt(offered),
+          }),
+        );
+      }
+      offered = undefined;
       if (!authsLeft) {
+        // A new connection (also a reconnect): start over with the keys.
+        keys.reset();
+        this._authsLeft = [];
         return nextAuth({ type: "none", username: this._config.username }); //sending none will prompt the server to send supported auth methods
       } else {
         if (authsLeft.length === 0) {
@@ -823,17 +908,39 @@ export class SSHSession extends Session {
 
           switch (authMethod) {
             case "publickey": {
-              //user set a keyfile path in profile config
-              if (this._config.privateKeyFilePath) {
-                authPayload = await this._authHandler.privateKeyAuth(
-                  this._config.privateKeyFilePath,
-                  this._config.username,
-                );
-              } else if (process.env.SSH_AUTH_SOCK) {
-                authPayload = this._authHandler.sshAgentAuth(
-                  this._config.username,
+              // The profile's key file, else the SSH agent, then the
+              // default key files, one per call (see keys.ts).
+              const { attempt, more } = keys.next();
+              if (more) {
+                this._authsLeft.unshift("publickey");
+              }
+              if (!attempt) {
+                this.logNotice(
+                  "note",
+                  l10n.t(
+                    "No SSH key to sign in with: no SSH agent, and none of {files} in {folder}.",
+                    {
+                      files: DEFAULT_KEY_FILE_NAMES.join(", "),
+                      folder: join(homedir(), ".ssh"),
+                    },
+                  ),
                 );
               }
+              authPayload = await publicKeyAuth(
+                attempt,
+                this._config.username,
+                this._authHandler,
+                (path, error) =>
+                  this.logNotice(
+                    "note",
+                    l10n.t("Skipped the key file {path}: {error}", {
+                      path,
+                      error:
+                        error instanceof Error ? error.message : String(error),
+                    }),
+                  ),
+              );
+              offered = authPayload ? attempt : undefined;
               break;
             }
             case "password": {
@@ -849,7 +956,9 @@ export class SSHSession extends Session {
               break;
             }
             default:
-              nextAuth(authMethod);
+              // Methods without a prompt here (gssapi, hostbased): let ssh2
+              // try or skip them, and answer only once.
+              return nextAuth(authMethod);
           }
           return nextAuth(authPayload);
         } catch (e) {
