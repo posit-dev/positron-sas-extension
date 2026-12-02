@@ -37,7 +37,7 @@ The smallest profile for a UNIX or Linux server names only the host. It signs in
 }
 ```
 
-Add `username` if your account on the server has another name.
+Add `username` if your account on the server has another name. This profile signs in with a key in your SSH agent, or asks for your password. To sign in with a key file instead, add `privateKeyFilePath` (see [A Key Without a Passphrase](#a-key-without-a-passphrase)): unlike the `ssh` command, the extension doesn't try the key files in `~/.ssh` by itself.
 
 The extension opens a shell on the server, turns off the terminal echo with `stty -echo`, and starts SAS with `-nodms -noterminal -nosyntaxcheck -linesize max`, followed by the `sasOptions` of the profile. With `-linesize max`, SAS doesn't wrap log lines, so the Positron console can hide the code the extension adds around each submission. A `-linesize` in `sasOptions` comes later and takes precedence.
 
