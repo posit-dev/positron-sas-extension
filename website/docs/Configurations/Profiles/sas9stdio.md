@@ -193,6 +193,10 @@ If the SAS process fails to start, verify:
 2. You have execute permissions on the SAS executable
 3. SAS is properly licensed on your local machine
 
+### SAS Ends During a Run
+
+If the SAS process ends while code runs, for example because it was killed or crashed, the run fails with "The SAS process ended". Restart the session to start a new SAS process.
+
 ### Session Behaves Unexpectedly
 
 - Check that your SAS options are valid

@@ -286,6 +286,30 @@ describe("stdio connection", () => {
         .true;
     });
 
+    it("rejects a run when SAS ends during it", async () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const mockStdin: any = new EventEmitter();
+      mockStdin.write = sandbox.stub();
+      mockStdin.end = sandbox.stub();
+      mockProcess = new EventEmitter();
+      mockProcess.stdin = mockStdin;
+      mockProcess.stdout = new EventEmitter();
+      mockProcess.stderr = new EventEmitter();
+      mockProcess.kill = sandbox.stub();
+      mockProcess.killed = false;
+      sandbox.stub(processLauncher, "spawn").returns(mockProcess);
+
+      session = new StdioSession({ saspath: fakeSas, sasOptions: [] });
+      const setupPromise = session.setup();
+      startSas(mockProcess);
+      await setupPromise;
+
+      const runPromise = session.run("data test; x=1; run;");
+      mockProcess.emit("close", 1, null);
+
+      await assertThrowsAsync(() => runPromise, "The SAS process ended.");
+    });
+
     it("rejects if process is not running", async () => {
       const config = {
         saspath: fakeSas,

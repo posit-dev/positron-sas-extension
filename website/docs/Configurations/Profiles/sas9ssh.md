@@ -158,6 +158,10 @@ Enter the response to each question using the secure input prompts during each S
 
 An SSH session to SAS on UNIX or Linux cannot cancel code that is running. (With [SAS 9.4 on Windows](#sas-94-on-windows), interrupting cancels the run.) In Positron, when you interrupt the console, SAS keeps running the code and the console stays busy until it finishes. A message offers to restart the session instead, which ends the SAS session. Restarting loses the session's WORK tables, macro variables, and librefs.
 
+## When the Connection Drops
+
+On UNIX and Linux, SAS runs inside the SSH connection, so SAS ends when the connection closes, for example after a network outage or when the server drops an idle connection. Code that was running when the connection closed fails with "The connection to the SAS server closed, and SAS ended with it", and so does any later run. Restart the session to start a new SAS session; the old session's WORK tables, macro variables, and librefs are gone.
+
 ## SAS 9.4 on Windows
 
 SAS on Windows can't run in interactive line mode: it has no `-stdio` option, and `-nodms` isn't valid there. So for a server on Windows, the extension runs a PowerShell script on the server over SSH instead of starting `sas.exe` directly. The script starts a SAS session through SAS Integration Technologies, as the [SAS 9.4 (local)](./sas9local.md) connection does on a Windows desktop. Positron can run on Linux, macOS or Windows.
