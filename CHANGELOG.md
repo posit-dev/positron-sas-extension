@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.4.0 - 2026-12-02
+
+Still based on SAS Extension for VS Code 1.21.0 (tag v1.21.0).
 
 ### Features
 
@@ -11,7 +13,6 @@
 ### Bug Fixes
 
 - A SAS 9.4 (remote - SSH) session that connected again, such as a persistent session reconnecting, could skip the SSH key and ask for a password, though the key had worked the first time. The extension kept the list of sign-in methods left over from the earlier connection. An SSH agent that fails, for example a socket left behind by an ended login, no longer ends the sign-in either: the extension notes it in the console and goes on with the key files and the password. Sign-in methods the extension has no prompt for, such as `gssapi-with-mic`, were answered twice, which could skip the next method
-
 - The **Clinical Workspace** view showed nothing below its top-level folders on SAS Clinical Acceleration servers whose repository service is 1.23, such as SAS Viya stable 2026.11, which ships it with the 1.24 web app. Creating a folder below the top level failed too. The extension put workspace paths into the URL (`items/<path>`), a form the 1.23 service doesn't know, and the server answered with a 404 "No static resource". The extension now falls back to the `path` query parameter (`items?path=<path>`) on that error and keeps using it for the server. This covers listing folders, reading file details, saving, creating folders, renaming and uploading
 - In Positron, a SAS 9.4 (remote - SSH) console to a UNIX or Linux server stayed busy forever when the SSH connection closed while code was running, for example after a network outage, and later runs never finished either. SAS ends with the connection, but the extension never told the console. The run now fails with "The connection to the SAS server closed, and SAS ended with it", as do later runs, so you can restart the session. A SAS 9.4 (local - stdio) console had the same problem when the SAS process ended during a run, and now reports "The SAS process ended"
 
