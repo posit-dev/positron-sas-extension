@@ -16,6 +16,12 @@ import { EventEmitter } from "vscode";
 import { ProfileConfig } from "../components/profile";
 import type { Profile } from "../components/profile";
 import { SASLanguageRuntimeSession } from "./PositronLanguageRuntimeSession";
+import {
+  forgetConsole,
+  isPersistentProfile,
+  recordedConsole,
+  takePendingAttach,
+} from "./persistentSessions";
 
 export class SASLanguageRuntimeManager implements LanguageRuntimeManager {
   private _profileConfig: ProfileConfig;
@@ -193,6 +199,8 @@ export class SASLanguageRuntimeManager implements LanguageRuntimeManager {
         runtimeMetadata,
         sessionMetadata,
         profileName,
+        // "SAS: Attach to SAS Session" starts this console for a session.
+        takePendingAttach(profileName),
       );
 
       console.log("Session object created successfully");
@@ -232,12 +240,46 @@ export class SASLanguageRuntimeManager implements LanguageRuntimeManager {
   }
 
   /**
-   * SAS sessions are remote stateful processes that cannot be reconnected
-   * after a page reload. Returning false tells Positron to discard any stored
-   * session metadata cleanly rather than showing it as a terminated session.
+   * Only consoles of persistent SSH profiles can be reconnected after a
+   * reload: their SAS runs on, detached, on the server. Other SAS sessions
+   * end with the window; false tells Positron to discard their stored
+   * metadata cleanly rather than showing them as terminated sessions.
    */
-  async validateSession(_sessionId: string): Promise<boolean> {
-    return false;
+  async validateSession(sessionId: string): Promise<boolean> {
+    const record = recordedConsole(sessionId);
+    if (!record) {
+      return false;
+    }
+    if (!isPersistentProfile(this._profileConfig.getProfileByName(record.profile))) {
+      await forgetConsole(sessionId);
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * Reattaches a persistent SSH console after a reload. Positron then calls
+   * start(), which attaches to the SAS session on the server, or starts a
+   * new one if it has ended.
+   */
+  async restoreSession(
+    runtimeMetadata: LanguageRuntimeMetadata,
+    sessionMetadata: RuntimeSessionMetadata,
+    _sessionName: string,
+  ): Promise<LanguageRuntimeSession> {
+    const record = recordedConsole(sessionMetadata.sessionId);
+    const profileName =
+      record?.profile ??
+      this.getProfileNameFromMetadata(runtimeMetadata.extraRuntimeData);
+    if (!profileName) {
+      throw new Error("No profile specified in runtime metadata");
+    }
+    return new SASLanguageRuntimeSession(
+      runtimeMetadata,
+      sessionMetadata,
+      profileName,
+      record?.remoteId,
+    );
   }
 
   /**

@@ -89,6 +89,12 @@ import {
   unregisterConsoleSession,
 } from "./index";
 import { Session } from "../connection/session";
+import { PersistentSessionGoneError } from "../connection/ssh/persistent/channel";
+import {
+  forgetConsole,
+  persistentSessionIdOf,
+  recordConsole,
+} from "./persistentSessions";
 import type {
   ConnectionsRpcRequest,
   ConnectionsRpcResponse,
@@ -279,6 +285,9 @@ export class SASLanguageRuntimeSession implements LanguageRuntimeSession {
     runtimeMetadata: LanguageRuntimeMetadata,
     sessionMetadata: RuntimeSessionMetadata,
     profileName: string,
+    // A persistent SSH session on the server to attach to, instead of
+    // starting SAS: after a reload, or from "Attach to SAS Session".
+    private _attachTo?: string,
   ) {
     this._runtimeMetadata = runtimeMetadata;
     this.runtimeMetadata = runtimeMetadata;  // public read-only alias required by Positron API
@@ -338,11 +347,39 @@ export class SASLanguageRuntimeSession implements LanguageRuntimeSession {
       // (#88, #89).
       this._sasSession = createSessionForProfile(this._profileName, {
         context: this._computeContext,
+        attachTo: this._attachTo,
       });
       console.log("SAS session obtained:", !!this._sasSession);
 
       // Setup session with profile
-      await this._sasSession.setup(true);
+      let attachNote: string | undefined;
+      try {
+        await this._sasSession.setup(true);
+        if (this._attachTo) {
+          attachNote = "Attached to the SAS session that was running on the server.";
+        }
+      } catch (error) {
+        if (!(this._attachTo && error instanceof PersistentSessionGoneError)) {
+          throw error;
+        }
+        // The session ended on the server (idle timeout, or ended
+        // elsewhere): start a new one.
+        attachNote =
+          "The SAS session this console was attached to has ended on the server. This is a new SAS session.";
+        this._attachTo = undefined;
+        this._sasSession = createSessionForProfile(this._profileName, {
+          context: this._computeContext,
+        });
+        await this._sasSession.setup(true);
+      }
+      // A persistent SSH session: remembered, so a reload reattaches.
+      const remoteId = persistentSessionIdOf(this._sasSession);
+      if (remoteId && this.sessionMode !== LanguageRuntimeSessionMode.Background) {
+        await recordConsole(this.sessionId, {
+          profile: this._profileName,
+          remoteId,
+        });
+      }
 
       // Session-log handler (connection/startup messages only).
       this._sasSession.onSessionLogFn = (logs) => {
@@ -367,7 +404,9 @@ export class SASLanguageRuntimeSession implements LanguageRuntimeSession {
       await new Promise((r) => setTimeout(r, 500));
 
       this._runtimeInfo = {
-        banner: consoleBanner(this._profileName, this._computeContext),
+        banner: attachNote
+          ? `${consoleBanner(this._profileName, this._computeContext)}\n${attachNote}`
+          : consoleBanner(this._profileName, this._computeContext),
         implementation_version: "9.4+",
         language_version: "9.4+",
         startup_time: Date.now(),
@@ -1145,6 +1184,9 @@ export class SASLanguageRuntimeSession implements LanguageRuntimeSession {
       await this._sasSession.close();
       this._sasSession = undefined;
     }
+    // A restart attaches to nothing: it starts a new SAS session.
+    this._attachTo = undefined;
+    await forgetConsole(this.sessionId);
 
     this.setState(RuntimeState.Exited);
 

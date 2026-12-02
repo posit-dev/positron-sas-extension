@@ -3,6 +3,10 @@
 
 import { EventEmitter, ExtensionContext, commands, workspace, window } from "vscode";
 import { SASLanguageRuntimeManager } from "./PositronLanguageRuntimeManager";
+import {
+  attachToSasSession,
+  initPersistentSessions,
+} from "./persistentSessions";
 import { SASLanguageRuntimeManager_Supervisor } from "./PositronLanguageRuntimeManager_Supervisor";
 import { SASLanguageRuntimeSession } from "./PositronLanguageRuntimeSession";
 import {
@@ -131,6 +135,13 @@ export async function initializePositronIntegration(
 
   console.log("Initializing Positron integration for SAS extension");
   console.log(`Using ${USE_SUPERVISOR_APPROACH ? "SUPERVISOR" : "DIRECT"} approach`);
+
+  // Before the runtime manager: Positron asks it right away whether the
+  // consoles of the last window can be reattached.
+  initPersistentSessions(context);
+  context.subscriptions.push(
+    commands.registerCommand("SAS.attachSasSession", attachToSasSession),
+  );
 
   // Register SAS Language Runtime Manager
   runtimeManager = USE_SUPERVISOR_APPROACH
@@ -402,6 +413,11 @@ export function registerConsoleSession(session: SASLanguageRuntimeSession): void
  * Called when a SAS console session stops. Clears the active session only if
  * it is this one, so stopping one console leaves another console active.
  */
+/** The ids of this window's SAS consoles. */
+export function consoleSessionIds(): string[] {
+  return [...consoleSessions.keys()];
+}
+
 export function unregisterConsoleSession(session: SASLanguageRuntimeSession): void {
   if (consoleSessions.get(session.sessionId) === session) {
     consoleSessions.delete(session.sessionId);
