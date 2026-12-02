@@ -3,8 +3,10 @@
 #
 # Probe for SAS 9.4 on Windows over SSH (the "ssh" connection to a Windows
 # server). It checks what the extension needs on the server and prints a
-# report to send back. It changes nothing on the server: the test SAS session
-# only writes to its own WORK library, which SAS deletes when it ends.
+# report to send back. It changes almost nothing on the server: the test SAS
+# session only writes to its own WORK library, which SAS deletes when it
+# ends, and the background jobs check writes one small file to %TEMP%, which
+# the next run deletes.
 #
 # Run it the way the extension runs its own script, from the machine where
 # Positron runs, with the same SSH user and key as the connection profile:
@@ -13,6 +15,10 @@
 #
 # Running it in a Remote Desktop session doesn't show the same thing: Windows
 # lets a desktop login do things it may refuse an SSH login.
+#
+# For background jobs, run it twice, a minute apart: the first run leaves a
+# process behind that writes a file after its SSH login has ended, and the
+# second run reports whether it did.
 #
 # The report includes the user name, host name, SAS paths and SAS version.
 # Read it before you send it on.
@@ -361,6 +367,41 @@ if ($comResult) {
     Finding "Starting SAS through COM failed at step '$($comResult.Step)': $($comResult.Error)"
   }
 }
+#endregion
+
+#region Background jobs
+# Background jobs start their runner through Windows Management
+# (Win32_Process.Create), so it isn't part of the SSH login and keeps running
+# after it ends. Check that this login may do that, and whether the process
+# from the previous run outlived its login.
+Section "Background jobs"
+$detachedFile = Join-Path $env:TEMP "positron-sas-probe-detached.txt"
+if (Test-Path $detachedFile) {
+  Field "Previous detached process" ("wrote at " + (Get-Content $detachedFile -Raw).Trim())
+  Finding "A process started through Windows Management by the previous probe run kept running after its SSH login ended, so background jobs can outlive the connection."
+  Remove-Item $detachedFile -Force
+} else {
+  Field "Previous detached process" "none found (run the probe again in a minute)"
+}
+
+try {
+  $boot = "Start-Sleep -Seconds 20; Set-Content -Path '$detachedFile' -Value (Get-Date).ToString('yyyy-MM-dd HH:mm:ss zzz')"
+  $cmd = "powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand " + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($boot))
+  $created = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $cmd; CurrentDirectory = $env:TEMP }
+  Field "Win32_Process.Create" "returned $($created.ReturnValue), process $($created.ProcessId)"
+  if ($created.ReturnValue -eq 0) {
+    $proc = Get-CimInstance Win32_Process -Filter "ProcessId=$($created.ProcessId)"
+    Field "Runner process" $(if ($proc) { "$($proc.Name), started $($proc.CreationDate)" } else { "not found" })
+    Field "Runner session id" $(if ($proc) { $proc.SessionId } else { "" })
+  } else {
+    Finding "Windows Management did not start a process for this SSH login (Win32_Process.Create returned $($created.ReturnValue)), so background jobs can't start."
+  }
+} catch {
+  Field "Win32_Process.Create" "failed: $($_.Exception.Message)"
+  Finding "Starting a process through Windows Management failed for this SSH login: $($_.Exception.Message). Background jobs need it."
+}
+
+Field "Jobs folder" (Join-Path $env:USERPROFILE ".positron-sas\jobs")
 #endregion
 
 #region Summary

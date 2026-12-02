@@ -263,13 +263,15 @@ If the administrator would rather not change DCOM permissions, and the server ru
 
 ### Check the server
 
-The probe script [`ssh-windows-probe.ps1`](https://github.com/posit-dev/positron-sas-extension/blob/main/doc/scripts/ssh-windows-probe.ps1) checks what the connection needs on the server: PowerShell, the SAS Integration Technologies client, the SAS COM registration, a test SAS session over COM, the SAS object spawner, and, if you set `$ProbeNetworkPath` at the top of the script, a network share. It changes nothing on the server. Run it from the machine where Positron runs, with the same SSH user and key as your connection profile, the same way the extension runs its own script:
+The probe script [`ssh-windows-probe.ps1`](https://github.com/posit-dev/positron-sas-extension/blob/main/doc/scripts/ssh-windows-probe.ps1) checks what the connection needs on the server: PowerShell, the SAS Integration Technologies client, the SAS COM registration, a test SAS session over COM, the SAS object spawner, whether [background jobs](../../Features/backgroundJobs.md#background-jobs-without-sas-viya) can keep running after the SSH login ends, and, if you set `$ProbeNetworkPath` at the top of the script, a network share. It changes nothing on the server except for a small file in `%TEMP%`, which the next run deletes. Run it from the machine where Positron runs, with the same SSH user and key as your connection profile, the same way the extension runs its own script:
 
 ```sh
 ssh -i ~/.ssh/id_ed25519 username@sasserver.example.com \
   'cmd /d /c "chcp 65001 >NUL & powershell.exe -NonInteractive -NoProfile -Command -"' \
   < ssh-windows-probe.ps1 > probe-report.txt 2>&1
 ```
+
+For background jobs, run it a second time a minute later: the first run leaves a process that writes the file in `%TEMP%` after the SSH login has ended, and the second run reports whether it did.
 
 The report ends with a summary of what works and what to change in the profile. It contains your user name, the host name and SAS paths, so read it before you share it.
 

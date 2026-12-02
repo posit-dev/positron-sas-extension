@@ -19,7 +19,8 @@ import {
   window,
 } from "vscode";
 
-import { JobNotFoundError, JobsModel } from "./JobsModel";
+import { JobNotFoundError } from "./JobsModel";
+import type { JobsBackend } from "./backend";
 import { JOBS_PAGE_LIMIT, JOBS_VIEW_ID, REFRESH_INTERVAL_MS } from "./const";
 import {
   BackgroundJobMessages,
@@ -63,7 +64,7 @@ export class JobsDataProvider implements TreeDataProvider<JobNode>, Disposable {
   private readonly disposables: Disposable[] = [];
 
   constructor(
-    private readonly model: JobsModel,
+    private readonly model: JobsBackend,
     private readonly log: (message: string) => void,
     /** Called when a job this view was watching reaches an end state. */
     private readonly onFinished: (job: ExecutionJob) => void = () => {},

@@ -10,6 +10,7 @@ import {
   ExtensionContext,
   LogOutputChannel,
   ProgressLocation,
+  TextDocument,
   Uri,
   commands,
   env,
@@ -27,6 +28,7 @@ import { AlreadyFinishedError, JobNotFoundError, JobsModel } from "./JobsModel";
 import { SasJobs } from "./SasJobs";
 import { ScheduleCommands } from "./ScheduleCommands";
 import { SchedulesModel } from "./SchedulesModel";
+import { ActiveJobsBackend, type JobsBackend } from "./backend";
 import { codeFor, documentFor, keepResultsFor, selectionsOf } from "./code";
 import { ComputeContextResolver } from "./computeContext";
 import {
@@ -46,6 +48,9 @@ import {
   backgroundJobErrorMessage,
   jobErrorText,
 } from "./messages";
+import { ProcessJobsSource, UnavailableJobs } from "./process";
+import type { ProcessJobs } from "./process/ProcessJobs";
+import { durationDays } from "./process/model";
 import { JobResults, jobTitle } from "./results";
 import { isTerminal, outcomeOf } from "./state";
 import type { ExecutionJob, JobDefinition } from "./types";
@@ -58,6 +63,10 @@ export class BackgroundJobs implements Disposable {
   private readonly disposables: Disposable[] = [];
   private readonly viya: ViyaConnection;
   private readonly model: JobsModel;
+  /** Jobs the extension runs as SAS processes, for other connection types. */
+  private readonly processJobs: ProcessJobsSource;
+  /** The jobs of the active profile: SAS Viya's, or process jobs. */
+  private readonly active: ActiveJobsBackend;
   private readonly definitions: DefinitionStore;
   private readonly contexts: ComputeContextResolver;
   private readonly documents: JobLogDocuments;
@@ -69,7 +78,7 @@ export class BackgroundJobs implements Disposable {
   private readonly jobsAvailability: ServiceAvailability;
   private readonly definitionsAvailability: ServiceAvailability;
   /** Jobs submitted in this window, to notify about when they end. */
-  private readonly watched = new Map<string, string>();
+  private readonly watched = new Map<string, JobsBackend>();
   private watchTimer: ReturnType<typeof setInterval> | undefined;
 
   static register(context: ExtensionContext): BackgroundJobs {
@@ -91,6 +100,18 @@ export class BackgroundJobs implements Disposable {
     };
     const language = languageTag(env.language);
     this.model = new JobsModel(backend, language);
+    this.processJobs = new ProcessJobsSource((jobs) => {
+      jobs
+        .prune(durationDays(keepResultsFor()))
+        .catch((error) =>
+          log(
+            `Could not remove old background jobs: ${backgroundJobErrorMessage(error)}`,
+          ),
+        );
+    });
+    this.active = new ActiveJobsBackend(
+      () => this.processJobs.get() ?? this.model,
+    );
     const schedulesModel = new SchedulesModel(backend, language);
     this.definitions = new DefinitionStore(
       this.model,
@@ -99,8 +120,8 @@ export class BackgroundJobs implements Disposable {
     );
     this.contexts = new ComputeContextResolver(this.model, log);
     this.documents = new JobLogDocuments();
-    this.results = new JobResults(this.model, this.documents, log);
-    this.provider = new JobsDataProvider(this.model, log, (job) =>
+    this.results = new JobResults(this.active, this.documents, log);
+    this.provider = new JobsDataProvider(this.active, log, (job) =>
       this.finished(job),
     );
     this.sasJobs = new SasJobs({
@@ -167,6 +188,7 @@ export class BackgroundJobs implements Disposable {
 
     this.disposables.push(
       output,
+      { dispose: () => this.processJobs.dispose() },
       this.documents,
       this.provider,
       this.sasJobs,
@@ -231,6 +253,13 @@ export class BackgroundJobs implements Disposable {
         if (event.affectsConfiguration("SAS.backgroundJobs")) {
           this.contexts.reset();
         }
+        // A SAS Viya profile's view refreshes once the service is probed.
+        if (
+          event.affectsConfiguration("SAS.connectionProfiles") &&
+          this.processJobs.isActive()
+        ) {
+          this.provider.refresh();
+        }
       }),
     );
   }
@@ -240,6 +269,11 @@ export class BackgroundJobs implements Disposable {
   private async submit(uri?: Uri): Promise<void> {
     const document = await documentFor(uri);
     if (!document) {
+      return;
+    }
+    const processJobs = this.processJobs.get();
+    if (processJobs) {
+      await this.submitProcess(processJobs, document);
       return;
     }
     const endpoint = getActiveViyaEndpoint();
@@ -324,14 +358,68 @@ export class BackgroundJobs implements Disposable {
     }
   }
 
+  /** Submit a program as a SAS process of the active profile's. */
+  private async submitProcess(
+    jobs: ProcessJobs | UnavailableJobs,
+    document: TextDocument,
+  ): Promise<void> {
+    if (jobs instanceof UnavailableJobs) {
+      window.showWarningMessage(jobs.reason);
+      return;
+    }
+    const selections = selectionsOf(document);
+    const code = codeFor(document, selections);
+    if (!code.trim()) {
+      window.showInformationMessage(BackgroundJobMessages.NothingToSubmit);
+      return;
+    }
+    const name = jobNameFor({
+      fileName: document.fileName,
+      untitled: document.isUntitled,
+      selection: selections.length > 0,
+    });
+    const description = l10n.t("Submitted from Positron: {path}", {
+      path: document.isUntitled ? name : document.uri.fsPath,
+    });
+    await this.submitProcessJob(jobs, name, description, code);
+  }
+
+  private async submitProcessJob(
+    jobs: ProcessJobs,
+    name: string,
+    description: string | undefined,
+    code: string,
+  ): Promise<void> {
+    try {
+      const job = await window.withProgress(
+        {
+          location: ProgressLocation.Window,
+          title: l10n.t(BackgroundJobMessages.Submitting, { name }),
+        },
+        () => jobs.submit({ title: name, description, code }),
+      );
+      await this.track(job, jobs);
+    } catch (error) {
+      window.showErrorMessage(
+        l10n.t(BackgroundJobMessages.SubmitError, {
+          name,
+          message: backgroundJobErrorMessage(error),
+        }),
+      );
+    }
+  }
+
   /**
    * Show a run that just started in the Background Jobs view, follow it so
-   * its end is announced, and say that it started.
+   * its end is announced, and say that it started. `backend` runs it.
    */
-  async track(job: ExecutionJob): Promise<void> {
+  async track(
+    job: ExecutionJob,
+    backend: JobsBackend = this.model,
+  ): Promise<void> {
     const name = jobTitle(job);
     this.provider.upsert(job);
-    this.watch(job);
+    this.watch(job, backend);
     const choice = await window.showInformationMessage(
       l10n.t(BackgroundJobMessages.Submitted, { name }),
       BackgroundJobMessages.ShowJobs,
@@ -347,6 +435,20 @@ export class BackgroundJobs implements Disposable {
    * and the compute context of that run, which the server records on it.
    */
   private async runAgain(job: ExecutionJob): Promise<void> {
+    const processJobs = this.processJobs.get();
+    if (processJobs instanceof UnavailableJobs) {
+      window.showWarningMessage(processJobs.reason);
+      return;
+    }
+    if (processJobs) {
+      await this.submitProcessJob(
+        processJobs,
+        jobTitle(job),
+        job.jobRequest?.description,
+        job.jobRequest?.jobDefinition?.code ?? "",
+      );
+      return;
+    }
     const previous = { ...(job.jobRequest?.arguments ?? {}) };
     let contextName: string | undefined = previous._contextName;
     delete previous._contextName;
@@ -404,7 +506,7 @@ export class BackgroundJobs implements Disposable {
             location: ProgressLocation.Window,
             title: l10n.t(BackgroundJobMessages.Canceling, { name }),
           },
-          () => this.model.cancel(job.id),
+          () => this.active.cancel(job.id),
         );
       } catch (error) {
         if (error instanceof AlreadyFinishedError) {
@@ -448,7 +550,7 @@ export class BackgroundJobs implements Disposable {
     const deleted: string[] = [];
     for (const job of jobs) {
       try {
-        await this.model.deleteJob(job.id);
+        await this.active.deleteJob(job.id);
         deleted.push(job.id);
         this.watched.delete(job.id);
       } catch (error) {
@@ -465,7 +567,7 @@ export class BackgroundJobs implements Disposable {
 
   private async reload(job: ExecutionJob): Promise<void> {
     try {
-      const fresh = await this.model.getJob(job.id);
+      const fresh = await this.active.getJob(job.id);
       this.provider.upsert(fresh);
       if (isTerminal(fresh.state)) {
         this.finished(fresh);
@@ -483,11 +585,11 @@ export class BackgroundJobs implements Disposable {
    * Follow a job submitted in this window, even while the view is hidden, so
    * its end can be announced.
    */
-  private watch(job: ExecutionJob): void {
+  private watch(job: ExecutionJob, backend: JobsBackend): void {
     if (isTerminal(job.state)) {
       return;
     }
-    this.watched.set(job.id, jobTitle(job));
+    this.watched.set(job.id, backend);
     if (!this.watchTimer) {
       this.watchTimer = setInterval(
         () => void this.pollWatched(),
@@ -497,12 +599,15 @@ export class BackgroundJobs implements Disposable {
   }
 
   private async pollWatched(): Promise<void> {
-    for (const id of [...this.watched.keys()]) {
+    for (const [id, backend] of [...this.watched]) {
       try {
-        const state = await this.model.getState(id);
+        const state = await backend.getState(id);
         if (isTerminal(state)) {
-          const job = await this.model.getJob(id);
-          this.provider.upsert(job);
+          const job = await backend.getJob(id);
+          // The view shows another profile's jobs by now.
+          if (backend === this.active.current()) {
+            this.provider.upsert(job);
+          }
           this.finished(job);
         }
       } catch (error) {
