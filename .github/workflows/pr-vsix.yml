@@ -89,6 +89,11 @@ jobs:
       github.event.action == 'closed' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    # The same group as the pull request's build: closing it cancels a
+    # build still running, which would publish after the removal.
+    concurrency:
+      group: pr-vsix-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     steps:
       - env:
           GH_TOKEN: ${{ github.token }}
@@ -106,7 +111,7 @@ jobs:
           fi
 
   build:
-    name: VSIX for #${{ matrix.pr }}
+    name: "VSIX for #${{ matrix.pr }}"
     needs: plan
     if: needs.plan.outputs.matrix != '' && needs.plan.outputs.matrix != '[]'
     runs-on: ubuntu-latest
@@ -181,6 +186,13 @@ jobs:
         run: |
           tag="pr-$NUMBER"
           vsix="positron-sas-pr$NUMBER.vsix"
+          # Closed while it was building: the removal has run, or is waiting
+          # for this job; publish nothing.
+          state="$(gh pr view "$NUMBER" -R "$GITHUB_REPOSITORY" --json state --jq .state)"
+          if [ "$state" != OPEN ]; then
+            echo "#$NUMBER is $state: not publishing."
+            exit 0
+          fi
           version="$(node -p 'require("./package.json").version')"
           title="$(gh pr view "$NUMBER" -R "$GITHUB_REPOSITORY" --json title --jq .title)"
           {
