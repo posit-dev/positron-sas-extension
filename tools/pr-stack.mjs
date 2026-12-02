@@ -7,8 +7,11 @@
 //
 // A pull request builds on another when
 // - its base branch is the other one's head branch (a GitHub stack), or
-// - its description says so: "Depends on #12", "Stacked on #12 and #13",
-//   "Based on #12, #13".
+// - its description says so in a line of its own, which starts with
+//   "Depends on #12", "Stacked on #12 and #13" or "Based on #12, #13"
+//   (Markdown list markers and bold are fine). Only the start of a line
+//   counts, so a sentence about other pull requests, such as "#204 depends
+//   on #203", makes no dependency.
 // Merged and closed pull requests are left out: they are on main already,
 // or are not wanted. So are pull requests from forks, whose code must not
 // be built with this repository's token.
@@ -21,7 +24,7 @@
 import { readFileSync } from "node:fs";
 
 const DEPENDS =
-  /\b(?:depends|stacked|based|builds?)\s+on\s+((?:#\d+(?:\s*(?:,|and|&)\s*)?)+)/gi;
+  /^[\s>*_-]*(?:depends|stacked|based)\s+on[\s:*_]+((?:#\d+(?:\s*(?:,|and|&)\s*)?)+)/gim;
 
 /** The numbers of the open pull requests `pr` builds on, directly. */
 export function directDependencies(pr, open) {
