@@ -207,9 +207,15 @@ export class StdioSession extends Session {
   };
 
   private onProcessClose = () => {
-    if (!this._connected) {
-      this._reject?.(new Error(l10n.t("Could not start the SAS process.")));
-    }
+    // Settle a pending setup or run, so the console doesn't stay busy.
+    // close() detaches first, so this runs only when SAS ends on its own.
+    this._reject?.(
+      new Error(
+        this._connected
+          ? l10n.t("The SAS process ended. Restart the session to continue.")
+          : l10n.t("Could not start the SAS process."),
+      ),
+    );
 
     this.disposeResources();
   };

@@ -152,8 +152,13 @@ export class SSHSession extends Session {
       this._resolve = _resolve;
       this._reject = _reject;
 
-      this._stream?.write(this.toSasInput(`${code}\n`));
-      this._stream?.write(`%put ${LineCodes.RunEndCode};\n`);
+      if (!this._stream) {
+        // The connection dropped after setup; SAS ended with it.
+        this._reject(connectionLostError());
+        return;
+      }
+      this._stream.write(this.toSasInput(`${code}\n`));
+      this._stream.write(`%put ${LineCodes.RunEndCode};\n`);
     });
   };
 
@@ -167,9 +172,14 @@ export class SSHSession extends Session {
   };
 
   private onConnectionClose = () => {
-    if (!this._connected) {
-      this._reject?.(new Error(l10n.t("Could not connect to the SAS server.")));
-    }
+    // Settle a pending setup or run: nothing else will once the resources
+    // are gone, and the console would stay busy. After close() the run has
+    // already been rejected, so this does nothing.
+    this._reject?.(
+      this._connected
+        ? connectionLostError()
+        : new Error(l10n.t("Could not connect to the SAS server.")),
+    );
 
     this.disposeResources();
   };
@@ -490,4 +500,13 @@ export class SSHSession extends Session {
       }
     };
   };
+}
+
+/** A run failed because the SSH connection closed, ending SAS with it. */
+function connectionLostError(): Error {
+  return new Error(
+    l10n.t(
+      "The connection to the SAS server closed, and SAS ended with it. Restart the session to continue.",
+    ),
+  );
 }
