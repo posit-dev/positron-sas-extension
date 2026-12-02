@@ -42,11 +42,17 @@ For the ways to run SAS in Workbench, see [SAS with Posit Workbench](./Workbench
 
 The repository builds the extension after every change that reaches the main branch, and publishes each build as a pre-release. Use a development build to try a change before the next release. A development build can contain unfinished changes.
 
-1. Open the [Releases](https://github.com/posit-dev/positron-sas-extension/releases) page and find the newest entry marked **Pre-release**. Its name is `Positron SAS <version>-dev.<number>`, where `<version>` is the last release.
+1. Open the [Releases](https://github.com/posit-dev/positron-sas-extension/releases) page and find the newest entry marked **Pre-release** whose name is `Positron SAS <version>-dev.<number>`, where `<version>` is the last release.
 
 2. Download the VSIX file from **Assets**, and install it as described in [Install from a VSIX file](#install-from-a-vsix-file).
 
 The notes of a pre-release list the unreleased changes and the commits since the last release. The VSIX file keeps the version number of the last release, so Positron shows the same version for a development build and for the release before it. To return to a released version, install the VSIX file of the latest release. The repository keeps the five newest development builds.
+
+### Install the build of a pull request
+
+Each open pull request also has a build, so you can try a change before it is merged. A comment on the pull request links to its VSIX file, `positron-sas-pr<number>.vsix`, and the build is on the [Releases](https://github.com/posit-dev/positron-sas-extension/releases) page as the pre-release `Pull request #<number>`. Each push to the pull request replaces the build, under the same link, and the build is deleted when the pull request is merged or closed.
+
+A pull request's build is the main branch with the pull request merged in. When the pull request builds on other open pull requests, they are merged in too: the pull request whose branch is its base branch, and those its description names in a line such as `Depends on #203`. The release notes list the pull requests a build includes.
 
 ## Install the SAS Extension for Visual Studio Code
 

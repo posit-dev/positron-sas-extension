@@ -1,0 +1,211 @@
+# Builds a VSIX for every pull request on each push, so that it can be
+# tested, or handed to a customer, before it is merged. Each pull request
+# has one pre-release, tagged pr-<number>, with one file,
+# positron-sas-pr<number>.vsix, so its download link stays the same across
+# pushes:
+#   https://github.com/<repo>/releases/download/pr-<number>/positron-sas-pr<number>.vsix
+# A comment on the pull request links to it. When the pull request is
+# merged or closed, the pre-release and its tag are deleted.
+#
+# Stacks: the VSIX is main with the pull request merged in, and with every
+# open pull request it builds on merged in first (see tools/pr-stack.mjs):
+# - the pull request whose branch is its base branch (a GitHub stack), and
+# - those its description names: "Depends on #12", "Stacked on #12 and #13".
+# A push to a pull request also rebuilds the open pull requests that build
+# on it. CHANGELOG.md entries of the stack are all kept (a union merge);
+# other conflicts fail the build, naming the files.
+#
+# Pull requests from forks get no VSIX: their code isn't built with this
+# repository's token, and is never merged into another one's VSIX.
+#
+# The VSIX keeps the package.json version; only the tag and the file name
+# say which pull request it is. Nothing publishes it further: publishing
+# to Open VSX takes a release tag by hand (publish-openvsx.yml).
+name: Pull request VSIX
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, closed]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  plan:
+    name: Plan
+    # Not for forks; and an edit counts only when it changes the base
+    # branch or the description, which can change the stack.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.action != 'edited' ||
+       github.event.changes.base != null ||
+       github.event.changes.body != null)
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      # The stack script: as the pull request has it, or as main has it once
+      # the pull request is closed (and has no merge ref).
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.action == 'closed' && github.event.repository.default_branch || '' }}
+          sparse-checkout: tools/pr-stack.mjs
+          sparse-checkout-cone-mode: false
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+          ACTION: ${{ github.event.action }}
+        run: |
+          gh pr list -R "$GITHUB_REPOSITORY" --state open --limit 200 \
+            --json number,baseRefName,headRefName,body,isCrossRepository > open.json
+          # A closed pull request's dependents are rebuilt without it, so
+          # they are found with it added back; an open one is rebuilt with
+          # its dependents.
+          if [ "$ACTION" = closed ]; then
+            gh pr view "$NUMBER" -R "$GITHUB_REPOSITORY" \
+              --json number,baseRefName,headRefName,body,isCrossRepository |
+              jq -s '.[0] + [.[1]]' open.json - > with-closed.json
+            stack="$(node tools/pr-stack.mjs "$NUMBER" < with-closed.json)"
+            build="$(jq -r '.dependents[]' <<<"$stack")"
+          else
+            stack="$(node tools/pr-stack.mjs "$NUMBER" < open.json)"
+            build="$NUMBER $(jq -r '.dependents[]' <<<"$stack")"
+          fi
+          echo "Stack of #$NUMBER: $stack"
+          # Each pull request to build, with what to merge for it.
+          matrix="$(for n in $build; do
+            node tools/pr-stack.mjs "$n" < open.json |
+              jq -c --argjson n "$n" '{pr: $n, merge: (.merge | map(tostring) | join(" "))}'
+          done | jq -sc '.')"
+          echo "Build: $matrix"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  remove:
+    name: Remove the VSIX
+    if: >-
+      github.event.action == 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh release delete "pr-$NUMBER" -R "$GITHUB_REPOSITORY" --cleanup-tag --yes ||
+            echo "No pre-release pr-$NUMBER."
+          # Say so in the comment that linked to it.
+          id="$(gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" --paginate \
+            --jq '.[] | select(.body | startswith("<!-- pr-vsix -->")) | .id' | head -n 1)"
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" \
+              -f body="<!-- pr-vsix -->
+          The VSIX of this pull request was deleted when it was closed."
+          fi
+
+  build:
+    name: VSIX for #${{ matrix.pr }}
+    needs: plan
+    if: needs.plan.outputs.matrix != '' && needs.plan.outputs.matrix != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    concurrency:
+      group: pr-vsix-${{ matrix.pr }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+
+      - name: Merge the stack
+        id: merge
+        env:
+          NUMBER: ${{ matrix.pr }}
+          ORDER: ${{ matrix.merge }}
+        run: |
+          order="$ORDER"
+          if [ -z "$order" ]; then
+            echo "#$NUMBER is not open any more."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "Merging into $(git rev-parse --short HEAD): $order"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Keep every pull request's changelog entries.
+          echo "CHANGELOG.md merge=union" >> .git/info/attributes
+          included=""
+          for n in $order; do
+            git fetch --quiet origin "pull/$n/head:pr/$n"
+            sha="$(git rev-parse "pr/$n")"
+            if ! git merge --no-ff --no-edit -m "Merge #$n" "pr/$n"; then
+              echo "::error::#$n does not merge cleanly onto main and the pull requests before it ($included). Conflicts: $(git diff --name-only --diff-filter=U | tr '\n' ' ')"
+              exit 1
+            fi
+            included="${included:+$included, }#$n (${sha::7})"
+          done
+          {
+            echo "included=$included"
+            echo "head=$(git rev-parse "pr/$NUMBER")"
+            echo "main=$(git rev-parse --short "origin/${{ github.event.repository.default_branch }}")"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        if: steps.merge.outputs.skip != 'true'
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+
+      - if: steps.merge.outputs.skip != 'true'
+        run: npm ci
+
+      - name: Build VSIX
+        if: steps.merge.outputs.skip != 'true'
+        run: npx @vscode/vsce package -o "positron-sas-pr${{ matrix.pr }}.vsix"
+
+      - name: Publish pre-release
+        if: steps.merge.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ matrix.pr }}
+          HEAD_SHA: ${{ steps.merge.outputs.head }}
+          INCLUDED: ${{ steps.merge.outputs.included }}
+          MAIN: ${{ steps.merge.outputs.main }}
+        run: |
+          tag="pr-$NUMBER"
+          vsix="positron-sas-pr$NUMBER.vsix"
+          version="$(node -p 'require("./package.json").version')"
+          title="$(gh pr view "$NUMBER" -R "$GITHUB_REPOSITORY" --json title --jq .title)"
+          {
+            echo "Build of pull request #$NUMBER, _${title}_, for testing. Install it in Positron with **Extensions: Install from VSIX...**. It reports version $version."
+            echo
+            echo "Main at \`$MAIN\` with these pull requests merged in: $INCLUDED."
+            echo
+            echo "It is deleted when the pull request is merged or closed."
+          } > notes.md
+          # A new release each time: the tag moves with the pull request.
+          gh release delete "$tag" -R "$GITHUB_REPOSITORY" --cleanup-tag --yes 2>/dev/null || true
+          gh release create "$tag" "$vsix" -R "$GITHUB_REPOSITORY" \
+            --prerelease \
+            --target "$HEAD_SHA" \
+            --title "Pull request #$NUMBER (${HEAD_SHA::7})" \
+            --notes-file notes.md
+
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$tag/$vsix"
+          body="<!-- pr-vsix -->
+          **VSIX for testing:** [$vsix]($url), built from main at \`$MAIN\` with $INCLUDED. It is rebuilt on each push, and deleted when this pull request is merged or closed."
+          echo "$body" >> "$GITHUB_STEP_SUMMARY"
+          id="$(gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" --paginate \
+            --jq '.[] | select(.body | startswith("<!-- pr-vsix -->")) | .id' | head -n 1)"
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" > /dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" -f body="$body" > /dev/null
+          fi
