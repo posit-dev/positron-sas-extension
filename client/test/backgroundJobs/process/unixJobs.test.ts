@@ -4,7 +4,15 @@
 // Background jobs on UNIX: the real job scripts, run with sh on this machine
 // under a test HOME, with a fake SAS (fakebatch.sh).
 import { expect } from "chai";
-import { existsSync, mkdtempSync, readdirSync, rmSync } from "fs";
+import { spawn } from "child_process";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "fs";
 import { tmpdir } from "os";
 import { dirname, join } from "path";
 
@@ -224,6 +232,37 @@ describe("background jobs on UNIX", function () {
       expect.fail("still there");
     } catch (error) {
       expect(error).to.be.instanceOf(JobNotFoundError);
+    }
+  });
+
+  it("deletes a job whose wrapper is still writing files", async () => {
+    const { id } = await jobs.submit({ title: "d", code: "FAKE_SLEEP 20;" });
+    const folder = join(home, JOBS_FOLDER, id);
+    // A wrapper that ignores TERM and keeps adding files, as the real one
+    // does for a moment when asked to stop.
+    const writer = spawn(
+      "sh",
+      ["-c", 'trap "" TERM; i=0; while :; do i=$((i+1)); : > "f$i"; done'],
+      { cwd: folder, stdio: "ignore", detached: true },
+    );
+    // The job's own wrapper and fake SAS, stopped at the end.
+    let started: string[] = [];
+    try {
+      await until(async () => existsSync(join(folder, "pid")));
+      started = readFileSync(join(folder, "pid"), "utf8").trim().split(" ");
+      await until(async () => existsSync(join(folder, "f1")));
+      writeFileSync(join(folder, "pid"), `${writer.pid} ${started[1]}`);
+      await jobs.deleteJob(id);
+      expect(existsSync(folder)).to.be.false;
+    } finally {
+      writer.kill("SIGKILL");
+      for (const pid of started) {
+        try {
+          process.kill(Number(pid), "SIGKILL");
+        } catch {
+          // Already gone.
+        }
+      }
     }
   });
 
