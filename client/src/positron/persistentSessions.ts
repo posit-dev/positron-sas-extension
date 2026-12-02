@@ -29,6 +29,7 @@ import {
 } from "../connection/ssh/persistent/scripts";
 import { isWindowsSSHProfile } from "../connection/ssh/platform";
 import { consoleSessionIds, getPositronApi } from "./index";
+import { RestoreGate } from "./restoreGate";
 
 const STATE_KEY = "SAS.persistentSessions";
 
@@ -40,8 +41,44 @@ export interface ConsoleRecord {
 
 let state: Memento | undefined;
 
+// Positron validates and restores saved consoles within seconds of
+// activating the extension; this only bounds the wait.
+const RESTORE_WAIT_MS = 30_000;
+
+let restores = new RestoreGate([], 0, () => {});
+
 export function initPersistentSessions(context: ExtensionContext): void {
   state = context.workspaceState;
+  restores.dispose();
+  restores = new RestoreGate(
+    Object.keys(records()),
+    RESTORE_WAIT_MS,
+    (unasked) => {
+      for (const sessionId of unasked) {
+        void forgetConsole(sessionId);
+      }
+    },
+  );
+  context.subscriptions.push({ dispose: () => restores.dispose() });
+}
+
+/** Positron will restore this console of a persistent session. */
+export function restoreValidated(sessionId: string): void {
+  restores.willRestore(sessionId);
+}
+
+/** Positron is starting this console, or won't restore it. */
+export function restoreSettled(sessionId: string): void {
+  restores.settle(sessionId);
+}
+
+/**
+ * Resolves once Positron has restored the consoles of persistent sessions
+ * it is going to restore. Until then a SAS console may be on its way that
+ * the extension can't see yet.
+ */
+export function restoresSettled(): Promise<void> {
+  return restores.settled();
 }
 
 function records(): Record<string, ConsoleRecord> {

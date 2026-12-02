@@ -20,6 +20,8 @@ import {
   forgetConsole,
   isPersistentProfile,
   recordedConsole,
+  restoreSettled,
+  restoreValidated,
   takePendingAttach,
 } from "./persistentSessions";
 
@@ -252,8 +254,10 @@ export class SASLanguageRuntimeManager implements LanguageRuntimeManager {
     }
     if (!isPersistentProfile(this._profileConfig.getProfileByName(record.profile))) {
       await forgetConsole(sessionId);
+      restoreSettled(sessionId);
       return false;
     }
+    restoreValidated(sessionId);
     return true;
   }
 

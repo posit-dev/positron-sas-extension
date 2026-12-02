@@ -6,6 +6,7 @@ import { SASLanguageRuntimeManager } from "./PositronLanguageRuntimeManager";
 import {
   attachToSasSession,
   initPersistentSessions,
+  restoresSettled,
 } from "./persistentSessions";
 import { SASLanguageRuntimeManager_Supervisor } from "./PositronLanguageRuntimeManager_Supervisor";
 import { SASLanguageRuntimeSession } from "./PositronLanguageRuntimeSession";
@@ -350,15 +351,29 @@ export function setActiveSession(session: SASLanguageRuntimeSession | undefined)
   activeSessionChanged.fire(session);
 }
 
+// The start in progress, so that callers waiting at the same time start
+// one console between them.
+let consoleStart: Promise<boolean> | undefined;
+
 /**
  * Start a SAS console with the preferred SAS runtime, unless one is running.
  * False when there is no SAS runtime to start (no connection profile).
  */
-export async function startSasConsole(): Promise<boolean> {
+export function startSasConsole(): Promise<boolean> {
+  consoleStart ??= doStartSasConsole().finally(() => {
+    consoleStart = undefined;
+  });
+  return consoleStart;
+}
+
+async function doStartSasConsole(): Promise<boolean> {
   const api = getPositronApi();
   if (!api) {
     return false;
   }
+  // After a reload, a console of a persistent SSH session may be on its way
+  // back; it isn't among the active sessions until Positron restores it.
+  await restoresSettled();
   const sessions = await api.runtime.getActiveSessions();
   const hasConsole = sessions.some(
     (s) =>

@@ -94,6 +94,7 @@ import {
   forgetConsole,
   persistentSessionIdOf,
   recordConsole,
+  restoreSettled,
 } from "./persistentSessions";
 import type {
   ConnectionsRpcRequest,
@@ -333,6 +334,9 @@ export class SASLanguageRuntimeSession implements LanguageRuntimeSession {
     console.log("Session ID:", this.sessionId);
     console.log("Session mode:", this.sessionMode);
 
+    // A restored console: Positron starts it only once it is among its
+    // sessions, so other code no longer starts a console in its place.
+    restoreSettled(this.sessionId);
     this.setState(RuntimeState.Starting);
 
     try {
