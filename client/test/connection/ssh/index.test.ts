@@ -364,6 +364,24 @@ describe("ssh connection", () => {
       });
       await session.run("test code").catch((err) => assert.fail(err));
     });
+
+    it("rejects a run when the connection closes, and runs after it", async () => {
+      const dropped = new SSHSession(config);
+      dropped.onExecutionLogFn = () => {};
+      await dropped.setup(true);
+
+      const runPromise = dropped.run("data _null_; run;");
+      Reflect.get(dropped, "_conn").emit("close");
+
+      await assertThrowsAsync(
+        () => runPromise,
+        "The connection to the SAS server closed",
+      );
+      await assertThrowsAsync(
+        () => dropped.run("data _null_; run;"),
+        "The connection to the SAS server closed",
+      );
+    });
   });
 
   describe("close", () => {

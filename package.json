@@ -481,6 +481,17 @@
                             "type": "string",
                             "default": "",
                             "description": "%configuration.SAS.connectionProfiles.profiles.ssh.interopLibraryFolderPath%"
+                          },
+                          "persistent": {
+                            "type": "boolean",
+                            "default": false,
+                            "description": "%configuration.SAS.connectionProfiles.profiles.ssh.persistent%"
+                          },
+                          "persistentIdleTimeout": {
+                            "type": "number",
+                            "default": 480,
+                            "minimum": 0,
+                            "description": "%configuration.SAS.connectionProfiles.profiles.ssh.persistentIdleTimeout%"
                           }
                         }
                       }
@@ -936,6 +947,11 @@
         "title": "%commands.SAS.console.chooseLogOutput%",
         "category": "SAS",
         "icon": "$(filter-filled)"
+      },
+      {
+        "command": "SAS.attachSasSession",
+        "title": "%commands.SAS.attachSasSession%",
+        "category": "SAS"
       },
       {
         "command": "SAS.console.chooseComputeContext",
@@ -3402,6 +3418,10 @@
         {
           "when": "isPositron && SAS.consoleComputeContext",
           "command": "SAS.console.chooseComputeContext"
+        },
+        {
+          "when": "isPositron",
+          "command": "SAS.attachSasSession"
         },
         {
           "when": "isPositron",

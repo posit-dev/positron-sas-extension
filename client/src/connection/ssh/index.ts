@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { l10n } from "vscode";
 
+import { randomUUID } from "crypto";
+import { hostname } from "os";
 import {
   AgentAuthMethod,
   AuthHandlerMiddleware,
@@ -35,6 +37,30 @@ import {
   WORK_DIR_END_TAG,
   WORK_DIR_START_TAG,
 } from "./const";
+import {
+  DetachReason,
+  PersistentChannel,
+  PersistentSessionGoneError,
+  execText,
+} from "./persistent/channel";
+import {
+  DEFAULT_IDLE_TIMEOUT_MINUTES,
+  PERSISTENT_KEEPALIVE_INTERVAL,
+  PERSISTENT_KEEPALIVE_UNANSWERED,
+  RECONNECT_READY_TIMEOUT,
+  RECONNECT_DELAYS_MS,
+} from "./persistent/const";
+import {
+  closeCommand,
+  launchCommand,
+  parseState,
+  parseStatus,
+  readStateCommand,
+  sasCommandLine,
+  statusCommand,
+  wrapperScript,
+  writeStateCommand,
+} from "./persistent/scripts";
 import { LineCodes } from "./types";
 
 let sessionInstance: SSHSession;
@@ -45,6 +71,23 @@ export interface Config extends BaseConfig {
   saspath: string;
   port: number;
   privateKeyFilePath?: string;
+  /**
+   * Run SAS detached from the SSH connection, so it survives a dropped
+   * connection and the client can reconnect (UNIX and Linux servers).
+   */
+  persistent?: boolean;
+  /** Minutes without a client after which a persistent session ends. */
+  persistentIdleTimeout?: number;
+  /** Attach to this persistent session instead of starting SAS. */
+  attachTo?: string;
+  /** The profile's name, recorded with a persistent session. */
+  profileName?: string;
+}
+
+/** The parts of a shell channel the session writes to. */
+interface SasStream {
+  write(data: string | Buffer): unknown;
+  close(): unknown;
 }
 
 export function getSession(c: Config): Session {
@@ -61,7 +104,20 @@ export function createSession(c: Config): Session {
 
 export class SSHSession extends Session {
   private _conn: Client;
-  private _stream: ClientChannel | undefined;
+  private _stream: SasStream | undefined;
+  // A persistent session's channel (the same object as _stream).
+  private _channel: PersistentChannel | undefined;
+  private _reconnecting = false;
+  private _closing = false;
+  private _connectConfig: ConnectConfig | undefined;
+  // Why later runs fail, once a persistent session is gone.
+  private _lostMessage: string | undefined;
+  // After attaching to a running session: SAS may still be running code
+  // from before. Until SAS writes this marker, its output belongs to that
+  // code, and new code waits.
+  private _syncMarker: string | undefined;
+  private _synced: Promise<void> | undefined;
+  private _syncResolve: (() => void) | undefined;
   private _config: Config;
   private _resolve: ((value?) => void) | undefined;
   private _reject: ((reason?) => void) | undefined;
@@ -93,6 +149,11 @@ export class SSHSession extends Session {
     throw new Error(l10n.t("Method not implemented."));
   };
 
+  /** The id of the persistent SAS session on the server, once started. */
+  public persistentSessionId(): string | undefined {
+    return this._channel?.id;
+  }
+
   set config(newValue: Config) {
     this._config = newValue;
   }
@@ -120,6 +181,13 @@ export class SSHSession extends Session {
           undefined
         ),
       };
+
+      if (this._config.persistent) {
+        this._closing = false;
+        this._lostMessage = undefined;
+        this.connectPersistent(cfg);
+        return;
+      }
 
       if (!this._conn) {
         this._conn = new Client();
@@ -152,12 +220,31 @@ export class SSHSession extends Session {
       this._resolve = _resolve;
       this._reject = _reject;
 
-      this._stream?.write(this.toSasInput(`${code}\n`));
-      this._stream?.write(`%put ${LineCodes.RunEndCode};\n`);
+      const write = () => {
+        if (!this._stream) {
+          // The connection dropped after setup; SAS ended with it.
+          this._reject?.(
+            this._lostMessage
+              ? new Error(this._lostMessage)
+              : connectionLostError(),
+          );
+          return;
+        }
+        this._stream.write(this.toSasInput(`${code}\n`));
+        this._stream.write(`%put ${LineCodes.RunEndCode};\n`);
+      };
+      if (this._synced) {
+        void this._synced.then(write);
+      } else {
+        write();
+      }
     });
   };
 
   protected _close = (): void | Promise<void> => {
+    if (this._config.persistent) {
+      return this.closePersistent();
+    }
     if (!this._stream) {
       this.disposeResources();
       return;
@@ -167,14 +254,22 @@ export class SSHSession extends Session {
   };
 
   private onConnectionClose = () => {
-    if (!this._connected) {
-      this._reject?.(new Error(l10n.t("Could not connect to the SAS server.")));
-    }
+    // Settle a pending setup or run: nothing else will once the resources
+    // are gone, and the console would stay busy. After close() the run has
+    // already been rejected, so this does nothing.
+    this._reject?.(
+      this._connected
+        ? connectionLostError()
+        : new Error(l10n.t("Could not connect to the SAS server.")),
+    );
 
     this.disposeResources();
   };
 
   private disposeResources = () => {
+    this._syncMarker = undefined;
+    this._synced = undefined;
+    this._syncResolve = undefined;
     this._stream = undefined;
     this._resolve = undefined;
     this._reject = undefined;
@@ -190,6 +285,293 @@ export class SSHSession extends Session {
       sessionInstance = undefined;
     }
     this._authsLeft = [];
+  };
+
+  // --- Persistent sessions (UNIX and Linux): see persistent/scripts.ts ---
+
+  private connectPersistent = (cfg: ConnectConfig): void => {
+    this._connectConfig = {
+      ...cfg,
+      keepaliveInterval: PERSISTENT_KEEPALIVE_INTERVAL,
+      keepaliveCountMax: PERSISTENT_KEEPALIVE_UNANSWERED,
+    };
+    this.openConnection(this._connectConfig).then(
+      (conn) => this.startPersistent(conn),
+      (err) => this._reject?.(err),
+    );
+  };
+
+  /** A new connection, made the session's connection once it's ready. */
+  private openConnection = (cfg: ConnectConfig): Promise<Client> =>
+    new Promise((resolve, reject) => {
+      const conn = new Client();
+      let ready = false;
+      conn
+        .on("ready", () => {
+          ready = true;
+          this._conn = conn;
+          resolve(conn);
+        })
+        .on("error", (err: Error) => {
+          this._authsLeft = [];
+          if (!ready) {
+            reject(err);
+          }
+        })
+        .on("close", () => {
+          if (!ready) {
+            reject(new Error(l10n.t("Could not connect to the SAS server.")));
+          } else {
+            this.onPersistentConnectionClose(conn);
+          }
+        });
+      conn.connect(cfg);
+    });
+
+  /** Starts SAS on the server, or attaches to `attachTo`. */
+  private startPersistent = async (conn: Client): Promise<void> => {
+    try {
+      const attachTo = this._config.attachTo;
+      const id = attachTo ?? randomUUID();
+      let state = undefined;
+      if (attachTo) {
+        const { stdout } = await execText(conn, statusCommand(id));
+        if (parseStatus(stdout) !== "running") {
+          throw new PersistentSessionGoneError(
+            l10n.t("The SAS session {id} is no longer running.", { id }),
+          );
+        }
+        state = parseState((await execText(conn, readStateCommand(id))).stdout);
+        const encoding = state?.encoding
+          ? SessionEncoding.fromSasName(state.encoding)
+          : undefined;
+        if (encoding) {
+          this.useEncoding(encoding);
+        }
+      } else {
+        const wrapper = wrapperScript(
+          sasCommandLine(this._config.saspath, this._config.sasOptions),
+          this._config.persistentIdleTimeout ?? DEFAULT_IDLE_TIMEOUT_MINUTES,
+        );
+        const meta = {
+          profile: this._config.profileName ?? "",
+          saspath: this._config.saspath,
+          createdAt: new Date().toISOString(),
+          client: hostname(),
+        };
+        const { stdout, stderr } = await execText(
+          conn,
+          launchCommand(id, meta, wrapper),
+        );
+        if (!stdout.includes("started")) {
+          throw new Error(
+            l10n.t("Could not start SAS on the server. {message}", {
+              message: (stderr || stdout).trim(),
+            }),
+          );
+        }
+      }
+
+      const channel = new PersistentChannel(id);
+      channel.on("data", this.onStreamData);
+      channel.on("detached", this.onPersistentDetached);
+      this._channel = channel;
+      this._stream = channel;
+      // A new session's output is read from its start, with SAS's prompt.
+      await channel.attach(conn, attachTo ? undefined : 0);
+      if (attachTo) {
+        // SAS is up already, so no prompt comes.
+        this._sessionReady = true;
+        this.beginSync();
+        if (state) {
+          // Ready now; code waits until SAS finishes what it is running.
+          this._workDirectory = state.workDir;
+          this._connected = true;
+          this._resolve?.();
+          updateStatusBarItem(true);
+        } else {
+          // Ask SAS for WORK and the encoding, after what it is running.
+          void this._synced.then(() => this.resolveSystemVars());
+        }
+      }
+    } catch (err) {
+      this._reject?.(err);
+    }
+  };
+
+  /** Asks SAS for a marker that comes after anything it is running. */
+  private beginSync = (): void => {
+    const marker = `--positron-sas-attach-${randomUUID()}--`;
+    this._syncMarker = marker;
+    this._synced = new Promise((resolve) => (this._syncResolve = resolve));
+    this._stream?.write(`%put ${marker};\n`);
+  };
+
+  /** Saves WORK and the encoding on the server, for a later attach. */
+  private saveState = (sasEncoding: string | undefined): void => {
+    const id = this._channel?.id;
+    if (!id || !this._workDirectory) {
+      return;
+    }
+    this._conn?.exec(
+      writeStateCommand(id, {
+        workDir: this._workDirectory,
+        encoding: sasEncoding,
+      }),
+      (err, channel) => {
+        if (!err) {
+          channel.on("error", () => {});
+          channel.resume();
+        }
+      },
+    );
+  };
+
+  private onPersistentDetached = (reason: DetachReason): void => {
+    if (reason === "lost") {
+      if (!this._closing) {
+        void this.reconnect();
+      }
+      return;
+    }
+    const conn = this._conn;
+    if (reason === "takenOver") {
+      this.endPersistent(
+        l10n.t(
+          "This SAS session was attached from somewhere else. It keeps running on the server.",
+        ),
+      );
+    } else if (this._closing) {
+      this.endPersistent(undefined);
+    } else {
+      this.endPersistent(
+        l10n.t(
+          "The SAS session on the server ended. Restart the session to continue.",
+        ),
+      );
+    }
+    conn?.end();
+  };
+
+  private onPersistentConnectionClose = (conn: Client): void => {
+    if (conn !== this._conn || this._closing || this._reconnecting) {
+      return;
+    }
+    if (!this._channel) {
+      this._reject?.(new Error(l10n.t("Could not connect to the SAS server.")));
+      this.disposeResources();
+      return;
+    }
+    // Normally the output channel closing has started this already.
+    void this.reconnect();
+  };
+
+  /**
+   * Connects again after the connection dropped, and goes on reading SAS's
+   * output where it stopped. A pending run stays pending, and code run
+   * meanwhile is sent once connected.
+   */
+  private reconnect = async (): Promise<void> => {
+    const channel = this._channel;
+    if (this._reconnecting || !channel) {
+      return;
+    }
+    this._reconnecting = true;
+    channel.detach();
+    this._conn?.end();
+    updateStatusBarItem(false);
+    this.logNotice(
+      "warning",
+      l10n.t(
+        "WARNING: The connection to {host} was lost. SAS keeps running there. Reconnecting...",
+        { host: this._config.host },
+      ),
+    );
+
+    for (const delay of RECONNECT_DELAYS_MS) {
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      if (this._closing || this._channel !== channel) {
+        this._reconnecting = false;
+        return;
+      }
+      let conn: Client | undefined;
+      try {
+        conn = await this.openConnection({
+          ...this._connectConfig,
+          readyTimeout: RECONNECT_READY_TIMEOUT,
+        });
+        const { stdout } = await execText(conn, statusCommand(channel.id));
+        if (parseStatus(stdout) !== "running") {
+          this._reconnecting = false;
+          this.endPersistent(
+            l10n.t(
+              "The SAS session on the server ended while the connection was lost. Restart the session to continue.",
+            ),
+          );
+          conn.end();
+          return;
+        }
+        await channel.attach(conn);
+        this._reconnecting = false;
+        this.logNotice(
+          "note",
+          l10n.t("NOTE: Reconnected to {host}.", { host: this._config.host }),
+        );
+        if (this._connected) {
+          updateStatusBarItem(true);
+        }
+        return;
+      } catch (err) {
+        conn?.end();
+        if (isAuthenticationError(err)) {
+          break;
+        }
+      }
+    }
+
+    this._reconnecting = false;
+    if (this._channel === channel) {
+      this.endPersistent(
+        l10n.t(
+          "Could not reconnect to {host}. The SAS session may still run there; attach to it with SAS: Attach to SAS Session.",
+          { host: this._config.host },
+        ),
+      );
+    }
+  };
+
+  /** Ends the session: on the server too. */
+  private closePersistent = async (): Promise<void> => {
+    this._closing = true;
+    const channel = this._channel;
+    const conn = this._conn;
+    if (channel && conn && !this._reconnecting) {
+      try {
+        await execText(conn, closeCommand(channel.id, true));
+      } catch {
+        // The idle timeout ends it.
+      }
+    }
+    this.endPersistent(undefined);
+    conn?.end();
+  };
+
+  /** Lets go of the persistent session; fails the pending run with `message`. */
+  private endPersistent = (message: string | undefined): void => {
+    if (message) {
+      this._lostMessage = message;
+      this._reject?.(new Error(message));
+    }
+    const channel = this._channel;
+    this._channel = undefined;
+    channel?.removeAllListeners();
+    channel?.detach();
+    updateStatusBarItem(false);
+    this.disposeResources();
+  };
+
+  private logNotice = (type: "note" | "warning", line: string): void => {
+    (this._onSessionLogFn ?? this._onExecutionLogFn)?.([{ type, line }]);
   };
 
   private onConnectionError = (err: Error) => {
@@ -276,6 +658,7 @@ export class SSHSession extends Session {
     }
     this._startupOutput = "";
     this._connected = true;
+    this.saveState(encoding ? sasEncoding : undefined);
     if (!encoding) {
       this.logWarning(
         sasEncoding
@@ -349,6 +732,15 @@ export class SSHSession extends Session {
         return;
       }
       const trimmedLine = line.trimEnd();
+      if (this._syncMarker) {
+        // Output of code from before attaching: not a run of ours.
+        if (trimmedLine.endsWith(this._syncMarker)) {
+          this._syncMarker = undefined;
+          this._synced = undefined;
+          this._syncResolve?.();
+        }
+        return;
+      }
       if (trimmedLine.endsWith(LineCodes.RunEndCode)) {
         // run completed
         this.getResult();
@@ -381,37 +773,14 @@ export class SSHSession extends Session {
       return;
     }
 
-    this._stream.on("close", this.onStreamClose);
-    this._stream.on("data", this.onStreamData);
-
-    const resolvedEnv: string[] = [
-      "env",
-      '_JAVA_OPTIONS="-Djava.awt.headless=true"',
-    ];
-    const execArgs: string = resolvedEnv.join(" ");
-
-    // -linesize max: SAS otherwise wraps log lines at about 78 columns, and
-    // a wrapped line of the code the Positron console adds around a
-    // submission can't be told from the user's log. A -linesize in the
-    // profile's sasOptions comes later and wins.
-    const resolvedSasOpts: string[] = [
-      "-nodms",
-      "-noterminal",
-      "-nosyntaxcheck",
-      "-linesize",
-      "max",
-    ];
-
-    if (this._config.sasOptions?.length > 0) {
-      resolvedSasOpts.push(...this._config.sasOptions);
-    }
-    const execSasOpts: string = resolvedSasOpts.join(" ");
+    s.on("close", this.onStreamClose);
+    s.on("data", this.onStreamData);
 
     // The shell runs in a pty, which echoes every line written to SAS (and
     // wraps the echo at 80 columns) into the output, ahead of SAS's own log.
     // Turn the echo off first.
     this._stream.write(
-      `stty -echo; ${execArgs} ${this._config.saspath} ${execSasOpts} \n`,
+      `stty -echo; ${sasCommandLine(this._config.saspath, this._config.sasOptions)} \n`,
     );
   };
 
@@ -490,4 +859,22 @@ export class SSHSession extends Session {
       }
     };
   };
+}
+
+/** A run failed because the SSH connection closed, ending SAS with it. */
+function connectionLostError(): Error {
+  return new Error(
+    l10n.t(
+      "The connection to the SAS server closed, and SAS ended with it. Restart the session to continue.",
+    ),
+  );
+}
+
+function isAuthenticationError(err: unknown): boolean {
+  return (
+    typeof err === "object" &&
+    err !== null &&
+    "level" in err &&
+    err.level === "client-authentication"
+  );
 }
