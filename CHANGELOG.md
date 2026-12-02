@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Features
+
+- SAS 9.4 (remote - SSH) profiles for UNIX and Linux servers can keep their SAS session when the SSH connection drops: set `"persistent": true`. SAS then runs on the server detached from the connection, reading its input from a named pipe and writing its log to a file in `~/.positron-sas/sessions/<id>/`. When the connection drops, the console says so and reconnects for about 11 minutes, and the log goes on from where it stopped. Code that was running keeps running, and code run meanwhile is sent once connected. A dropped connection is now noticed within about a minute, instead of 15. After the Positron window reloads, the console reattaches to its SAS session; if SAS is still running code from before, new code waits for it. After Positron is closed, SAS keeps running until the idle timeout. **SAS: Attach to SAS Session...** lists a profile's SAS sessions on the server, to attach a new console to one, end it, or remove one that has ended. Restarting or ending the console ends the SAS session; one with no client for `persistentIdleTimeout` minutes (default 480) ends by itself
+
 ### Bug Fixes
 
 - The **Clinical Workspace** view showed nothing below its top-level folders on SAS Clinical Acceleration servers whose repository service is 1.23, such as SAS Viya stable 2026.11, which ships it with the 1.24 web app. Creating a folder below the top level failed too. The extension put workspace paths into the URL (`items/<path>`), a form the 1.23 service doesn't know, and the server answered with a 404 "No static resource". The extension now falls back to the `path` query parameter (`items?path=<path>`) on that error and keeps using it for the server. This covers listing folders, reading file details, saving, creating folders, renaming and uploading
