@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Features
+
+- Background jobs now work with SAS 9.4 and local SAS: **Submit as Background Job** and the **Background Jobs** view are there for local SAS (`stdio`, on macOS and Linux), SSH to UNIX, Linux and Windows (`ssh`), and COM and IOM (`com`, `iom`, on Windows). Each job runs in a SAS session of its own on the machine where the profile's SAS runs: SAS in batch mode on UNIX and Linux, and a PowerShell process that holds a SAS Integration Technologies session on Windows. The job keeps running when Positron or the SSH connection closes. Its folder, `.positron-sas/jobs/<job id>` in the home folder, holds the code, the log, the listing and the ODS HTML5 report, so **Open Results** shows the HTML report. The SAS exit code sets the state (warnings make **Completed with warnings**, errors **Failed**), **Cancel** stops SAS, and jobs older than `SAS.backgroundJobs.keepResultsFor` are deleted. SAS jobs and schedules still need SAS Viya. Jobs on Windows haven't been tested against SAS 9.4 yet; the SSH-to-Windows probe script now checks that a job's process can outlive the SSH login
+
 ### Bug Fixes
 
 - The **Clinical Workspace** view showed nothing below its top-level folders on SAS Clinical Acceleration servers whose repository service is 1.23, such as SAS Viya stable 2026.11, which ships it with the 1.24 web app. Creating a folder below the top level failed too. The extension put workspace paths into the URL (`items/<path>`), a form the 1.23 service doesn't know, and the server answered with a 404 "No static resource". The extension now falls back to the `path` query parameter (`items?path=<path>`) on that error and keeps using it for the server. This covers listing folders, reading file details, saving, creating folders, renaming and uploading

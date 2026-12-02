@@ -45,3 +45,49 @@ ${itc.replace(ENV_JSON_LINE, "")}
 ${readScriptFile("itcRemote.ps1")}
 `;
 };
+
+/** The job folder's files that run a background job, by name. */
+export type JobRunnerFiles = Record<string, string>;
+
+/**
+ * The files of a background job's runner (itcJob.ps1), written to the job
+ * folder and run from there, locally or on a server, with env.json inlined.
+ *
+ * itc.ps1 is split in two. A script is parsed whole before it runs, and the
+ * SASRunner class names SAS types, so SASInterop.dll must be loaded (by the
+ * first part) before the class is parsed. (The interactive session feeds
+ * the script to PowerShell a statement at a time, which needs no split.)
+ * The parts are run as script blocks, which the execution policy, unlike a
+ * script file, doesn't apply to.
+ */
+export const getJobRunnerFiles = ({
+  interopLibraryFolderPath = "",
+}: ScriptProperties): JobRunnerFiles => {
+  const itc = readScriptFile("itc.ps1");
+  const classStart = itc.indexOf("class SASRunner");
+  if (!itc.includes(ENV_JSON_LINE) || classStart === -1) {
+    throw new Error("itc.ps1 no longer has the expected layout");
+  }
+  const usings = itc.match(/^using .*$/gm) ?? [];
+  const run = (name: string) =>
+    `. ([ScriptBlock]::Create([System.IO.File]::ReadAllText((Join-Path $global:jobDir "${name}"))))`;
+  return {
+    "itc-setup.ps1": itc.slice(0, classStart).replace(ENV_JSON_LINE, ""),
+    "itc-runner.ps1": [...usings, itc.slice(classStart)].join("\n"),
+    "run.ps1": `
+$global:interopLibraryFolderPath="${interopLibraryFolderPath}"
+$global:env = @'
+${readScriptFile("env.json")}
+'@ | ConvertFrom-Json
+$global:loadError = $null
+try {
+  ${run("itc-setup.ps1")}
+  ${run("itc-runner.ps1")}
+} catch {
+  $global:loadError = "Could not load SAS Integration Technologies: $($_.Exception.Message)"
+}
+
+${readScriptFile("itcJob.ps1")}
+`,
+  };
+};

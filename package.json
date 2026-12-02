@@ -3187,7 +3187,7 @@
           "command": "SAS.runSelected"
         },
         {
-          "when": "(editorLangId == sas || (editorLangId =~ /^(python|r|sql)$/ && resourceScheme =~ /^sas(Content|Server).*/)) && !SAS.hideRunMenuItem && SAS.connectionType == rest && SAS.backgroundJobsAvailable",
+          "when": "(editorLangId == sas || (editorLangId =~ /^(python|r|sql)$/ && resourceScheme =~ /^sas(Content|Server).*/)) && !SAS.hideRunMenuItem && ((SAS.connectionType == rest && SAS.backgroundJobsAvailable) || SAS.connectionType =~ /^(stdio|ssh|com|iom)$/)",
           "command": "SAS.backgroundJob.submit"
         },
         {
@@ -3221,7 +3221,7 @@
           "group": "navigation@3"
         },
         {
-          "when": "(editorLangId == sas || (editorLangId =~ /^(python|r|sql)$/ && resourceScheme =~ /^sas(Content|Server).*/)) && !SAS.hideRunMenuItem && SAS.connectionType == rest && SAS.backgroundJobsAvailable",
+          "when": "(editorLangId == sas || (editorLangId =~ /^(python|r|sql)$/ && resourceScheme =~ /^sas(Content|Server).*/)) && !SAS.hideRunMenuItem && ((SAS.connectionType == rest && SAS.backgroundJobsAvailable) || SAS.connectionType =~ /^(stdio|ssh|com|iom)$/)",
           "command": "SAS.backgroundJob.submit",
           "group": "navigation@4"
         },
@@ -3340,7 +3340,7 @@
           "command": "SAS.sasJobs.loadMore"
         },
         {
-          "when": "SAS.connectionType == rest && SAS.backgroundJobsAvailable && editorLangId =~ /^(sas|python|r|sql)$/",
+          "when": "((SAS.connectionType == rest && SAS.backgroundJobsAvailable) || SAS.connectionType =~ /^(stdio|ssh|com|iom)$/) && editorLangId =~ /^(sas|python|r|sql)$/",
           "command": "SAS.backgroundJob.submit"
         },
         {
@@ -4184,7 +4184,7 @@
         {
           "id": "sasbackgroundjobsprovider",
           "name": "%views.SAS.backgroundJobs%",
-          "when": "SAS.authorized && SAS.connectionType == rest && SAS.backgroundJobsAvailable"
+          "when": "(SAS.authorized && SAS.connectionType == rest && SAS.backgroundJobsAvailable) || SAS.connectionType =~ /^(stdio|ssh|com|iom)$/"
         },
         {
           "id": "sasjobsprovider",

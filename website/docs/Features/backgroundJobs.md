@@ -4,13 +4,17 @@ sidebar_position: 4.5
 
 # Background Jobs
 
-With a SAS Viya connection, you can submit a SAS program as a background job, as you can with **Background Submit** in SAS Studio. The job runs on the SAS Viya server in a compute server of its own, so the SAS console stays free for other work. It keeps running when you close Positron, and its log and listing stay on the server for you to open later.
+You can submit a SAS program as a background job, as you can with **Background Submit** in SAS Studio. The job runs in a SAS session of its own, so the SAS console stays free for other work. It keeps running when you close Positron, and its log and results stay where it ran for you to open later.
+
+With SAS Viya, the job runs on the server in a compute server of its own. With SAS 9.4 and local SAS, the extension starts a SAS session for the job on the machine where SAS runs; see [Background jobs without SAS Viya](#background-jobs-without-sas-viya).
 
 Use a background job for a long-running program that you don't need to watch, such as one that builds a set of analysis datasets overnight.
 
 :::info Requirements
 
-Background jobs need a SAS Viya connection to a server that runs the SAS Job Execution service. They are not available with SAS 9.4 or local SAS. If the server lacks the service, the command and the **Background Jobs** view don't appear.
+With SAS Viya, background jobs need a server that runs the SAS Job Execution service. If the server lacks the service, the command and the **Background Jobs** view don't appear.
+
+With SAS 9.4 and local SAS, background jobs work with every connection type: local SAS (`stdio`), SAS over SSH on UNIX, Linux and Windows (`ssh`), and SAS on Windows through COM or IOM (`com`, `iom`). Saving, running and scheduling SAS jobs need SAS Viya.
 
 :::
 
@@ -32,9 +36,11 @@ A background job runs in a separate SAS session, not in the session of the SAS c
 - **Its results are the SAS listing, not HTML.** The job's output is the plain-text listing, which you open with **Open Results**. To get the HTML report in the **Viewer**, run the program in the console instead.
 - **It starts a new compute server.** This takes a few seconds, so a short program finishes sooner in the console.
 
+Without SAS Viya, a background job does produce an HTML report; see [Background jobs without SAS Viya](#background-jobs-without-sas-viya).
+
 ## The Background Jobs view
 
-The **Background Jobs** view in the **SAS** view container lists the background jobs you submitted from Positron to the active SAS Viya server, newest first, with their state, run time, and start time. Hover over a job to see its details, such as the compute context it ran in and, for a failed job, the error.
+The **Background Jobs** view in the **SAS** view container lists the background jobs you submitted from Positron with the active connection profile, newest first, with their state, run time, and start time. Hover over a job to see its details, such as the compute context it ran in and, for a failed job, the error.
 
 A job whose program wrote a SAS warning, such as an unresolved macro reference, shows as **Completed with warnings**. A SAS error makes the job **Failed**.
 
@@ -46,7 +52,7 @@ Expand a finished job to see its **Log** and its **Listing**, and click one to o
 - **Open Results**: open the listing.
 - **Open Result File...**: choose any file the job produced, such as the log as text.
 - **Show Submitted Code**: open the code the job ran.
-- **Run Again**: submit the same job again, with the same parameter values and in the same compute context.
+- **Run Again**: submit the same job again, with the same parameter values and in the same compute context. Without SAS Viya, the same code runs again.
 - **Cancel Background Job**: stop a job that is still running. The button is also shown next to a running job.
 - **Copy Job ID**: copy the ID of the job, for example for an administrator.
 - **Delete Background Job**: delete the job from the server. This deletes its log and listing too. You can select several jobs and delete them together.
@@ -132,9 +138,38 @@ A selection, or a program that has never been saved, is submitted once without a
 
 The server deletes a finished background job, with its log and listing, after the time set in `SAS.backgroundJobs.keepResultsFor`, seven days by default. The SAS jobs in the **Positron Jobs** folder are not deleted.
 
+## Background jobs without SAS Viya
+
+With a SAS 9.4 or local SAS profile, the extension runs each background job as a SAS session of its own, on the machine where the profile's SAS runs. You submit, open and cancel jobs the same way as with SAS Viya, in the same **Background Jobs** view.
+
+| Connection type                        | How the job runs                                                                                                                                                                                                        |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Local SAS (`stdio`), macOS and Linux   | SAS in batch mode (`-sysin`), started with the profile's `saspath`, `sasOptions` and `autoExec`.                                                                                                                        |
+| SSH to UNIX or Linux (`ssh`)           | SAS in batch mode on the server, started with the profile's `saspath` and `sasOptions`. It keeps running when the SSH connection drops.                                                                                 |
+| SSH to Windows (`ssh`)                 | A PowerShell process on the server holds a SAS session through COM or IOM, as the profile's `windowsProtocol` says, and writes the log and results to the job's folder. It keeps running when the SSH connection drops. |
+| COM and IOM (`com`, `iom`), on Windows | The same, with PowerShell on the machine where Positron runs.                                                                                                                                                           |
+
+Each job has a folder, `.positron-sas/jobs/<job id>` in your home folder on that machine (`%USERPROFILE%` on Windows). It holds the submitted code, the log (`job.log`), the listing (`job.lst`), the ODS HTML5 report (`results.html`), and the job's state. The folder is the only record of the job, so the view shows jobs submitted from other Positron windows, and from before a restart, for the same machine and user.
+
+Compared with SAS Viya:
+
+- **Results include HTML.** **Open Results** opens the job's ODS HTML5 report, as the console shows it, when the program wrote one, and the listing otherwise. Both are in the job's expanded list.
+- **The SAS exit code gives the state.** A job that ended with warnings is **Completed with warnings**, and one that ended with errors is **Failed**, as SAS reports them in batch mode. A job whose SAS process was stopped outside Positron, for example by a restart of the machine, shows as **Failed** with a note that it ended without an exit code.
+- **Cancel stops SAS.** In batch mode, SAS gets a signal to end, and is stopped after 10 seconds if it hasn't. On Windows, the runner cancels the run in its SAS session and then ends the session.
+- **There are no SAS jobs or schedules.** **Save as SAS Job...**, the **SAS Jobs** view and schedules need SAS Viya.
+- **Old jobs are removed.** When Positron first lists the jobs of a profile, it deletes the folders of jobs that ended longer ago than `SAS.backgroundJobs.keepResultsFor`.
+
+With an IOM profile, or SSH to Windows with `"windowsProtocol": "iom"`, the job needs your SAS password. The password the SAS console stored for the profile is used, or you are asked for it. It is passed to the job in a file in the job's folder, which the job deletes once it has read it.
+
+:::caution SAS on Windows
+
+Background jobs on Windows haven't been tested against SAS 9.4 yet. Windows must allow the connection's user to start a process through Windows Management (`Win32_Process.Create`), which is how the job keeps running after Positron or the SSH connection closes. For SSH to Windows, the probe script in [Check the server](../Configurations/Profiles/sas9ssh.md#check-the-server) checks this: run it twice, a minute apart.
+
+:::
+
 ## Settings
 
 | Setting                             | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `SAS.backgroundJobs.computeContext` | The SAS Viya compute context that background jobs run in. When empty, background jobs use the `context` of the active connection profile, or `SAS Job Execution compute context`, the same as runs in the console. The compute context button of a SAS Viya console sets the profile's `context`. If the context is not found on the server, you are asked to choose one. You can also choose one with **SAS: Choose Compute Context for Background Jobs...** in the Command Palette or in the **...** menu of the **Background Jobs** view. |
-| `SAS.backgroundJobs.keepResultsFor` | How long the server keeps a finished background job, as an ISO-8601 duration, such as `P7D` (seven days, the default) or `PT12H` (twelve hours). When it expires, the server deletes the job together with its log and listing.                                                                                                                                                                                                                                                                                                              |
+| `SAS.backgroundJobs.keepResultsFor` | How long the server keeps a finished background job, as an ISO-8601 duration, such as `P7D` (seven days, the default) or `PT12H` (twelve hours). When it expires, the server deletes the job together with its log and listing. Without SAS Viya, the extension deletes job folders that ended longer ago, in whole days.                                                                                                                                                                                                                    |
