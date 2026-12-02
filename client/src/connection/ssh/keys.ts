@@ -80,6 +80,7 @@ export async function publicKeyAuth(
   attempt: KeyAttempt | undefined,
   username: string,
   authHandler: AuthHandler,
+  onSkip?: (path: string, error: unknown) => void,
 ): Promise<PublicKeyAuthMethod | AgentAuthMethod | undefined> {
   if (!attempt) {
     return undefined;
@@ -92,9 +93,15 @@ export async function publicKeyAuth(
   }
   try {
     return await authHandler.privateKeyAuth(attempt.path, username);
-  } catch {
+  } catch (error) {
+    onSkip?.(attempt.path, error);
     return undefined;
   }
+}
+
+/** Where a key attempt's key comes from, for messages. */
+export function describeKeyAttempt(attempt: KeyAttempt): string {
+  return attempt.type === "agent" ? "the SSH agent" : attempt.path;
 }
 
 /**

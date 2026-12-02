@@ -3,7 +3,8 @@
 import { l10n } from "vscode";
 
 import { randomUUID } from "crypto";
-import { hostname } from "os";
+import { homedir, hostname } from "os";
+import { join } from "path";
 import {
   AgentAuthMethod,
   AuthHandlerMiddleware,
@@ -39,7 +40,14 @@ import {
 } from "./const";
 import { DEFAULT_SSH_PORT_NUMBER, sshUsername } from "./defaults";
 import { findSasOnServer } from "./findSas";
-import { KeyAttempts, publicKeyAttempts, publicKeyAuth } from "./keys";
+import {
+  DEFAULT_KEY_FILE_NAMES,
+  KeyAttempt,
+  KeyAttempts,
+  describeKeyAttempt,
+  publicKeyAttempts,
+  publicKeyAuth,
+} from "./keys";
 import {
   DetachReason,
   PersistentChannel,
@@ -604,6 +612,15 @@ export class SSHSession extends Session {
   };
 
   private onConnectionError = (err: Error) => {
+    if ("level" in err && err.level === "agent") {
+      // The SSH agent failed (a socket left over from an ended session,
+      // say); ssh2 goes on with the next method.
+      this.logNotice(
+        "note",
+        l10n.t("Skipped the SSH agent: {error}", { error: err.message }),
+      );
+      return;
+    }
     this.clearAuthState();
     this._reject?.(err);
   };
@@ -849,14 +866,27 @@ export class SSHSession extends Session {
     // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
     const END_AUTH = false as unknown as AuthenticationType;
     const keys = new KeyAttempts(() => publicKeyAttempts(this._config));
+    // The key last sent: when ssh2 asks again, the server turned it down.
+    let offered: KeyAttempt | undefined;
     return async (
       authsLeft: AuthenticationType[],
       partialSuccess: boolean, //used in scenarios which require multiple auth methods to denote partial success
       nextAuth: NextAuthHandler,
     ) => {
+      if (offered && authsLeft) {
+        this.logNotice(
+          "note",
+          l10n.t("{host} did not accept the key from {source}.", {
+            host: this._config.host,
+            source: describeKeyAttempt(offered),
+          }),
+        );
+      }
+      offered = undefined;
       if (!authsLeft) {
         // A new connection (also a reconnect): start over with the keys.
         keys.reset();
+        this._authsLeft = [];
         return nextAuth({ type: "none", username: this._config.username }); //sending none will prompt the server to send supported auth methods
       } else {
         if (authsLeft.length === 0) {
@@ -884,11 +914,33 @@ export class SSHSession extends Session {
               if (more) {
                 this._authsLeft.unshift("publickey");
               }
+              if (!attempt) {
+                this.logNotice(
+                  "note",
+                  l10n.t(
+                    "No SSH key to sign in with: no SSH agent, and none of {files} in {folder}.",
+                    {
+                      files: DEFAULT_KEY_FILE_NAMES.join(", "),
+                      folder: join(homedir(), ".ssh"),
+                    },
+                  ),
+                );
+              }
               authPayload = await publicKeyAuth(
                 attempt,
                 this._config.username,
                 this._authHandler,
+                (path, error) =>
+                  this.logNotice(
+                    "note",
+                    l10n.t("Skipped the key file {path}: {error}", {
+                      path,
+                      error:
+                        error instanceof Error ? error.message : String(error),
+                    }),
+                  ),
               );
+              offered = authPayload ? attempt : undefined;
               break;
             }
             case "password": {
@@ -904,7 +956,9 @@ export class SSHSession extends Session {
               break;
             }
             default:
-              nextAuth(authMethod);
+              // Methods without a prompt here (gssapi, hostbased): let ssh2
+              // try or skip them, and answer only once.
+              return nextAuth(authMethod);
           }
           return nextAuth(authPayload);
         } catch (e) {

@@ -84,6 +84,8 @@ A key without a passphrase lets the extension sign in without asking anything. A
    ssh-copy-id -i ~/.ssh/id_ecdsa.pub username@sas.example.com
    ```
 
+   The first connection to a server asks you to confirm its host key. To accept the key of a server you haven't connected to before without that question, add `-o StrictHostKeyChecking=accept-new` to `ssh-copy-id` and `ssh`. Unlike `StrictHostKeyChecking=no`, it still refuses a server whose key has changed. The extension itself doesn't check host keys, so this question never comes up in Positron.
+
    Without `ssh-copy-id`, for example from Windows PowerShell, send the key yourself:
 
    ```powershell
@@ -116,6 +118,8 @@ A key without a passphrase lets the extension sign in without asking anything. A
    ```
 
    For a key file with another name or in another folder, set `privateKeyFilePath` to its full path, for example `"/home/username/.ssh/sas_key"`.
+
+If the extension still asks for a password, the SAS console says why before the prompt: there was no key to try, a key file was skipped (for example, a key type the extension can't read), or the server didn't accept the key.
 
 Ed25519 keys (`ssh-keygen -t ed25519`) work the same way. Use ECDSA or RSA if your SSH server doesn't accept Ed25519, as with older FIPS-mode servers.
 
