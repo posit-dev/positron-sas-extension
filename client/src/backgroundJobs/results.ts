@@ -8,7 +8,7 @@
 import { QuickPickItem, l10n, window } from "vscode";
 
 import { showResult } from "../components/ResultPanel/ResultPanel";
-import type { JobsModel } from "./JobsModel";
+import type { JobsBackend } from "./backend";
 import type { JobLogDocuments } from "./jobLog";
 import { BackgroundJobMessages, backgroundJobErrorMessage } from "./messages";
 import type { ExecutionJob, JobFile } from "./types";
@@ -19,7 +19,7 @@ const jobTitle = (job: ExecutionJob) =>
 
 export class JobResults {
   constructor(
-    private readonly model: JobsModel,
+    private readonly model: JobsBackend,
     private readonly documents: JobLogDocuments,
     private readonly log: (message: string) => void,
   ) {}
