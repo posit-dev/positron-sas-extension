@@ -39,6 +39,7 @@ import {
 } from "./const";
 import { DEFAULT_SSH_PORT_NUMBER, sshUsername } from "./defaults";
 import { findSasOnServer } from "./findSas";
+import { KeyAttempts, publicKeyAttempts, publicKeyAuth } from "./keys";
 import {
   DetachReason,
   PersistentChannel,
@@ -847,12 +848,15 @@ export class SSHSession extends Session {
     //The ssh2 library supports sending false to stop the authentication process
     // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
     const END_AUTH = false as unknown as AuthenticationType;
+    const keys = new KeyAttempts(() => publicKeyAttempts(this._config));
     return async (
       authsLeft: AuthenticationType[],
       partialSuccess: boolean, //used in scenarios which require multiple auth methods to denote partial success
       nextAuth: NextAuthHandler,
     ) => {
       if (!authsLeft) {
+        // A new connection (also a reconnect): start over with the keys.
+        keys.reset();
         return nextAuth({ type: "none", username: this._config.username }); //sending none will prompt the server to send supported auth methods
       } else {
         if (authsLeft.length === 0) {
@@ -874,17 +878,17 @@ export class SSHSession extends Session {
 
           switch (authMethod) {
             case "publickey": {
-              //user set a keyfile path in profile config
-              if (this._config.privateKeyFilePath) {
-                authPayload = await this._authHandler.privateKeyAuth(
-                  this._config.privateKeyFilePath,
-                  this._config.username,
-                );
-              } else if (process.env.SSH_AUTH_SOCK) {
-                authPayload = this._authHandler.sshAgentAuth(
-                  this._config.username,
-                );
+              // The profile's key file, else the SSH agent, then the
+              // default key files, one per call (see keys.ts).
+              const { attempt, more } = keys.next();
+              if (more) {
+                this._authsLeft.unshift("publickey");
               }
+              authPayload = await publicKeyAuth(
+                attempt,
+                this._config.username,
+                this._authHandler,
+              );
               break;
             }
             case "password": {

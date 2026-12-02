@@ -24,7 +24,7 @@ A SAS 9.4 (remote – SSH) connection profile includes the following parameters:
 | `username`           | SSH Server Username (optional)       | The username to establish the SSH connection to the server. The default is your user name on the machine where Positron runs, as with the `ssh` command. |
 | `port`               | SSH Server Port (optional)           | The SSH port of the SSH server. The default is 22, so set it only for another port. |
 | `saspath`            | Path to SAS Executable on the server (optional on UNIX and Linux) | A fully qualified path on the SSH server to a SAS executable file. Without it, the extension [finds SAS on the server](#finding-sas-on-the-server). |
-| `privateKeyFilePath` | SSH Private Key File (optional)      | Must be a fully qualified path on the same machine that Positron is running on. |
+| `privateKeyFilePath` | SSH Private Key File (optional)      | Must be a fully qualified path on the same machine that Positron is running on. Without it, the extension tries the keys in your SSH agent, then `~/.ssh/id_ed25519`, `~/.ssh/id_ecdsa` and `~/.ssh/id_rsa`, as the `ssh` command does. |
 | `persistent`         | Keep SAS running on the server (optional) | UNIX and Linux servers. See [Keeping the SAS Session When the Connection Drops](#keeping-the-sas-session-when-the-connection-drops). |
 | `persistentIdleTimeout` | Idle timeout in minutes (optional) | With `persistent`: minutes without a connected client after which the SAS session ends. The default is 480; 0 means never. |
 
@@ -37,7 +37,7 @@ The smallest profile for a UNIX or Linux server names only the host. It signs in
 }
 ```
 
-Add `username` if your account on the server has another name. This profile signs in with a key in your SSH agent, or asks for your password. To sign in with a key file instead, add `privateKeyFilePath` (see [A Key Without a Passphrase](#a-key-without-a-passphrase)): unlike the `ssh` command, the extension doesn't try the key files in `~/.ssh` by itself.
+Add `username` if your account on the server has another name. To sign in, the profile tries the keys in your SSH agent, then the key files `ssh` uses by default (`~/.ssh/id_ed25519`, `~/.ssh/id_ecdsa`, `~/.ssh/id_rsa`), and then asks for your password. So a key you already use with `ssh` works without further settings; see [A Key Without a Passphrase](#a-key-without-a-passphrase) to set one up. For a key file with another name, set `privateKeyFilePath`: then the extension uses only that key.
 
 The extension opens a shell on the server, turns off the terminal echo with `stty -echo`, and starts SAS with `-nodms -noterminal -nosyntaxcheck -linesize max`, followed by the `sasOptions` of the profile. With `-linesize max`, SAS doesn't wrap log lines, so the Positron console can hide the code the extension adds around each submission. A `-linesize` in `sasOptions` comes later and takes precedence.
 
@@ -106,15 +106,16 @@ A key without a passphrase lets the extension sign in without asking anything. A
    ssh -i ~/.ssh/id_ecdsa username@sas.example.com hostname
    ```
 
-4. Name the key in the profile with `privateKeyFilePath`, as a full path:
+4. The extension finds `~/.ssh/id_ecdsa` by itself, so the profile needs no key setting:
 
    ```json
    "linux-sas": {
        "connectionType": "ssh",
-       "host": "sas.example.com",
-       "privateKeyFilePath": "/home/username/.ssh/id_ecdsa"
+       "host": "sas.example.com"
    }
    ```
+
+   For a key file with another name or in another folder, set `privateKeyFilePath` to its full path, for example `"/home/username/.ssh/sas_key"`.
 
 Ed25519 keys (`ssh-keygen -t ed25519`) work the same way. Use ECDSA or RSA if your SSH server doesn't accept Ed25519, as with older FIPS-mode servers.
 
@@ -209,7 +210,7 @@ Host host.machine.name
 
 #### Private Key File Path
 
-A private key can optionally be specified in the `privateKeyFilePath` field in the connection profile for SAS 9.4 (remote - SSH). This is useful for auth setups where the SSH Agent cannot be used. If a private key file contains a passphrase, the user will be prompted to enter it during each Session creation for which it is used.
+A private key can optionally be specified in the `privateKeyFilePath` field in the connection profile for SAS 9.4 (remote - SSH). This is useful for auth setups where the SSH Agent cannot be used, with a key file that isn't one of the default `~/.ssh/id_ed25519`, `~/.ssh/id_ecdsa` and `~/.ssh/id_rsa`. With `privateKeyFilePath`, the extension uses only that key, not the agent or the default key files. If a private key file contains a passphrase, the user will be prompted to enter it during each Session creation for which it is used.
 
 ```json
 "ssh_test": {
