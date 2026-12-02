@@ -9,6 +9,7 @@ import {
   createSession,
   getSession,
 } from "../../../src/connection/ssh";
+import { clearFoundSasPaths } from "../../../src/connection/ssh/findSas";
 import { assertThrowsAsync } from "../../utils";
 
 /** Bytes from text (as UTF-8) and single byte values, in order. */
@@ -105,6 +106,86 @@ describe("ssh connection", () => {
       expect(launch?.startsWith("stty -echo; ")).to.be.true;
       expect(launch).to.include("/path/to/sas_u8 -nodms");
       expect(launch).to.include("-linesize max");
+    });
+
+    describe("without saspath and port", () => {
+      // Answers the command that looks for SAS on the server.
+      const stubExec = (stdout: string, code: number) => {
+        const channel = Object.assign(new EventEmitter(), {
+          stderr: new EventEmitter(),
+        });
+        // Answer once the reader listens (the sandbox fakes the timers).
+        channel.on("newListener", (event: string) => {
+          if (event === "close") {
+            void Promise.resolve().then(() => {
+              channel.emit("data", Buffer.from(stdout));
+              channel.emit("close", code);
+            });
+          }
+        });
+        return sandbox
+          .stub(Client.prototype, "exec")
+          .callsArgWith(1, undefined, channel);
+      };
+
+      beforeEach(() => clearFoundSasPaths());
+      afterEach(() => clearFoundSasPaths());
+
+      it("connects on port 22 and starts the SAS it finds", async () => {
+        const connectStub = sandbox
+          .stub(Client.prototype, "connect")
+          .callsFake(function () {
+            this.emit("ready");
+            return undefined;
+          });
+        const execStub = stubExec("Welcome!\n/opt/sas/found/sas\n", 0);
+        const writeStub = sandbox.stub();
+        const onStub = sandbox.stub().callsFake((event, callback) => {
+          if (event === "data") {
+            callback("?");
+            callback(systemVarsOutput());
+          }
+        });
+        sandbox.stub(Client.prototype, "shell").callsArgWithAsync(0, null, {
+          on: onStub,
+          write: writeStub,
+        });
+
+        session = new SSHSession({
+          host: "host",
+          username: "username",
+          sasOptions: [],
+        });
+        await session.setup();
+
+        expect(connectStub.firstCall.args[0]).to.include({ port: 22 });
+        expect(String(execStub.firstCall.args[0])).to.include("command -v sas");
+        const launch = writeStub.args
+          .map((args) => String(args[0]))
+          .find((chunk) => chunk.startsWith("stty -echo; "));
+        expect(launch).to.include("/opt/sas/found/sas -nodms");
+        expect(session.foundSasPath()).to.equal("/opt/sas/found/sas");
+      });
+
+      it("fails setup when SAS isn't on the server", async () => {
+        sandbox.stub(Client.prototype, "connect").callsFake(function () {
+          this.emit("ready");
+          return undefined;
+        });
+        stubExec("", 1);
+        const shellStub = sandbox.stub(Client.prototype, "shell");
+        sandbox.stub(Client.prototype, "end");
+
+        session = new SSHSession({
+          host: "host",
+          username: "username",
+          sasOptions: [],
+        });
+        await assertThrowsAsync(async () => {
+          await session.setup();
+        }, "SAS was not found on host.");
+        expect(shellStub.called).to.be.false;
+      });
     });
 
     it("rejects on connection error", async () => {

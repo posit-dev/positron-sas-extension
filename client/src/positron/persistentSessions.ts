@@ -111,6 +111,15 @@ export function persistentSessionIdOf(session: Session): string | undefined {
   return typeof getId === "function" ? getId.call(session) : undefined;
 }
 
+/**
+ * Where an SSH session found SAS on the server, for a profile without
+ * saspath.
+ */
+export function foundSasPathOf(session: Session): string | undefined {
+  const getPath = Reflect.get(session, "foundSasPath");
+  return typeof getPath === "function" ? getPath.call(session) : undefined;
+}
+
 /** Whether the profile runs SAS detached on a UNIX or Linux server. */
 export function isPersistentProfile(
   profile: Profile | undefined,

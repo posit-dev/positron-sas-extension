@@ -22,13 +22,38 @@ A SAS 9.4 (remote – SSH) connection profile includes the following parameters:
 | -------------------- | ------------------------------------ | ----------------------------------------------------------------------------- |
 | `host`               | SSH Server Host                      | Appears when hovering over the status bar.                                    |
 | `username`           | SSH Server Username                  | The username to establish the SSH connection to the server.                   |
-| `port`               | SSH Server Port                      | The SSH port of the SSH server. The default value is 22.                      |
-| `saspath`            | Path to SAS Executable on the server | Must be a fully qualified path on the SSH server to a SAS executable file.    |
+| `port`               | SSH Server Port (optional)           | The SSH port of the SSH server. The default is 22, so set it only for another port. |
+| `saspath`            | Path to SAS Executable on the server (optional on UNIX and Linux) | A fully qualified path on the SSH server to a SAS executable file. Without it, the extension [finds SAS on the server](#finding-sas-on-the-server). |
 | `privateKeyFilePath` | SSH Private Key File (optional)      | Must be a fully qualified path on the same machine that Positron is running on. |
 | `persistent`         | Keep SAS running on the server (optional) | UNIX and Linux servers. See [Keeping the SAS Session When the Connection Drops](#keeping-the-sas-session-when-the-connection-drops). |
 | `persistentIdleTimeout` | Idle timeout in minutes (optional) | With `persistent`: minutes without a connected client after which the SAS session ends. The default is 480; 0 means never. |
 
+The smallest profile for a UNIX or Linux server names only the host and the user:
+
+```json
+"linux-sas": {
+    "connectionType": "ssh",
+    "host": "sas.example.com",
+    "username": "me"
+}
+```
+
 The extension opens a shell on the server, turns off the terminal echo with `stty -echo`, and starts SAS with `-nodms -noterminal -nosyntaxcheck -linesize max`, followed by the `sasOptions` of the profile. With `-linesize max`, SAS doesn't wrap log lines, so the Positron console can hide the code the extension adds around each submission. A `-linesize` in `sasOptions` comes later and takes precedence.
+
+## Finding SAS on the Server
+
+Without `saspath`, the extension looks for SAS on a UNIX or Linux server when the session starts, in the same places the automatic `local` profile looks on this machine (see [SAS 9.4 (local - stdio)](./sas9stdio.md)), and uses the first that is an executable file:
+
+1. `/opt/sas/viya/home/SASFoundation/sas` (SAS Analytics Pro)
+2. `/opt/sas/viya/home/SASFoundation/bin/sas_u8`
+3. In `/opt/sas/SASHome`, `/usr/local/SASHome`, `/opt/sasinside/SASHome` and `/opt/SASHome`: `SASFoundation/9.4/sas`, then `SASFoundation/9.4/bin/sas_u8`
+4. `sas` on the `PATH` of the server: the `PATH` of a command run over SSH, then the `PATH` of a login shell, which also reads profile files such as `~/.profile`
+
+The Positron console banner shows the path it found ("Using SAS at ... on the server."). The extension looks once per server and Positron window; **Developer: Reload Window** makes it look again. Background jobs of the profile use the same path, and **SAS: Export saspy Configuration** writes it into the saspy configuration once SAS has been found.
+
+If SAS is somewhere else, or you want another launcher than the first one found (such as `bin/sas_en`), set `saspath`. If none of these places has SAS, the session doesn't start, and the message lists the places the extension looked.
+
+For a server on Windows, `saspath` isn't needed either, but set `"platform": "windows"`: without it, a profile without a Windows-style `saspath` is taken to be for a UNIX or Linux server. See [SAS 9.4 on Windows](#sas-94-on-windows).
 
 ## Authenticating to a SAS Server
 
@@ -39,6 +64,59 @@ The extension will attempt to authenticate to the SAS Server over ssh using the 
 - [Keyboard Interactive](#keyboard-interactive)
 
 ### Publickey
+
+#### A Key Without a Passphrase
+
+A key without a passphrase lets the extension sign in without asking anything. Anyone who can read the private key file can sign in as you, so keep it readable only by you. If your site requires passphrases, use the [SSH agent](#ssh-agent) instead.
+
+1. On the machine where Positron runs (in Posit Workbench, in a terminal of your session), create an ECDSA key without a passphrase (`-N ""`):
+
+   ```sh
+   ssh-keygen -t ecdsa -b 521 -N "" -f ~/.ssh/id_ecdsa -C "positron-sas"
+   ```
+
+   This writes the private key `~/.ssh/id_ecdsa` and the public key `~/.ssh/id_ecdsa.pub`.
+
+2. Add the public key to your account on the SAS server. `ssh-copy-id` does it in one step, and asks for your password on the server once:
+
+   ```sh
+   ssh-copy-id -i ~/.ssh/id_ecdsa.pub username@sas.example.com
+   ```
+
+   Without `ssh-copy-id`, for example from Windows PowerShell, send the key yourself:
+
+   ```powershell
+   type $env:USERPROFILE\.ssh\id_ecdsa.pub | ssh username@sas.example.com "mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
+   ```
+
+   If your home directory is shared between this machine and the SAS server, for example over NFS between Posit Workbench and the SAS server, the server already sees your key files. Add the public key to `authorized_keys` directly:
+
+   ```sh
+   mkdir -p ~/.ssh && chmod 700 ~/.ssh
+   cat ~/.ssh/id_ecdsa.pub >> ~/.ssh/authorized_keys
+   chmod 600 ~/.ssh/authorized_keys
+   ```
+
+   The SSH server ignores `authorized_keys` if your home directory, `~/.ssh` or the file can be written by other users, so keep those permissions.
+
+3. Check that you can sign in without a password. This prints the server's name:
+
+   ```sh
+   ssh -i ~/.ssh/id_ecdsa username@sas.example.com hostname
+   ```
+
+4. Name the key in the profile with `privateKeyFilePath`, as a full path:
+
+   ```json
+   "linux-sas": {
+       "connectionType": "ssh",
+       "host": "sas.example.com",
+       "username": "username",
+       "privateKeyFilePath": "/home/username/.ssh/id_ecdsa"
+   }
+   ```
+
+Ed25519 keys (`ssh-keygen -t ed25519`) work the same way. Use ECDSA or RSA if your SSH server doesn't accept Ed25519, as with older FIPS-mode servers.
 
 #### SSH Agent
 
@@ -84,13 +162,11 @@ Note: if ~/.ssh/config does not exist, run the following Powershell command to c
 "ssh_test": {
     "connectionType": "ssh",
     "host": "host.machine.name",
-    "saspath": "/path/to/sas/executable",
-    "username": "username",
-    "port": 22
+    "username": "username"
 }
 ```
 
-Note: the default path to the SAS executable (saspath) is /opt/sasinside/SASHome/SASFoundation/9.4/bin/sas_u8, the UTF-8 launcher. Any launcher works, such as the site's `sas` script in `SASFoundation/9.4` or `bin/sas_en`: the extension detects the session encoding (see [Session Encoding](./sas9stdio.md#session-encoding)). Check with your SAS administrator for the exact path.
+Note: without `saspath`, the extension [finds SAS on the server](#finding-sas-on-the-server). To choose the launcher yourself, set `saspath`, for example to `/opt/sasinside/SASHome/SASFoundation/9.4/bin/sas_u8`, the UTF-8 launcher. Any launcher works, such as the site's `sas` script in `SASFoundation/9.4` or `bin/sas_en`: the extension detects the session encoding (see [Session Encoding](./sas9stdio.md#session-encoding)). Check with your SAS administrator for the exact path.
 
 9. Add the public part of the keypair to the SAS server. Add the contents of the key file to the ~/.ssh/authorized_keys file.
 
@@ -125,9 +201,7 @@ Host host.machine.name
 "ssh_test": {
     "connectionType": "ssh",
     "host": "host.machine.name",
-    "saspath": "/path/to/sas/executable",
-    "username": "username",
-    "port": 22
+    "username": "username"
 }
 ```
 
@@ -141,9 +215,7 @@ A private key can optionally be specified in the `privateKeyFilePath` field in t
 "ssh_test": {
     "connectionType": "ssh",
     "host": "host.machine.name",
-    "saspath": "/path/to/sas/executable",
     "username": "username",
-    "port": 22,
     "privateKeyFilePath": "/path/to/privatekey/file"
 }
 ```
@@ -184,8 +256,6 @@ Restarting the console, or ending it, ends the SAS session on the server. A sess
       "connectionType": "ssh",
       "host": "sas.example.com",
       "username": "me",
-      "port": 22,
-      "saspath": "/opt/sas/home/SASFoundation/9.4/bin/sas_u8",
       "persistent": true,
       "persistentIdleTimeout": 480
     }
@@ -211,15 +281,14 @@ For key authentication, add your public key to `C:\Users\<username>\.ssh\authori
 
 ### Profile
 
-A `saspath` that looks like a Windows path, with a drive letter, a backslash or a `.exe` ending, makes the extension treat the server as Windows. The SAS session starts through SAS Integration Technologies, so `saspath` itself isn't used. Instead of a `saspath`, you can set `"platform": "windows"`.
+Set `"platform": "windows"` for a server on Windows. The SAS session starts through SAS Integration Technologies, so `saspath` isn't needed. A `saspath` that looks like a Windows path, with a drive letter, a backslash or a `.exe` ending, also makes the extension treat the server as Windows, as in profiles from before `platform` existed.
 
 ```json
 "sas-windows": {
     "connectionType": "ssh",
     "host": "sasserver.example.com",
     "username": "username",
-    "port": 22,
-    "saspath": "D:\\SASHome\\SASFoundation\\9.4\\sas.exe",
+    "platform": "windows",
     "privateKeyFilePath": "/home/username/.ssh/id_ed25519"
 }
 ```

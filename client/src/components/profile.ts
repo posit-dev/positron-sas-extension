@@ -95,8 +95,10 @@ export interface ViyaProfile extends BaseProfile, ProfileWithFileRootOptions {
 export interface SSHProfile extends BaseProfile, ProfileWithFileRootOptions {
   connectionType: ConnectionType.SSH;
   host: string;
-  saspath: string;
-  port: number;
+  /** Without it, SAS is looked for on a UNIX or Linux server. */
+  saspath?: string;
+  /** Default: 22. */
+  port?: number;
   username: string;
   privateKeyFilePath?: string;
   /** The server's platform; without it, a Windows-style saspath means Windows. */
@@ -524,16 +526,9 @@ export class ProfileConfig {
         return pv;
       }
 
-      if (!profile.port) {
-        pv.error = l10n.t("Missing port in active profile.");
-        return pv;
-      }
-
-      // SAS on Windows starts through COM, which doesn't need the path.
-      if (!profile.saspath && profile.platform !== "windows") {
-        pv.error = l10n.t("Missing sas path in active profile.");
-        return pv;
-      }
+      // Without port, the connection uses 22. Without saspath, SAS is
+      // looked for on the server (UNIX and Linux), and SAS on Windows
+      // starts through COM or IOM, which don't need it.
       if (!profile.username) {
         pv.error = l10n.t("Missing username in active profile.");
         return pv;

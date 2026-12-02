@@ -422,8 +422,7 @@
                       "then": {
                         "required": [
                           "host",
-                          "username",
-                          "port"
+                          "username"
                         ],
                         "properties": {
                           "host": {

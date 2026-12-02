@@ -37,6 +37,7 @@ import {
   WORK_DIR_END_TAG,
   WORK_DIR_START_TAG,
 } from "./const";
+import { DEFAULT_SSH_PORT_NUMBER, findSasOnServer } from "./findSas";
 import {
   DetachReason,
   PersistentChannel,
@@ -68,8 +69,10 @@ let sessionInstance: SSHSession;
 export interface Config extends BaseConfig {
   host: string;
   username: string;
-  saspath: string;
-  port: number;
+  /** Without it, SAS is looked for on the server (see findSas.ts). */
+  saspath?: string;
+  /** Default: 22. */
+  port?: number;
   privateKeyFilePath?: string;
   /**
    * Run SAS detached from the SSH connection, so it survives a dropped
@@ -135,6 +138,8 @@ export class SSHSession extends Session {
   private _encodingTimer: ReturnType<typeof setTimeout> | undefined;
   // Setup has finished: SAS is up and its encoding is known.
   private _connected = false;
+  // Where SAS was found on the server, for a profile without saspath.
+  private _foundSasPath: string | undefined;
 
   constructor(c?: Config, client?: Client) {
     super();
@@ -148,6 +153,14 @@ export class SSHSession extends Session {
   public sessionId? = (): string => {
     throw new Error(l10n.t("Method not implemented."));
   };
+
+  /**
+   * Where SAS was found on the server, when the profile has no saspath and
+   * this session started SAS.
+   */
+  public foundSasPath(): string | undefined {
+    return this._foundSasPath;
+  }
 
   /** The id of the persistent SAS session on the server, once started. */
   public persistentSessionId(): string | undefined {
@@ -171,7 +184,7 @@ export class SSHSession extends Session {
       const authHandlerFn = this.handleSSHAuthentication();
       const cfg: ConnectConfig = {
         host: this._config.host,
-        port: this._config.port,
+        port: this._config.port ?? DEFAULT_SSH_PORT_NUMBER,
         username: this._config.username,
         readyTimeout: CONNECT_READY_TIMEOUT,
         keepaliveInterval: KEEPALIVE_INTERVAL,
@@ -196,7 +209,14 @@ export class SSHSession extends Session {
       this._conn
         .on("close", this.onConnectionClose)
         .on("ready", () => {
-          this._conn.shell(this.onShell);
+          const conn = this._conn;
+          this.sasPath(conn).then(
+            (saspath) => conn.shell((err, s) => this.onShell(err, s, saspath)),
+            (err) => {
+              this._reject?.(err);
+              conn.end();
+            },
+          );
         })
         .on("error", this.onConnectionError);
 
@@ -349,13 +369,14 @@ export class SSHSession extends Session {
           this.useEncoding(encoding);
         }
       } else {
+        const saspath = await this.sasPath(conn);
         const wrapper = wrapperScript(
-          sasCommandLine(this._config.saspath, this._config.sasOptions),
+          sasCommandLine(saspath, this._config.sasOptions),
           this._config.persistentIdleTimeout ?? DEFAULT_IDLE_TIMEOUT_MINUTES,
         );
         const meta = {
           profile: this._config.profileName ?? "",
-          saspath: this._config.saspath,
+          saspath,
           createdAt: new Date().toISOString(),
           client: hostname(),
         };
@@ -762,7 +783,30 @@ export class SSHSession extends Session {
     }
   };
 
-  private onShell = (err: Error, s: ClientChannel): void => {
+  /** The profile's saspath, or where SAS is on the server. */
+  private sasPath = async (conn: Client): Promise<string> => {
+    if (this._config.saspath) {
+      return this._config.saspath;
+    }
+    const saspath = await findSasOnServer(this._config, (command) =>
+      execText(conn, command),
+    );
+    this._foundSasPath = saspath;
+    this.logNotice(
+      "note",
+      l10n.t("Using SAS at {saspath} on {host}.", {
+        saspath,
+        host: this._config.host,
+      }),
+    );
+    return saspath;
+  };
+
+  private onShell = (
+    err: Error | undefined,
+    s: ClientChannel,
+    saspath: string,
+  ): void => {
     if (err) {
       this._reject?.(err);
       return;
@@ -780,7 +824,7 @@ export class SSHSession extends Session {
     // wraps the echo at 80 columns) into the output, ahead of SAS's own log.
     // Turn the echo off first.
     this._stream.write(
-      `stty -echo; ${sasCommandLine(this._config.saspath, this._config.sasOptions)} \n`,
+      `stty -echo; ${sasCommandLine(saspath, this._config.sasOptions)} \n`,
     );
   };
 

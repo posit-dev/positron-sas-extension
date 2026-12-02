@@ -16,10 +16,12 @@ import {
   KEEPALIVE_INTERVAL,
   KEEPALIVE_UNANSWERED_THRESHOLD,
 } from "./const";
+import { DEFAULT_SSH_PORT_NUMBER } from "./findSas";
 
 export interface SSHConnectionConfig {
   host: string;
-  port: number;
+  /** Default: 22. */
+  port?: number;
   username: string;
   privateKeyFilePath?: string;
 }
@@ -38,7 +40,7 @@ export function sshConnectConfig(
   const authenticate = createAuthMiddleware(config, authHandler, onError);
   return {
     host: config.host,
-    port: config.port,
+    port: config.port ?? DEFAULT_SSH_PORT_NUMBER,
     username: config.username,
     readyTimeout: CONNECT_READY_TIMEOUT,
     keepaliveInterval: KEEPALIVE_INTERVAL,

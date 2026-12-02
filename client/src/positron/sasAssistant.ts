@@ -10,6 +10,7 @@ import type {
 import { EventEmitter } from "vscode";
 
 import { ConnectionType, ProfileConfig } from "../components/profile";
+import { withFoundSasPath } from "../connection/ssh/findSas";
 import type { SasClient } from "./sasClient";
 import { SASPY_TOKEN_ENV, profileToSaspyConfig } from "./saspyConfig";
 
@@ -93,7 +94,10 @@ function exportSaspyConfig(): vscode.LanguageModelToolResult {
     return textResult(`Profile "${activeProfileName}" not found in settings.`);
   }
 
-  const config = profileToSaspyConfig(activeProfileName, profile);
+  const config = profileToSaspyConfig(
+    activeProfileName,
+    withFoundSasPath(profile),
+  );
   const output = [
     `## saspy configuration (sascfg_personal.py)`,
     ``,

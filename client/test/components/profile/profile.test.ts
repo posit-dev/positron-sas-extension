@@ -708,6 +708,21 @@ describe("Profiles", async function () {
         );
       });
     });
+    describe("Validate Profile", async function () {
+      it("needs neither port nor saspath", async function () {
+        const profile: SSHProfile = {
+          connectionType: ConnectionType.SSH,
+          host: "ssh.host",
+          username: "username",
+        };
+        const validateProfile = await profileConfig.validateProfile({
+          name: testProfileName,
+          profile,
+        });
+        expect(validateProfile.error).to.equal("");
+        expect(validateProfile.profile).to.eql(profile);
+      });
+    });
   });
 
   describe("COM Profile", async function () {

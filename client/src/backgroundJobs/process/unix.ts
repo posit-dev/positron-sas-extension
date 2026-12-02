@@ -253,18 +253,20 @@ export class UnixHost implements JobHost {
   /** The wrapper exports the job folder. */
   readonly htmlFolder = "%sysget(POSITRON_SAS_JOB_DIR)";
 
+  /**
+   * @param sas how to start SAS, or a function that finds out on the host
+   *  (an SSH profile without saspath), called when a job is created.
+   */
   constructor(
     private readonly shell: Shell,
-    private readonly sas: SasCommand,
+    private readonly sas: SasCommand | (() => Promise<SasCommand>),
     readonly autoExecLines: string[] = [],
   ) {}
 
   async create(record: JobRecord, program: string): Promise<void> {
+    const sas = typeof this.sas === "function" ? await this.sas() : this.sas;
     const result = check(
-      await this.shell.run(
-        createCommand(record, wrapperScript(this.sas)),
-        program,
-      ),
+      await this.shell.run(createCommand(record, wrapperScript(sas)), program),
     );
     expectOutput(result, "created", "Could not create the job.");
   }

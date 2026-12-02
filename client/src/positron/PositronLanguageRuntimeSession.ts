@@ -92,6 +92,7 @@ import { Session } from "../connection/session";
 import { PersistentSessionGoneError } from "../connection/ssh/persistent/channel";
 import {
   forgetConsole,
+  foundSasPathOf,
   persistentSessionIdOf,
   recordConsole,
   restoreSettled,
@@ -407,10 +408,15 @@ export class SASLanguageRuntimeSession implements LanguageRuntimeSession {
       );
       await new Promise((r) => setTimeout(r, 500));
 
+      // An SSH profile without saspath: say where SAS was found.
+      const foundSas = foundSasPathOf(this._sasSession);
+      const notes = [
+        consoleBanner(this._profileName, this._computeContext),
+        ...(foundSas ? [`Using SAS at ${foundSas} on the server.`] : []),
+        ...(attachNote ? [attachNote] : []),
+      ];
       this._runtimeInfo = {
-        banner: attachNote
-          ? `${consoleBanner(this._profileName, this._computeContext)}\n${attachNote}`
-          : consoleBanner(this._profileName, this._computeContext),
+        banner: notes.join("\n"),
         implementation_version: "9.4+",
         language_version: "9.4+",
         startup_time: Date.now(),

@@ -62,7 +62,9 @@ describe("background jobs on UNIX", function () {
   let jobs: ProcessJobs;
 
   const jobsWith = (
-    sas: ReturnType<typeof sasCommandOf>,
+    sas:
+      | ReturnType<typeof sasCommandOf>
+      | (() => Promise<ReturnType<typeof sasCommandOf>>),
     autoExecLines?: string[],
   ) =>
     new ProcessJobs(
@@ -153,6 +155,27 @@ describe("background jobs on UNIX", function () {
     expect(await jobs.getFileText(fileIdOf(job.id, "results.html"))).to.contain(
       "<html>",
     );
+  });
+
+  it("finds SAS when the first job is created", async () => {
+    let lookups = 0;
+    const found = jobsWith(async () => {
+      lookups++;
+      return sasCommandOf(`sh ${fakeBatch}`);
+    });
+    try {
+      expect(lookups).to.equal(0);
+      const submitted = await found.submit({
+        title: "Program 1",
+        description: "",
+        code: "data _null_; run;",
+      });
+      expect(lookups).to.equal(1);
+      await until(async () => isTerminal(await found.getState(submitted.id)));
+      expect((await found.getJob(submitted.id)).state).to.equal("completed");
+    } finally {
+      found.dispose();
+    }
   });
 
   it("says when SAS could not start", async () => {

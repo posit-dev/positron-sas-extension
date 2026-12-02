@@ -15,6 +15,7 @@ import {
   toAutoExecLines,
 } from "../../components/profile";
 import { ITCProtocol } from "../../connection/itc/types";
+import { findSasOnServer } from "../../connection/ssh/findSas";
 import {
   isWindowsSSHProfile,
   toWindowsSasOptions,
@@ -150,9 +151,19 @@ function hostFor(profile: Profile): JobHost {
       );
     case ConnectionType.SSH: {
       if (!isWindowsSSHProfile(profile)) {
+        const shell = new SshShell(profile);
+        const { saspath, sasOptions } = profile;
         return new UnixHost(
-          new SshShell(profile),
-          sasCommandOf(profile.saspath, profile.sasOptions),
+          shell,
+          saspath
+            ? sasCommandOf(saspath, sasOptions)
+            : async () =>
+                sasCommandOf(
+                  await findSasOnServer(profile, (command) =>
+                    shell.run(command),
+                  ),
+                  sasOptions,
+                ),
         );
       }
       const iom = profile.windowsProtocol === "iom";

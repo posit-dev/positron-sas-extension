@@ -303,13 +303,18 @@ export function profileToSaspyConfig(name: string, profile: Profile): string {
         ];
         return lines.join("\n");
       }
+      // A profile without saspath: SAS on the server's PATH. Callers pass
+      // the path the extension found on the server, when it has.
+      const saspath = profile.saspath
+        ? py(profile.saspath)
+        : `'sas',  # the path of SAS on the server`;
       const lines = [
         ...header("SSH"),
         `${cfg} = {`,
-        `    'saspath': ${py(profile.saspath)},`,
+        `    'saspath': ${saspath},`,
         `    'ssh': '/usr/bin/ssh',`,
         `    'host': ${py(profile.host)},`,
-        `    'port': ${profile.port},`,
+        `    'port': ${profile.port ?? 22},`,
         `    'encoding': 'utf-8',`,
         `}`,
       ];

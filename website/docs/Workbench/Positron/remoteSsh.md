@@ -24,7 +24,7 @@ The [SAS Analytics Pro demo video](../../videos.mdx#positron) shows this setup.
 ## Set Up
 
 1. Make sure that sessions can reach the SAS host on its SSH port.
-2. Each user creates an SSH key in their home directory, for example `~/.ssh/id_ed25519`, and adds the public key to their account on the SAS host.
+2. Each user creates an SSH key in their home directory, for example `~/.ssh/id_ecdsa`, and adds the public key to their account on the SAS host. If home directories are shared between Workbench and the SAS host, adding the public key to `~/.ssh/authorized_keys` is enough. See [A Key Without a Passphrase](../../Configurations/Profiles/sas9ssh.md#a-key-without-a-passphrase) for the commands.
 
 ## Use It
 
@@ -37,16 +37,14 @@ Add a profile to the Positron settings:
     "sas-server": {
       "connectionType": "ssh",
       "host": "sas.example.com",
-      "port": 22,
       "username": "jdoe",
-      "saspath": "/opt/sas/SASHome/SASFoundation/9.4/sas",
-      "privateKeyFilePath": "/home/jdoe/.ssh/id_ed25519"
+      "privateKeyFilePath": "/home/jdoe/.ssh/id_ecdsa"
     }
   }
 }
 ```
 
-For SAS Analytics Pro, `saspath` is `/opt/sas/viya/home/SASFoundation/sas`. Then choose **SAS (sas-server)** in the interpreter picker. For all profile settings, see the [SSH connection profile](../../Configurations/Profiles/sas9ssh.md).
+The extension finds SAS on the host, in the usual SAS 9.4 and SAS Analytics Pro install folders or on the `PATH`, and connects on port 22. Add `saspath` or `port` to the profile if yours differ. Then choose **SAS (sas-server)** in the interpreter picker. For all profile settings, see the [SSH connection profile](../../Configurations/Profiles/sas9ssh.md).
 
 ## Limitations
 
