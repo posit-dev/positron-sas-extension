@@ -25,8 +25,34 @@ export const PREFETCH_COLUMNS = 50;
 /** Most blocks kept per explorer; the least recently used go first. */
 const MAX_BLOCKS = 200;
 
-/** Numbers the WORK tables that hold sorted or filtered views. */
+/** Numbers the WORK tables that hold sorted or filtered views and samples. */
 let viewCounter = 0;
+
+/**
+ * When column profiles use a sample of a large table: with more than
+ * `threshold` rows, they read about `rows` of them. A threshold of 0 turns
+ * sampling off.
+ */
+export interface ProfileSampling {
+  threshold: number;
+  rows: number;
+}
+
+export const DEFAULT_PROFILE_SAMPLING: ProfileSampling = {
+  threshold: 0,
+  rows: 100_000,
+};
+
+/** What a sample for column profiles holds, once it is built. */
+export interface ProfileSampleInfo {
+  sampleRows: number;
+  totalRows: number;
+  method: "point" | "random";
+}
+
+interface ProfileSample extends ProfileSampleInfo {
+  table: string;
+}
 
 interface MaterializedView {
   table: string;
@@ -311,6 +337,37 @@ export class SasDataExplorer {
   private filteredCount: { where: string; rows: number } | undefined;
   /** Earlier view tables still to delete. */
   private staleTables: string[] = [];
+  /**
+   * The column profile request being answered. Positron asks for profiles
+   * one request at a time, and starts over when the user scrolls or expands a
+   * column, giving up on the request it was waiting for. Jobs of such an
+   * abandoned request would still take their turn in SAS and hold up the
+   * new one, so a new request aborts the previous one.
+   */
+  private profileRequest: AbortController | undefined;
+  /** "DATA" or "VIEW", as read on opening. */
+  private memtype: string | undefined;
+  /**
+   * The sample of a large table that column profiles read, built once and
+   * shared by every profile request, or undefined when they read the table.
+   */
+  private profileSample: Promise<ProfileSample | undefined> | undefined;
+  /** Stops a sample build that hasn't started, when the explorer closes. */
+  private readonly sampleBuild = new AbortController();
+  /** The user asked for profiles of every row. */
+  private allRows = false;
+  private sampleAnnounced = false;
+  private readonly sampleEmitter = new EventEmitter<ProfileSampleInfo>();
+  /** Fires once, when the sample column profiles read has been built. */
+  readonly onDidSample = this.sampleEmitter.event;
+  private settleLoaded: (loaded: boolean) => void = () => {};
+  /**
+   * Resolves true when Positron has its first rows, i.e. the grid is showing
+   * data, or false if the explorer is disposed first, so nobody waits forever.
+   */
+  readonly loaded = new Promise<boolean>((resolve) => {
+    this.settleLoaded = resolve;
+  });
 
   constructor(
     private readonly client: SasClient,
@@ -318,6 +375,7 @@ export class SasDataExplorer {
     readonly mem: string,
     /** The name Positron shows for the explorer, on its tab and elsewhere. */
     readonly title = `${lib}.${mem}`,
+    private readonly sampling: ProfileSampling = DEFAULT_PROFILE_SAMPLING,
   ) {}
 
   /**
@@ -339,6 +397,7 @@ export class SasDataExplorer {
     }
     this.columns = opened.columns;
     this.unfilteredRowCount = opened.rowCount;
+    this.memtype = opened.memtype;
     this.stamp = opened.stamp;
     // Only a complete first block can be cached: a short one would look
     // like the end of the table.
@@ -349,6 +408,90 @@ export class SasDataExplorer {
       const indices = opened.columns.slice(0, opened.rowColumns).map((_, i) => i);
       this.storeBlocks(0, indices, opened.rows);
     }
+    // Start on the sample now, so it's likely ready when Positron asks for
+    // profiles, which it gives up on after 10 seconds.
+    if (opened.rowCount > this.sampleAbove()) {
+      void this.profileTable();
+    }
+  }
+
+  /** Tables with more rows than this are profiled from a sample. */
+  private sampleAbove(): number {
+    return this.sampling.threshold > 0
+      ? Math.max(this.sampling.threshold, this.sampling.rows)
+      : Infinity;
+  }
+
+  /**
+   * The sample of a large table that column profiles read, or undefined when
+   * they read the table: it isn't large, sampling is off, the user asked for
+   * every row, or the sample couldn't be built.
+   */
+  private profileTable(): Promise<ProfileSample | undefined> {
+    if (this.allRows) {
+      return Promise.resolve(undefined);
+    }
+    this.profileSample ??= this.buildProfileSample();
+    return this.profileSample;
+  }
+
+  private async buildProfileSample(): Promise<ProfileSample | undefined> {
+    const table = `${DATA_VIEW_PREFIX}P${++viewCounter}`;
+    try {
+      const total =
+        this.unfilteredRowCount ??
+        (this.unfilteredRowCount = await this.client.getDatasetRowCount(this.lib, this.mem));
+      if (total <= this.sampleAbove()) {
+        return undefined;
+      }
+      const { rows, method } = await this.client.createProfileSample(
+        this.lib,
+        this.mem,
+        table,
+        { rows: this.sampling.rows, total, point: this.memtype === "DATA" },
+        this.sampleBuild.signal,
+      );
+      if (this.sampleBuild.signal.aborted) {
+        // Closed while the job ran: nothing will delete the table later.
+        this.client.deleteWorkTables([table]).catch(() => undefined);
+        return undefined;
+      }
+      if (rows === 0) {
+        this.staleTables.push(table);
+        return undefined;
+      }
+      const sample = { table, sampleRows: rows, totalRows: total, method };
+      if (!this.sampleAnnounced) {
+        this.sampleAnnounced = true;
+        this.sampleEmitter.fire({ sampleRows: rows, totalRows: total, method });
+      }
+      return sample;
+    } catch {
+      // No sample: profile the table itself, as without sampling.
+      this.staleTables.push(table);
+      return undefined;
+    }
+  }
+
+  /** Forget the sample; it's deleted with the next view table, or on dispose. */
+  private retireSample(): void {
+    const sample = this.profileSample;
+    this.profileSample = undefined;
+    sample?.then(
+      (built) => built && this.staleTables.push(built.table),
+      () => undefined,
+    );
+  }
+
+  /**
+   * Profile every row from now on, not a sample of a large table, and have
+   * Positron ask for the profiles again.
+   */
+  useAllRows(): void {
+    this.allRows = true;
+    this.retireSample();
+    this.profileRequest?.abort();
+    this.eventEmitter.fire({ method: "data_update", params: {} });
   }
 
   sendMessage(messageId: string, message: Record<string, unknown>): void {
@@ -370,6 +513,9 @@ export class SasDataExplorer {
     this.dispatch(method, params)
       .then((result) => {
         this.emitter.fire({ messageId, data: { result } });
+        if (method === "get_data_values") {
+          this.settleLoaded(true);
+        }
       })
       .catch((err: unknown) => {
         this.emitter.fire({
@@ -846,6 +992,27 @@ export class SasDataExplorer {
   private async getColumnProfiles(
     params: Record<string, unknown>,
   ): Promise<void> {
+    this.profileRequest?.abort();
+    const request = new AbortController();
+    this.profileRequest = request;
+    try {
+      await this.runColumnProfiles(params, request.signal);
+    } catch (err) {
+      // Abandoned for a newer request: Positron isn't waiting for this one.
+      if (!request.signal.aborted) {
+        throw err;
+      }
+    } finally {
+      if (this.profileRequest === request) {
+        this.profileRequest = undefined;
+      }
+    }
+  }
+
+  private async runColumnProfiles(
+    params: Record<string, unknown>,
+    signal: AbortSignal,
+  ): Promise<void> {
     const columns = await this.getColumns();
     const requests = toRecordArray(params.profiles);
     const callbackId = params.callback_id;
@@ -885,6 +1052,13 @@ export class SasDataExplorer {
       }
     }
 
+    const sample = await this.profileTable();
+    if (signal.aborted) {
+      return;
+    }
+    // A sample is a table of its own, with the same columns.
+    const [profileLib, profileMem] = sample ? ["WORK", sample.table] : [this.lib, this.mem];
+
     const names = (indices: number[]) => indices.map((i) => columns[i].name);
     const histogramColumns = [...new Set(histograms.map((h) => h.colIdx))];
 
@@ -898,8 +1072,8 @@ export class SasDataExplorer {
       frequencyTables: freqTables,
       binning: binningStats,
     } = await this.client.getColumnProfileStats(
-      this.lib,
-      this.mem,
+      profileLib,
+      profileMem,
       {
         nullCounts: names(nullCountIndices),
         numericStats: names(numericStatsIndices),
@@ -911,6 +1085,7 @@ export class SasDataExplorer {
         binning: names(histogramColumns),
       },
       where,
+      signal,
     );
 
     // Bin each requested histogram, then count all of them in one query.
@@ -919,11 +1094,12 @@ export class SasDataExplorer {
       return { ...h, stats, bins: computeHistogramBins(stats, h.numBins) };
     });
     const binCounts = await this.client.getColumnHistogramCounts(
-      this.lib,
-      this.mem,
+      profileLib,
+      profileMem,
       binned.map((b) => ({ column: columns[b.colIdx].name, bins: b.bins })),
       where,
       "background",
+      signal,
     );
 
     const profiles = requests.map((raw) => {
@@ -981,6 +1157,9 @@ export class SasDataExplorer {
       return result;
     });
 
+    if (signal.aborted) {
+      return;
+    }
     this.eventEmitter.fire({
       method: "return_column_profiles",
       params: { callback_id: callbackId, profiles },
@@ -1023,6 +1202,7 @@ export class SasDataExplorer {
     this.filteredCount = undefined;
     this.clearRows();
     this.retireView();
+    this.retireSample();
     if (schemaChanged) {
       this.sortKeys = [];
       this.rowFilters = [];
@@ -1040,16 +1220,23 @@ export class SasDataExplorer {
   }
 
   dispose(): void {
+    this.profileRequest?.abort();
+    this.sampleBuild.abort();
+    this.settleLoaded(false);
     this.emitter.dispose();
     this.eventEmitter.dispose();
+    this.sampleEmitter.dispose();
     this.clearRows();
-    // Delete the view tables in WORK, once any build in flight is done.
+    // Delete the view and sample tables in WORK, once any build in flight is done.
     const view = this.view;
     this.view = undefined;
+    const sample = this.profileSample;
+    this.profileSample = undefined;
     const stale = this.staleTables.splice(0);
-    const current = view
-      ? view.promise.then(({ table }) => [table], () => [])
-      : Promise.resolve([]);
+    const current = Promise.all([
+      view ? view.promise.then(({ table }) => [table], () => []) : [],
+      sample ? sample.then((built) => (built ? [built.table] : []), () => []) : [],
+    ]).then(([viewTables, sampleTables]) => [...viewTables, ...sampleTables]);
     current.then((tables) => {
       const all = [...stale, ...tables];
       if (all.length > 0) {
