@@ -18,6 +18,7 @@ import {
   SasVariables,
   type SasVariablesBackend,
   StartupMacros,
+  isSystemMacro,
   letStatement,
 } from "../../src/positron/sasVariables";
 
@@ -405,6 +406,65 @@ describe("SasVariables", () => {
     expect(summary.num_rows).to.equal(19);
     expect(summary.num_columns).to.equal(2);
     expect(JSON.parse(summary.column_schemas[0]).column_name).to.equal("NAME");
+  });
+
+  it("groups the GLOBAL variables SAS sets with the AUTOMATIC ones", async () => {
+    // From the Variables pane of a Viya session after PROC SQL and a CAS statement.
+    const systemNames = [
+      "SQLEXITCODE", "SQLOBS", "SQLOOPS", "SQLRC", "SQLXOBS", "SQLXOPENERRS",
+      "_CASNAME_", "_IOCASUUID_", "_SESSREF_", "CASSTMTERR",
+      "SYS_COMPUTE_SESSION_ID", "_SASPROGRAMFILE",
+    ];
+    const withSystem: SessionSnapshot = {
+      ...SNAPSHOT,
+      macros: [
+        ...SNAPSHOT.macros,
+        ...systemNames.map((name) => ({ scope: "GLOBAL" as const, name, value: "0" })),
+        // Names that only look similar are the user's.
+        { scope: "GLOBAL", name: "SQLQUERY", value: "select 1" },
+        { scope: "GLOBAL", name: "CASE_ID", value: "7" },
+        { scope: "GLOBAL", name: "_MYVAR", value: "Hello" },
+      ],
+    };
+    const { request } = makeVariables([withSystem]);
+    const list = json<ListResult>((await request("list")).result);
+    expect(list.variables.map((v) => v.access_key)).to.deep.equal([
+      "_MYVAR", "A", "B", "CASE_ID", "SQLQUERY",
+      AUTOMATIC_KEY, "WORK.CLASS", "WORK.V",
+    ]);
+    const group = json<{ children: Array<{ access_key: string }> }>(
+      (await request("inspect", { path: [AUTOMATIC_KEY] })).result,
+    );
+    expect(group.children.map((c) => c.access_key)).to.have.members([
+      "SYSCC", "SYSERR", ...systemNames,
+    ]);
+    expect((await request("clipboard_format", { path: [AUTOMATIC_KEY, "SQLOBS"] })).result)
+      .to.deep.equal({ content: "%let SQLOBS=0;" });
+  });
+
+  it("keeps SAS-set variables out of the startup group and out of Clear", async () => {
+    const macros: SessionSnapshot["macros"] = [
+      { scope: "GLOBAL", name: "SQLOBS", value: "0" },
+      { scope: "GLOBAL", name: "STUDY", value: "abc" },
+    ];
+    const snapshot: SessionSnapshot = { macros, tables: [] };
+    const { request, backend } = makeVariables([snapshot], StartupMacros.of(macros));
+    const list = json<ListResult>((await request("list")).result);
+    // SQLOBS is in the startup baseline but belongs with the system ones.
+    expect(list.variables.map((v) => v.access_key)).to.deep.equal([STARTUP_KEY, AUTOMATIC_KEY]);
+    const startup = json<{ children: Array<{ access_key: string }> }>(
+      (await request("inspect", { path: [STARTUP_KEY] })).result,
+    );
+    expect(startup.children.map((c) => c.access_key)).to.deep.equal(["STUDY"]);
+    await request("clear", { include_hidden_objects: false });
+    expect(backend.deleteMacroVariables.called).to.equal(false);
+  });
+
+  it("tells SAS-defined macro variables from the user's by name", () => {
+    expect(isSystemMacro({ scope: "AUTOMATIC", name: "SYSERR", value: "0" })).to.equal(true);
+    expect(isSystemMacro({ scope: "GLOBAL", name: "sqlobs", value: "0" })).to.equal(true);
+    expect(isSystemMacro({ scope: "GLOBAL", name: "SQLOBS2", value: "0" })).to.equal(false);
+    expect(isSystemMacro({ scope: "GLOBAL", name: "CASHOST", value: "h" })).to.equal(false);
   });
 
   it("groups the GLOBAL variables the session started with", async () => {
