@@ -808,6 +808,20 @@
             "default": true,
             "markdownDescription": "%configuration.SAS.variablesPane.enabled%"
           },
+          "SAS.dataExplorer.profileSampleThreshold": {
+            "order": 11,
+            "type": "number",
+            "default": 1000000,
+            "minimum": 0,
+            "markdownDescription": "%configuration.SAS.dataExplorer.profileSampleThreshold%"
+          },
+          "SAS.dataExplorer.profileSampleRows": {
+            "order": 11,
+            "type": "number",
+            "default": 100000,
+            "minimum": 1000,
+            "markdownDescription": "%configuration.SAS.dataExplorer.profileSampleRows%"
+          },
           "SAS.console.logOutput": {
             "order": 11,
             "type": "array",

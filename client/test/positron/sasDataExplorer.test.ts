@@ -8,7 +8,8 @@ import {
   SasDataExplorer,
   computeHistogramBins,
 } from "../../src/positron/sasDataExplorer";
-import type { ProfileStatsRequest, SasClient } from "../../src/positron/sasClient";
+import { SasClient } from "../../src/positron/sasClient";
+import type { ProfileStatsRequest } from "../../src/positron/sasClient";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -691,6 +692,373 @@ describe("SasDataExplorer.get_column_profiles", () => {
 
 // ─── computeHistogramBins ─────────────────────────────────────────────────────
 
+// ─── column profile requests the user abandons ────────────────────────────────
+
+describe("SasDataExplorer column profiles when Positron starts over", () => {
+  // Positron's summary panel sends one profile request at a time. When the
+  // user scrolls or expands a column it cancels the request it is waiting for
+  // and sends a new one, but a cancelled request's SAS jobs still took their
+  // turn, so after a few such restarts the live request waited past Positron's
+  // 10 s limit and the panel gave up with "Some summaries unavailable".
+  const JOB_MS = 15;
+
+  function replayClient() {
+    const jobs: string[] = [];
+    const executor = async (code: string) => {
+      jobs.push(code.includes("count(*)") && !code.includes("nmiss(") ? "histogram" : "stats");
+      await new Promise((r) => setTimeout(r, JOB_MS));
+      return "~~SAS_START~~\nNC0=0\nHS0=19|11|16|12|15|0\nHB0=0|5\n~~SAS_END~~";
+    };
+    return { client: new SasClient(executor), jobs };
+  }
+
+  const request = (callbackId: string) => ({
+    callback_id: callbackId,
+    profiles: [
+      {
+        column_index: 1,
+        profiles: [
+          { profile_type: "null_count" },
+          { profile_type: "small_histogram", params: { num_bins: 20 } },
+        ],
+      },
+    ],
+  });
+
+  async function explorerOn(client: SasClient) {
+    const explorer = new SasDataExplorer(client, "WORK", "CLASS");
+    // Columns known, so requests go straight to the job queue.
+    Object.assign(explorer, { columns: SAMPLE_COLUMNS, unfilteredRowCount: 100 });
+    const answered: unknown[] = [];
+    explorer.onDidEmitEvent((e) => {
+      const event = e as { method: string; params: { callback_id: string } };
+      if (event.method === "return_column_profiles") {
+        answered.push(event.params.callback_id);
+      }
+    });
+    return { explorer, answered };
+  }
+
+  it("answers the newest request without running the jobs of the abandoned ones", async () => {
+    const { client, jobs } = replayClient();
+    const { explorer, answered } = await explorerOn(client);
+    // The first request's job starts; the user then scrolls four times.
+    explorer.sendMessage("msg-a", { method: "get_column_profiles", params: request("a") });
+    while (jobs.length === 0) {
+      await new Promise((r) => setTimeout(r, 1));
+    }
+    for (const id of ["b", "c", "d", "e"]) {
+      explorer.sendMessage(`msg-${id}`, { method: "get_column_profiles", params: request(id) });
+      await new Promise((r) => setTimeout(r, 2));
+    }
+    await new Promise((r) => setTimeout(r, JOB_MS * 6));
+    expect(answered).to.deep.equal(["e"]);
+    // a's stats job was already running; then e's stats and histogram jobs.
+    expect(jobs).to.deep.equal(["stats", "stats", "histogram"]);
+  });
+
+  it("still answers every request that finishes before the next one", async () => {
+    const { client } = replayClient();
+    const { explorer, answered } = await explorerOn(client);
+    explorer.sendMessage("msg-a", { method: "get_column_profiles", params: request("a") });
+    await new Promise((r) => setTimeout(r, JOB_MS * 5));
+    explorer.sendMessage("msg-b", { method: "get_column_profiles", params: request("b") });
+    await new Promise((r) => setTimeout(r, JOB_MS * 5));
+    expect(answered).to.deep.equal(["a", "b"]);
+  });
+
+  it("drops its queued profile jobs when it is disposed", async () => {
+    const { client, jobs } = replayClient();
+    const { explorer, answered } = await explorerOn(client);
+    explorer.sendMessage("msg-a", { method: "get_column_profiles", params: request("a") });
+    while (jobs.length === 0) {
+      await new Promise((r) => setTimeout(r, 1));
+    }
+    explorer.dispose();
+    await new Promise((r) => setTimeout(r, JOB_MS * 5));
+    // The stats job had started; the histogram counts never do.
+    expect(jobs).to.deep.equal(["stats"]);
+    expect(answered).to.deep.equal([]);
+  });
+});
+
+// ─── column profiles of a large table ─────────────────────────────────────────
+
+describe("SasDataExplorer column profiles of a large table", () => {
+  const sampling = { threshold: 1_000_000, rows: 100_000 };
+
+  function largeClient(overrides: Partial<SasClient> = {}, memtype = "DATA", rowCount = 5_000_000) {
+    return makeClient({
+      openDataset: sinon.stub().resolves({
+        memtype, columns: SAMPLE_COLUMNS, rowCount, stamp: "s", rows: [], rowColumns: 0,
+      }),
+      getDatasetRowCount: sinon.stub().resolves(rowCount),
+      createProfileSample: sinon.stub().resolves({ rows: 100_000, method: "point" }),
+      ...overrides,
+    });
+  }
+
+  const profileRequest = (id: string) => ({
+    callback_id: id,
+    profiles: [{ column_index: 1, profiles: [{ profile_type: "null_count" }] }],
+  });
+
+  const statsSource = (client: SasClient) =>
+    (client.getColumnProfileStats as sinon.SinonStub).lastCall.args.slice(0, 2);
+
+  it("builds a sample when it opens, and profiles the sample", async () => {
+    const client = largeClient();
+    const explorer = new SasDataExplorer(client, "SASHELP", "BIG", "SASHELP.BIG", sampling);
+    await explorer.warmUp();
+    await sendRpcForEvent(explorer, "get_column_profiles", profileRequest("a"));
+
+    const create = client.createProfileSample as sinon.SinonStub;
+    expect(create).to.have.property("callCount", 1);
+    const [lib, mem, table, options] = create.firstCall.args;
+    expect([lib, mem]).to.deep.equal(["SASHELP", "BIG"]);
+    expect(table).to.match(/^_SASDVP\d+$/);
+    expect(options).to.deep.equal({ rows: 100_000, total: 5_000_000, point: true });
+    expect(statsSource(client)).to.deep.equal(["WORK", table]);
+  });
+
+  it("builds the sample once for every profile request, and says so once", async () => {
+    const client = largeClient();
+    const explorer = new SasDataExplorer(client, "SASHELP", "BIG", "SASHELP.BIG", sampling);
+    const announced: unknown[] = [];
+    explorer.onDidSample((info) => announced.push(info));
+    await explorer.warmUp();
+    await sendRpcForEvent(explorer, "get_column_profiles", profileRequest("a"));
+    await sendRpcForEvent(explorer, "get_column_profiles", profileRequest("b"));
+    expect(client.createProfileSample).to.have.property("callCount", 1);
+    expect(announced).to.deep.equal([
+      { sampleRows: 100_000, totalRows: 5_000_000, method: "point" },
+    ]);
+  });
+
+  it("doesn't use POINT= on a view", async () => {
+    const client = largeClient({}, "VIEW");
+    const explorer = new SasDataExplorer(client, "SASHELP", "BIG", "SASHELP.BIG", sampling);
+    await explorer.warmUp();
+    await sendRpcForEvent(explorer, "get_column_profiles", profileRequest("a"));
+    const options = (client.createProfileSample as sinon.SinonStub).firstCall.args[3];
+    expect(options.point).to.equal(false);
+  });
+
+  it("profiles the table itself when it isn't larger than the threshold", async () => {
+    const client = largeClient({}, "DATA", 900_000);
+    const explorer = new SasDataExplorer(client, "SASHELP", "BIG", "SASHELP.BIG", sampling);
+    await explorer.warmUp();
+    await sendRpcForEvent(explorer, "get_column_profiles", profileRequest("a"));
+    expect(client.createProfileSample).to.have.property("callCount", 0);
+    expect(statsSource(client)).to.deep.equal(["SASHELP", "BIG"]);
+  });
+
+  it("profiles the table itself when sampling is off", async () => {
+    const client = largeClient();
+    const explorer = new SasDataExplorer(
+      client, "SASHELP", "BIG", "SASHELP.BIG", { threshold: 0, rows: 100_000 },
+    );
+    await explorer.warmUp();
+    await sendRpcForEvent(explorer, "get_column_profiles", profileRequest("a"));
+    expect(client.createProfileSample).to.have.property("callCount", 0);
+    expect(statsSource(client)).to.deep.equal(["SASHELP", "BIG"]);
+  });
+
+  it("profiles the table itself when the sample can't be built", async () => {
+    const client = largeClient({ createProfileSample: sinon.stub().rejects(new Error("boom")) });
+    const explorer = new SasDataExplorer(client, "SASHELP", "BIG", "SASHELP.BIG", sampling);
+    const announced: unknown[] = [];
+    explorer.onDidSample((info) => announced.push(info));
+    await explorer.warmUp();
+    const event = await sendRpcForEvent(explorer, "get_column_profiles", profileRequest("a"));
+    expect(statsSource(client)).to.deep.equal(["SASHELP", "BIG"]);
+    expect((event.params as { callback_id: string }).callback_id).to.equal("a");
+    expect(announced).to.deep.equal([]);
+  });
+
+  it("profiles every row, and asks Positron to ask again, after useAllRows", async () => {
+    const client = largeClient();
+    const explorer = new SasDataExplorer(client, "SASHELP", "BIG", "SASHELP.BIG", sampling);
+    await explorer.warmUp();
+    await sendRpcForEvent(explorer, "get_column_profiles", profileRequest("a"));
+    const events: unknown[] = [];
+    explorer.onDidEmitEvent((e) => events.push(e));
+    explorer.useAllRows();
+    expect(events).to.deep.equal([{ method: "data_update", params: {} }]);
+    await sendRpcForEvent(explorer, "get_column_profiles", profileRequest("b"));
+    expect(statsSource(client)).to.deep.equal(["SASHELP", "BIG"]);
+    expect(client.createProfileSample).to.have.property("callCount", 1);
+  });
+
+  it("deletes its sample table on dispose", async () => {
+    const client = largeClient();
+    const explorer = new SasDataExplorer(client, "SASHELP", "BIG", "SASHELP.BIG", sampling);
+    await explorer.warmUp();
+    await sendRpcForEvent(explorer, "get_column_profiles", profileRequest("a"));
+    const table = (client.createProfileSample as sinon.SinonStub).firstCall.args[2];
+    explorer.dispose();
+    await new Promise((r) => setTimeout(r, 0));
+    expect((client.deleteWorkTables as sinon.SinonStub).firstCall.args[0]).to.deep.equal([table]);
+  });
+
+  it("deletes a sample that finishes after dispose", async () => {
+    let finish: (value: { rows: number; method: "point" }) => void = () => {};
+    const client = largeClient({
+      createProfileSample: sinon.stub().returns(new Promise((r) => (finish = r))),
+    });
+    const explorer = new SasDataExplorer(client, "SASHELP", "BIG", "SASHELP.BIG", sampling);
+    await explorer.warmUp();
+    explorer.dispose();
+    finish({ rows: 100_000, method: "point" });
+    await new Promise((r) => setTimeout(r, 0));
+    const table = (client.createProfileSample as sinon.SinonStub).firstCall.args[2];
+    expect((client.deleteWorkTables as sinon.SinonStub).firstCall.args[0]).to.deep.equal([table]);
+  });
+
+  it("builds a new sample after the dataset changed", async () => {
+    const client = largeClient();
+    const explorer = new SasDataExplorer(client, "SASHELP", "BIG", "SASHELP.BIG", sampling);
+    await explorer.warmUp();
+    await sendRpcForEvent(explorer, "get_column_profiles", profileRequest("a"));
+    await explorer.refresh();
+    await sendRpcForEvent(explorer, "get_column_profiles", profileRequest("b"));
+    expect(client.createProfileSample).to.have.property("callCount", 2);
+  });
+
+  it("starts on the sample only after the first rows have arrived", async () => {
+    let opened: (value: unknown) => void = () => {};
+    const client = largeClient({
+      openDataset: sinon.stub().returns(new Promise((r) => (opened = r))),
+    });
+    const explorer = new SasDataExplorer(client, "SASHELP", "BIG", "SASHELP.BIG", sampling);
+    const warm = explorer.warmUp();
+    await new Promise((r) => setTimeout(r, 5));
+    // The grid's own job is the only one SAS has been given.
+    expect(client.createProfileSample).to.have.property("callCount", 0);
+    opened({
+      memtype: "DATA", columns: SAMPLE_COLUMNS, rowCount: 5_000_000, stamp: "s", rows: [], rowColumns: 0,
+    });
+    await warm;
+    expect(client.createProfileSample).to.have.property("callCount", 1);
+  });
+
+  it("keeps the sample when Positron abandons the request that waits for it", async () => {
+    let built: (value: { rows: number; method: "point" }) => void = () => {};
+    const client = largeClient({
+      createProfileSample: sinon.stub().returns(new Promise((r) => (built = r))),
+    });
+    const explorer = new SasDataExplorer(client, "SASHELP", "BIG", "SASHELP.BIG", sampling);
+    await explorer.warmUp();
+    const answered: string[] = [];
+    explorer.onDidEmitEvent((e) => {
+      const event = e as { method: string; params: { callback_id: string } };
+      if (event.method === "return_column_profiles") {
+        answered.push(event.params.callback_id);
+      }
+    });
+    // Positron restarts twice while the sample is still being built.
+    for (const id of ["a", "b", "c"]) {
+      explorer.sendMessage(`msg-${id}`, { method: "get_column_profiles", params: profileRequest(id) });
+      await new Promise((r) => setTimeout(r, 2));
+    }
+    built({ rows: 100_000, method: "point" });
+    await new Promise((r) => setTimeout(r, 10));
+    const create = client.createProfileSample as sinon.SinonStub;
+    expect(create).to.have.property("callCount", 1);
+    // Abandoning requests never aborts the build the next one needs.
+    expect(create.firstCall.args[4].aborted).to.equal(false);
+    expect(answered).to.deep.equal(["c"]);
+    expect(statsSource(client)).to.deep.equal(["WORK", create.firstCall.args[2]]);
+  });
+
+  it("applies the row filter to the sample", async () => {
+    const client = largeClient();
+    const explorer = new SasDataExplorer(client, "SASHELP", "BIG", "SASHELP.BIG", sampling);
+    await explorer.warmUp();
+    await sendRpc(explorer, "set_row_filters", {
+      filters: [{
+        filter_type: "compare",
+        column_schema: { column_index: 1 },
+        params: { op: ">", value: "12" },
+      }],
+    });
+    await sendRpcForEvent(explorer, "get_column_profiles", profileRequest("a"));
+    const table = (client.createProfileSample as sinon.SinonStub).firstCall.args[2];
+    const args = (client.getColumnProfileStats as sinon.SinonStub).lastCall.args;
+    expect(args.slice(0, 2)).to.deep.equal(["WORK", table]);
+    expect(args[3]).to.equal("AGE > 12");
+  });
+
+  it("profiles the table itself, and says nothing, when the sample has no rows", async () => {
+    const client = largeClient({
+      createProfileSample: sinon.stub().resolves({ rows: 0, method: "random" }),
+    });
+    const explorer = new SasDataExplorer(client, "SASHELP", "BIG", "SASHELP.BIG", sampling);
+    const announced: unknown[] = [];
+    explorer.onDidSample((info) => announced.push(info));
+    await explorer.warmUp();
+    await sendRpcForEvent(explorer, "get_column_profiles", profileRequest("a"));
+    expect(statsSource(client)).to.deep.equal(["SASHELP", "BIG"]);
+    expect(announced).to.deep.equal([]);
+  });
+});
+
+// A replay with the real job queue: SAS runs one job at a time, so the sample
+// build, which takes seconds on a big table, must not be repeated or thrown
+// away when Positron restarts its profile request meanwhile.
+describe("SasDataExplorer sampling with the SAS job queue", () => {
+  const BUILD_MS = 40;
+  const JOB_MS = 10;
+
+  function queueClient() {
+    const jobs: string[] = [];
+    const executor = async (code: string) => {
+      if (code.includes("%_sas_ps")) {
+        jobs.push("sample");
+        await new Promise((r) => setTimeout(r, BUILD_MS));
+        return "~~SAS_START~~\nPS=point|100000\n~~SAS_END~~";
+      }
+      jobs.push(/work\._sasdvp\d+/i.test(code) ? "stats on sample" : "stats on table");
+      await new Promise((r) => setTimeout(r, JOB_MS));
+      return "~~SAS_START~~\nNC0=0\n~~SAS_END~~";
+    };
+    return { client: new SasClient(executor), jobs };
+  }
+
+  const request = (id: string) => ({
+    callback_id: id,
+    profiles: [{ column_index: 1, profiles: [{ profile_type: "null_count" }] }],
+  });
+
+  it("builds the sample once, and answers the newest request from it", async () => {
+    const { client, jobs } = queueClient();
+    const explorer = new SasDataExplorer(client, "SASHELP", "BIG", "SASHELP.BIG", {
+      threshold: 1_000_000,
+      rows: 100_000,
+    });
+    Object.assign(explorer, {
+      columns: SAMPLE_COLUMNS,
+      unfilteredRowCount: 5_000_000,
+      memtype: "DATA",
+    });
+    const answered: string[] = [];
+    explorer.onDidEmitEvent((e) => {
+      const event = e as { method: string; params: { callback_id: string } };
+      if (event.method === "return_column_profiles") {
+        answered.push(event.params.callback_id);
+      }
+    });
+    for (const id of ["a", "b", "c", "d"]) {
+      explorer.sendMessage(`msg-${id}`, { method: "get_column_profiles", params: request(id) });
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    await new Promise((r) => setTimeout(r, BUILD_MS + JOB_MS * 6));
+    expect(answered).to.deep.equal(["d"]);
+    expect(jobs).to.deep.equal(["sample", "stats on sample"]);
+    explorer.dispose();
+  });
+});
+
 describe("computeHistogramBins", () => {
   const stats = (o: Partial<{ n: number; min: number | null; max: number | null; q1: number | null; q3: number | null; nonInteger: number }>) => ({
     n: 100, min: 0, max: 10, q1: 2.5, q3: 7.5, nonInteger: 100, ...o,
@@ -838,6 +1206,41 @@ describe("SasDataExplorer opening and row cache", () => {
       column_index,
       spec: { first_index: first, last_index: last },
     })),
+  });
+
+  it("is loaded once the first rows have been sent, not before", async () => {
+    const explorer = new SasDataExplorer(openedClient(), "WORK", "CLASS");
+    let loaded: boolean | undefined;
+    explorer.loaded.then((value) => (loaded = value));
+    await explorer.warmUp();
+    await sendRpc(explorer, "get_state");
+    await sendRpc(explorer, "get_schema", {});
+    await new Promise((r) => setTimeout(r, 0));
+    expect(loaded).to.equal(undefined);
+    await sendRpc(explorer, "get_data_values", page(0, 2));
+    expect(await explorer.loaded).to.equal(true);
+  });
+
+  it("isn't loaded when it is disposed before it shows data", async () => {
+    const explorer = new SasDataExplorer(openedClient(), "WORK", "CLASS");
+    await explorer.warmUp();
+    explorer.dispose();
+    expect(await explorer.loaded).to.equal(false);
+  });
+
+  it("isn't loaded when reading the first rows fails", async () => {
+    const explorer = new SasDataExplorer(
+      openedClient(1000, { getDatasetRows: sinon.stub().rejects(new Error("boom")) }),
+      "WORK",
+      "CLASS",
+    );
+    await explorer.warmUp();
+    let loaded: boolean | undefined;
+    explorer.loaded.then((value) => (loaded = value));
+    // Past the first block warm-up read, so this needs a read that fails.
+    await sendRpc(explorer, "get_data_values", page(500, 502));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(loaded).to.equal(undefined);
   });
 
   it("reads columns, row count, stamp and first rows in one job", async () => {
