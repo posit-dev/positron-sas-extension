@@ -10,6 +10,13 @@ import {
   type PositronApi,
   RuntimeCodeExecutionMode,
 } from "./positron-types";
+import {
+  type ServerFileContent,
+  type ServerFileListing,
+  listServerFiles,
+  readServerFile,
+} from "./serverFiles";
+import { agentSession, sharedStorageOf } from "./sharedStorage";
 
 /**
  * Commands that let external coding agents use the SAS console (#156).
@@ -23,6 +30,8 @@ import {
 export const AGENT_LIST_SESSIONS = "SAS.agent.listSessions";
 export const AGENT_RUN_CODE = "SAS.agent.runCode";
 export const AGENT_START_CONSOLE = "SAS.agent.startConsole";
+export const AGENT_LIST_FILES = "SAS.agent.listFiles";
+export const AGENT_READ_FILE = "SAS.agent.readFile";
 
 export interface AgentSasSession {
   sessionId: string;
@@ -30,6 +39,14 @@ export interface AgentSasSession {
   profile?: string;
   connectionType?: string;
   foreground: boolean;
+  /**
+   * Whether SAS sees the files in the user's workspace: true when a path
+   * there means the same file to SAS and to Positron, false when SAS runs
+   * on a machine with its own disk, null when it isn't known.
+   */
+  sharesFileSystem: boolean | null;
+  /** What the check found, or why it could not tell. */
+  fileSystemNote?: string;
 }
 
 export interface AgentSasProfile {
@@ -101,16 +118,20 @@ async function sasConsoles(
   return { sessions, foregroundId: foreground?.metadata.sessionId };
 }
 
-function sessionInfo(
+async function sessionInfo(
   session: BaseLanguageRuntimeSession,
   foregroundId: string | undefined,
-): AgentSasSession {
+  waitMs?: number,
+): Promise<AgentSasSession> {
+  const storage = await sharedStorageOf(session.metadata.sessionId, waitMs);
   return {
     sessionId: session.metadata.sessionId,
     displayName: displayName(session),
     profile: extraData(session.runtimeMetadata, "profile"),
     connectionType: extraData(session.runtimeMetadata, "connectionType"),
     foreground: session.metadata.sessionId === foregroundId,
+    sharesFileSystem: storage?.shared ?? null,
+    ...(storage ? { fileSystemNote: storage.note } : {}),
   };
 }
 
@@ -144,7 +165,9 @@ export async function listSasSessions(
     listSasProfiles(api),
   ]);
   return {
-    sessions: sessions.map((s) => sessionInfo(s, foregroundId)),
+    sessions: await Promise.all(
+      sessions.map((s) => sessionInfo(s, foregroundId)),
+    ),
     profiles,
   };
 }
@@ -163,7 +186,7 @@ export async function startSasConsoleForAgent(
     const running =
       sessions.find((s) => s.metadata.sessionId === foregroundId) ??
       sessions[0];
-    return { ...sessionInfo(running, foregroundId), started: false };
+    return { ...(await sessionInfo(running, foregroundId, 0)), started: false };
   }
   const runtimes = await sasRuntimes(api);
   let runtime: LanguageRuntimeMetadata | undefined;
@@ -197,7 +220,7 @@ export async function startSasConsoleForAgent(
   );
   const foreground = await api.runtime.getForegroundSession();
   return {
-    ...sessionInfo(session, foreground?.metadata.sessionId),
+    ...(await sessionInfo(session, foreground?.metadata.sessionId, 0)),
     started: true,
   };
 }
@@ -274,11 +297,57 @@ export async function runSasCode(
   };
 }
 
+/** The console whose SAS server the file commands read. */
+async function fileSession(api: PositronApi, sessionId: unknown) {
+  const target = await pickSession(api, sessionId);
+  const session = agentSession(target);
+  if (!session) {
+    throw new Error(
+      "That SAS console is still starting. Try again in a moment.",
+    );
+  }
+  return session;
+}
+
+/**
+ * List a folder on the SAS server, through the console's SAS session. This
+ * is the SAS machine's file system, which is not the user's workspace when
+ * `sharesFileSystem` is false.
+ */
+export async function listSasFiles(
+  api: PositronApi,
+  path: unknown,
+  sessionId?: unknown,
+  limit?: unknown,
+): Promise<ServerFileListing> {
+  return listServerFiles(await fileSession(api, sessionId), path, limit);
+}
+
+/** Read the start of a text file on the SAS server. */
+export async function readSasFile(
+  api: PositronApi,
+  path: unknown,
+  sessionId?: unknown,
+  maxLines?: unknown,
+): Promise<ServerFileContent> {
+  return readServerFile(await fileSession(api, sessionId), path, maxLines);
+}
+
 export function registerAgentCommands(api: PositronApi): Disposable {
   return Disposable.from(
     commands.registerCommand(AGENT_LIST_SESSIONS, () => listSasSessions(api)),
     commands.registerCommand(AGENT_START_CONSOLE, (profile?: unknown) =>
       startSasConsoleForAgent(api, profile),
+    ),
+    commands.registerCommand(
+      AGENT_LIST_FILES,
+      (path: unknown, sessionId?: unknown, limit?: unknown) =>
+        listSasFiles(api, path, sessionId, limit),
+    ),
+    commands.registerCommand(
+      AGENT_READ_FILE,
+      (path: unknown, sessionId?: unknown, maxLines?: unknown) =>
+        readSasFile(api, path, sessionId, maxLines),
     ),
     commands.registerCommand(
       AGENT_RUN_CODE,
