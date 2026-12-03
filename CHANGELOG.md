@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Improvements
+
+- In the Positron **Variables** pane, the macro variables SAS sets itself were listed with your own. The ones PROC SQL leaves behind (`SQLOBS`, `SQLRC`, `SQLXOBS` and the like), the ones a CAS session creates (`_CASNAME_`, `_SESSREF_`, `_IOCASUUID_`, `CASSTMTERR`), `SYS_COMPUTE_SESSION_ID` and `_SASPROGRAMFILE` are now grouped under **Automatic macro variables** with the AUTOMATIC ones, so your own macro variables stand out. Variables are recognized by name, so one of yours such as `SQLQUERY` stays in the list ([#176](https://github.com/posit-dev/positron-sas-extension/issues/176))
+
 ### Bug Fixes
 
 - With the Quarto extension 1.140.0 or later, `{sas}` chunks in Quarto documents showed two **Run Cell** lenses, and two **Run Above** and **Run Next Cell** lenses: Quarto's own, since that release runs `{sas}` cells itself ([quarto-dev/quarto#1237](https://github.com/quarto-dev/quarto/pull/1237)), and the extension's. The extension now adds its lenses only for earlier Quarto versions, and not while Quarto's inline output is on, since Positron then runs the chunks itself. The **SAS: Run Quarto SAS Cell** commands and the `SAS.inQuartoSasCell` context key stay, so keybindings that use them keep working ([#157](https://github.com/posit-dev/positron-sas-extension/issues/157))

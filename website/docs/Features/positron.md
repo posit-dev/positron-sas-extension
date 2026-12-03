@@ -128,11 +128,11 @@ The **Variables** pane shows the state of the SAS session: its macro variables a
 
 - **Your macro variables:** each GLOBAL macro variable your code sets is listed with its value. The type column shows **macro variable**. Values longer than 1,000 characters are cut off in the pane, but copying gets the whole value.
 - **Startup macro variables:** the GLOBAL variables the session already had when it started, such as `&POSIT_USER` and the ones your autoexec sets, are grouped under **Startup macro variables**. Expand it to see them. When your code gives one of them a new value, it moves out of the group and is listed with your own.
-- **Automatic macro variables:** the AUTOMATIC variables, such as `&SYSERR`, `&SYSLAST`, and `&SYSDATE9`, are grouped under **Automatic macro variables**. Expand it to see them.
+- **Automatic macro variables:** the variables SAS defines are grouped under **Automatic macro variables**. Expand it to see them. They are the AUTOMATIC variables, such as `&SYSERR`, `&SYSLAST`, and `&SYSDATE9`, and the GLOBAL variables that SAS and the compute server set themselves: the `SQL*` ones PROC SQL leaves behind (`&SQLOBS`, `&SQLRC`), the CAS ones (`&_CASNAME_`, `&_SESSREF_`, `&CASSTMTERR`), and `&SYS_COMPUTE_SESSION_ID`. The extension recognizes them by name, so a variable of your own that merely starts the same way, such as `&SQLQUERY` or `&CASE_ID`, stays with yours.
 - **WORK datasets and views:** each one is listed as **WORK.*name*** with its number of observations and variables, and its label. Expand it to see the columns with their types, lengths, formats, and labels. Select the table icon to open it in the Data Explorer.
 - **Copy:** copying a macro variable gives a `%let` statement that recreates it, for example `%let cutoff=10;`. Copying a dataset gives its name.
 - **Filter:** type in the filter box to find variables by name.
-- **Delete all:** the **Delete all objects** button deletes your GLOBAL macro variables and the WORK datasets, after asking. It keeps the startup macro variables, the `POSIT_*` variables that identify the session, and `_SASPROGRAMFILE`.
+- **Delete all:** the **Delete all objects** button deletes your GLOBAL macro variables and the WORK datasets, after asking. It keeps the startup macro variables and the `POSIT_*` variables that identify the session. The variables SAS defines aren't deleted.
 
 The pane doesn't show local macro variables. They exist only while their macro runs.
 

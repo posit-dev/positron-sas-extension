@@ -50,8 +50,37 @@ export interface VariablesEmitData {
   data: object;
 }
 
-/** The access key of the entry that holds the AUTOMATIC macro variables. */
+/**
+ * The access key of the entry that holds the macro variables SAS defines: the
+ * AUTOMATIC ones, and the GLOBAL ones SAS sets itself (see SYSTEM_GLOBALS).
+ */
 export const AUTOMATIC_KEY = "(automatic)";
+
+/**
+ * GLOBAL macro variables that SAS or the compute server sets, not the user:
+ * the ones PROC SQL leaves behind (SQLOBS, SQLRC), the ones the CAS
+ * statement creates, the compute session's and the client's. They belong in
+ * the group with the AUTOMATIC ones. The names are listed, not matched by
+ * prefix, so a user's own SQLQUERY or CASE_ID stays with theirs.
+ */
+const SYSTEM_GLOBALS = new RegExp(
+  "^(" +
+    [
+      // PROC SQL
+      "SQL(EXITCODE|IPP|OBS|OOPS|OPENERRS|RC|XMSG|XOBS|XOPENERRS|XRC)",
+      // The CAS statement and the CAS libname engine
+      "_CAS\\w*_|_IOCASUUID_|_SESSREF_|CASSTMTERR",
+      // The compute session and the client that submits the code
+      "SYS_COMPUTE_\\w+|_CLIENT\\w+|_SASPROGRAMFILE|_SASSERVERNAME|_SASHOSTNAME|_METAUSER|_METAPERSON",
+    ].join("|") +
+    ")$",
+  "i",
+);
+
+/** True for a macro variable SAS defines: AUTOMATIC, or a GLOBAL one SAS sets. */
+export function isSystemMacro(m: MacroVariable): boolean {
+  return m.scope !== "GLOBAL" || SYSTEM_GLOBALS.test(m.name);
+}
 
 /** The access key of the entry that holds the startup GLOBAL macro variables. */
 export const STARTUP_KEY = "(startup)";
@@ -93,7 +122,11 @@ export class StartupMacros {
    * Once the user's code sets it, it counts as the user's.
    */
   has(m: MacroVariable): boolean {
-    return m.scope === "GLOBAL" && this.values?.get(m.name) === m.value;
+    return (
+      m.scope === "GLOBAL" &&
+      !isSystemMacro(m) &&
+      this.values?.get(m.name) === m.value
+    );
   }
 }
 
@@ -218,7 +251,7 @@ function signatures(
   const automatic: string[] = [];
   const atStartup: string[] = [];
   for (const m of snapshot.macros) {
-    if (m.scope !== "GLOBAL") {
+    if (isSystemMacro(m)) {
       automatic.push(`${m.name}=${m.value}`);
     } else if (startup.has(m)) {
       atStartup.push(`${m.name}=${m.value}`);
@@ -401,7 +434,7 @@ export class SasVariables {
 
   /** A GLOBAL macro variable the user set, shown on its own. */
   private isUserMacro(m: MacroVariable): boolean {
-    return m.scope === "GLOBAL" && !this.startup.has(m);
+    return !isSystemMacro(m) && !this.startup.has(m);
   }
 
   /**
@@ -438,7 +471,7 @@ export class SasVariables {
               AUTOMATIC_KEY,
               "Automatic macro variables",
               "AUTOMATIC",
-              "Macro variables SAS defines",
+              "Macro variables SAS defines, including those PROC SQL, CAS and the compute session set",
               automatic.length,
               this.updatedTime(AUTOMATIC_KEY),
             ),
@@ -450,7 +483,7 @@ export class SasVariables {
 
   private automatic(): MacroVariable[] {
     return this.snapshot.macros
-      .filter((m) => m.scope === "AUTOMATIC")
+      .filter((m) => isSystemMacro(m))
       .sort((a, b) => a.name.localeCompare(b.name));
   }
 
