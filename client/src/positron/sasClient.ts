@@ -184,6 +184,14 @@ interface QueuedJob {
   reject: (err: unknown) => void;
 }
 
+/** Why a queued job didn't run: its caller no longer wants the result. */
+export class JobAbortedError extends Error {
+  constructor() {
+    super("The job was abandoned before it started");
+    this.name = "JobAbortedError";
+  }
+}
+
 /**
  * Helper tables the Data Explorer keeps in WORK for a sorted or filtered
  * view. They're hidden from the Variables and Connections panes.
@@ -646,13 +654,33 @@ export class SasClient {
    * profiles). Jobs held here also never fill the session's silent queue,
    * nor get rejected from it when the user runs code.
    */
-  private execute(code: string, priority: Priority = "foreground"): Promise<string> {
+  private execute(
+    code: string,
+    priority: Priority = "foreground",
+    signal?: AbortSignal,
+  ): Promise<string> {
     return new Promise((resolve, reject) => {
-      (priority === "background" ? this.background : this.foreground).push({
-        code,
-        resolve,
-        reject,
-      });
+      if (signal?.aborted) {
+        reject(new JobAbortedError());
+        return;
+      }
+      const queue = priority === "background" ? this.background : this.foreground;
+      const job: QueuedJob = { code, resolve, reject };
+      queue.push(job);
+      // A job that hasn't started when the caller gives up is dropped, so it
+      // doesn't hold up the jobs behind it. One that has started runs on:
+      // SAS can't be told to stop it.
+      signal?.addEventListener(
+        "abort",
+        () => {
+          const at = queue.indexOf(job);
+          if (at >= 0) {
+            queue.splice(at, 1);
+            reject(new JobAbortedError());
+          }
+        },
+        { once: true },
+      );
       this.drain();
     });
   }
@@ -1131,6 +1159,85 @@ ${RESTORE_OPTIONS}
     };
   }
 
+  /**
+   * Create `work.<table>` holding about `rows` of the `total` rows of a
+   * dataset, for the Data Explorer to profile instead of the whole table.
+   * Returns how many rows it holds and how they were picked: "point" reads
+   * every k-th row by direct access, from a random start, without scanning
+   * the table, and only works on a dataset with an engine that allows POINT=.
+   * "random" keeps each row with probability rows/total, in one scan, and
+   * works for anything (views too). With `point`, the first is tried and the
+   * second used when it didn't produce enough rows.
+   */
+  async createProfileSample(
+    lib: unknown,
+    mem: unknown,
+    table: string,
+    options: { rows: number; total: number; point: boolean },
+    signal?: AbortSignal,
+  ): Promise<{ rows: number; method: "point" | "random" }> {
+    const source = dataSource(lib, mem);
+    const target = sasIdent(table);
+    const rows = Math.max(1, Math.floor(options.rows));
+    const total = Math.max(1, Math.floor(options.total));
+    const probability = String(Number(Math.min(1, rows / total).toPrecision(6)));
+    const seed = 1 + Math.floor(Math.random() * 1_000_000);
+    const output = await this.execute(
+      `
+${SAVE_OPTIONS}
+%let _sas_psn=0;
+%let _sas_psm=${options.point ? "point" : "random"};
+%macro _sas_ps_count;
+  %local _dsid _rc;
+  %let _sas_psn=0;
+  %let _dsid=%sysfunc(open(work.${target}));
+  %if &_dsid %then %do;
+    %let _sas_psn=%sysfunc(attrn(&_dsid, nlobs));
+    %let _rc=%sysfunc(close(&_dsid));
+  %end;
+%mend _sas_ps_count;
+%macro _sas_ps;
+  %if &_sas_psm = point %then %do;
+    data work.${target};
+      _step = max(1, floor(_nobs / ${rows}));
+      _first = 1 + floor(ranuni(${seed}) * _step);
+      do _p = _first to _nobs by _step;
+        set ${source} point=_p nobs=_nobs;
+        output;
+      end;
+      stop;
+      drop _step _first _p _nobs;
+    run;
+    %_sas_ps_count
+    /* POINT= failed, or reached less than half of what was asked for. */
+    %if &_sas_psn < %sysfunc(min(${rows}, ${total}))/2 %then %let _sas_psm=random;
+  %end;
+  %if &_sas_psm = random %then %do;
+    data work.${target};
+      set ${source};
+      if ranuni(${seed}) < ${probability};
+    run;
+    %_sas_ps_count
+  %end;
+%mend _sas_ps;
+%_sas_ps
+%put ${SENTINEL_START};
+%put PS=&_sas_psm|&_sas_psn;
+%put ${SENTINEL_END};
+%sysmacdelete _sas_ps / nowarn;
+%sysmacdelete _sas_ps_count / nowarn;
+${RESTORE_OPTIONS}
+`,
+      "background",
+      signal,
+    );
+    const [method, count] = parsePrefixedRecords(output, "PS")[0] ?? [];
+    return {
+      rows: parseInt(count ?? "", 10) || 0,
+      method: method === "point" ? "point" : "random",
+    };
+  }
+
   /** Return null counts for a set of columns (batched into one query). */
   async getColumnNullCounts(
     lib: unknown,
@@ -1196,6 +1303,7 @@ ${RESTORE_OPTIONS}
     requests: Array<{ column: string; bins: HistogramBins }>,
     where?: string,
     priority: Priority = "foreground",
+    signal?: AbortSignal,
   ): Promise<number[][]> {
     const queried = requests
       .map((r, i) => ({ ...r, i }))
@@ -1237,6 +1345,7 @@ ${queried
         },
       ]),
       priority,
+      signal,
     );
 
     const records = parseIndexedRecords(output, "HB");
@@ -1290,13 +1399,15 @@ ${queried
   /**
    * Run the column profile queries the Data Explorer's summary panel needs
    * (null counts, summary stats, frequency tables and histogram binning
-   * stats) as one background job instead of one job each.
+   * stats) as one background job instead of one job each. With a signal, the
+   * job is dropped if it's aborted before it starts (JobAbortedError).
    */
   async getColumnProfileStats(
     lib: unknown,
     mem: unknown,
     request: ProfileStatsRequest,
     where?: string,
+    signal?: AbortSignal,
   ): Promise<ProfileStats> {
     const source = dataSource(lib, mem);
     const parts: QueryParts[] = [];
@@ -1316,7 +1427,9 @@ ${queried
       parts.push(binningStatsQuery(source, request.binning, where));
     }
     const output =
-      parts.length > 0 ? await this.execute(assembleQuery(parts), "background") : "";
+      parts.length > 0
+        ? await this.execute(assembleQuery(parts), "background", signal)
+        : "";
     return {
       nullCounts: request.nullCounts.length > 0
         ? parseNullCounts(output, request.nullCounts.length)

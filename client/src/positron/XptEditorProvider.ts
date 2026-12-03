@@ -126,10 +126,18 @@ export class XptEditorProvider implements CustomReadonlyEditorProvider<XptDocume
           })) ?? [];
       }
 
-      for (const member of selected) {
-        session.openDataExplorer(libref, member, `${fileName}: ${member}`);
-      }
+      const explorerIds = selected.map((member) =>
+        session.openDataExplorer(libref, member, `${fileName}: ${member}`),
+      );
       webview.html = this.getSuccessHtml(fileName, selected, libref);
+      // The tab only bridges the wait. Once every Data Explorer shows data it
+      // has nothing left to say; if one can't show its data, it stays.
+      const shown = await Promise.all(
+        explorerIds.map((id) => session.dataExplorerLoaded(id)),
+      );
+      if (shown.length > 0 && shown.every(Boolean)) {
+        webviewPanel.dispose();
+      }
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       webview.html = this.getErrorHtml(`Failed to open ${fileName}: ${msg}`);
