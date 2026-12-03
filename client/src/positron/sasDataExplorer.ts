@@ -311,6 +311,14 @@ export class SasDataExplorer {
   private filteredCount: { where: string; rows: number } | undefined;
   /** Earlier view tables still to delete. */
   private staleTables: string[] = [];
+  /**
+   * The column profile request being answered. Positron asks for profiles
+   * one request at a time, and starts over when the user scrolls or expands a
+   * column, giving up on the request it was waiting for. Jobs of such an
+   * abandoned request would still take their turn in SAS and hold up the
+   * new one, so a new request aborts the previous one.
+   */
+  private profileRequest: AbortController | undefined;
 
   constructor(
     private readonly client: SasClient,
@@ -846,6 +854,27 @@ export class SasDataExplorer {
   private async getColumnProfiles(
     params: Record<string, unknown>,
   ): Promise<void> {
+    this.profileRequest?.abort();
+    const request = new AbortController();
+    this.profileRequest = request;
+    try {
+      await this.runColumnProfiles(params, request.signal);
+    } catch (err) {
+      // Abandoned for a newer request: Positron isn't waiting for this one.
+      if (!request.signal.aborted) {
+        throw err;
+      }
+    } finally {
+      if (this.profileRequest === request) {
+        this.profileRequest = undefined;
+      }
+    }
+  }
+
+  private async runColumnProfiles(
+    params: Record<string, unknown>,
+    signal: AbortSignal,
+  ): Promise<void> {
     const columns = await this.getColumns();
     const requests = toRecordArray(params.profiles);
     const callbackId = params.callback_id;
@@ -911,6 +940,7 @@ export class SasDataExplorer {
         binning: names(histogramColumns),
       },
       where,
+      signal,
     );
 
     // Bin each requested histogram, then count all of them in one query.
@@ -924,6 +954,7 @@ export class SasDataExplorer {
       binned.map((b) => ({ column: columns[b.colIdx].name, bins: b.bins })),
       where,
       "background",
+      signal,
     );
 
     const profiles = requests.map((raw) => {
@@ -981,6 +1012,9 @@ export class SasDataExplorer {
       return result;
     });
 
+    if (signal.aborted) {
+      return;
+    }
     this.eventEmitter.fire({
       method: "return_column_profiles",
       params: { callback_id: callbackId, profiles },
@@ -1040,6 +1074,7 @@ export class SasDataExplorer {
   }
 
   dispose(): void {
+    this.profileRequest?.abort();
     this.emitter.dispose();
     this.eventEmitter.dispose();
     this.clearRows();

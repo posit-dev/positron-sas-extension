@@ -184,6 +184,14 @@ interface QueuedJob {
   reject: (err: unknown) => void;
 }
 
+/** Why a queued job didn't run: its caller no longer wants the result. */
+export class JobAbortedError extends Error {
+  constructor() {
+    super("The job was abandoned before it started");
+    this.name = "JobAbortedError";
+  }
+}
+
 /**
  * Helper tables the Data Explorer keeps in WORK for a sorted or filtered
  * view. They're hidden from the Variables and Connections panes.
@@ -646,13 +654,33 @@ export class SasClient {
    * profiles). Jobs held here also never fill the session's silent queue,
    * nor get rejected from it when the user runs code.
    */
-  private execute(code: string, priority: Priority = "foreground"): Promise<string> {
+  private execute(
+    code: string,
+    priority: Priority = "foreground",
+    signal?: AbortSignal,
+  ): Promise<string> {
     return new Promise((resolve, reject) => {
-      (priority === "background" ? this.background : this.foreground).push({
-        code,
-        resolve,
-        reject,
-      });
+      if (signal?.aborted) {
+        reject(new JobAbortedError());
+        return;
+      }
+      const queue = priority === "background" ? this.background : this.foreground;
+      const job: QueuedJob = { code, resolve, reject };
+      queue.push(job);
+      // A job that hasn't started when the caller gives up is dropped, so it
+      // doesn't hold up the jobs behind it. One that has started runs on:
+      // SAS can't be told to stop it.
+      signal?.addEventListener(
+        "abort",
+        () => {
+          const at = queue.indexOf(job);
+          if (at >= 0) {
+            queue.splice(at, 1);
+            reject(new JobAbortedError());
+          }
+        },
+        { once: true },
+      );
       this.drain();
     });
   }
@@ -1196,6 +1224,7 @@ ${RESTORE_OPTIONS}
     requests: Array<{ column: string; bins: HistogramBins }>,
     where?: string,
     priority: Priority = "foreground",
+    signal?: AbortSignal,
   ): Promise<number[][]> {
     const queried = requests
       .map((r, i) => ({ ...r, i }))
@@ -1237,6 +1266,7 @@ ${queried
         },
       ]),
       priority,
+      signal,
     );
 
     const records = parseIndexedRecords(output, "HB");
@@ -1290,13 +1320,15 @@ ${queried
   /**
    * Run the column profile queries the Data Explorer's summary panel needs
    * (null counts, summary stats, frequency tables and histogram binning
-   * stats) as one background job instead of one job each.
+   * stats) as one background job instead of one job each. With a signal, the
+   * job is dropped if it's aborted before it starts (JobAbortedError).
    */
   async getColumnProfileStats(
     lib: unknown,
     mem: unknown,
     request: ProfileStatsRequest,
     where?: string,
+    signal?: AbortSignal,
   ): Promise<ProfileStats> {
     const source = dataSource(lib, mem);
     const parts: QueryParts[] = [];
@@ -1316,7 +1348,9 @@ ${queried
       parts.push(binningStatsQuery(source, request.binning, where));
     }
     const output =
-      parts.length > 0 ? await this.execute(assembleQuery(parts), "background") : "";
+      parts.length > 0
+        ? await this.execute(assembleQuery(parts), "background", signal)
+        : "";
     return {
       nullCounts: request.nullCounts.length > 0
         ? parseNullCounts(output, request.nullCounts.length)
