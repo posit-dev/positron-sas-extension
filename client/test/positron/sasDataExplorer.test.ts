@@ -924,6 +924,139 @@ describe("SasDataExplorer column profiles of a large table", () => {
     await sendRpcForEvent(explorer, "get_column_profiles", profileRequest("b"));
     expect(client.createProfileSample).to.have.property("callCount", 2);
   });
+
+  it("starts on the sample only after the first rows have arrived", async () => {
+    let opened: (value: unknown) => void = () => {};
+    const client = largeClient({
+      openDataset: sinon.stub().returns(new Promise((r) => (opened = r))),
+    });
+    const explorer = new SasDataExplorer(client, "SASHELP", "BIG", "SASHELP.BIG", sampling);
+    const warm = explorer.warmUp();
+    await new Promise((r) => setTimeout(r, 5));
+    // The grid's own job is the only one SAS has been given.
+    expect(client.createProfileSample).to.have.property("callCount", 0);
+    opened({
+      memtype: "DATA", columns: SAMPLE_COLUMNS, rowCount: 5_000_000, stamp: "s", rows: [], rowColumns: 0,
+    });
+    await warm;
+    expect(client.createProfileSample).to.have.property("callCount", 1);
+  });
+
+  it("keeps the sample when Positron abandons the request that waits for it", async () => {
+    let built: (value: { rows: number; method: "point" }) => void = () => {};
+    const client = largeClient({
+      createProfileSample: sinon.stub().returns(new Promise((r) => (built = r))),
+    });
+    const explorer = new SasDataExplorer(client, "SASHELP", "BIG", "SASHELP.BIG", sampling);
+    await explorer.warmUp();
+    const answered: string[] = [];
+    explorer.onDidEmitEvent((e) => {
+      const event = e as { method: string; params: { callback_id: string } };
+      if (event.method === "return_column_profiles") {
+        answered.push(event.params.callback_id);
+      }
+    });
+    // Positron restarts twice while the sample is still being built.
+    for (const id of ["a", "b", "c"]) {
+      explorer.sendMessage(`msg-${id}`, { method: "get_column_profiles", params: profileRequest(id) });
+      await new Promise((r) => setTimeout(r, 2));
+    }
+    built({ rows: 100_000, method: "point" });
+    await new Promise((r) => setTimeout(r, 10));
+    const create = client.createProfileSample as sinon.SinonStub;
+    expect(create).to.have.property("callCount", 1);
+    // Abandoning requests never aborts the build the next one needs.
+    expect(create.firstCall.args[4].aborted).to.equal(false);
+    expect(answered).to.deep.equal(["c"]);
+    expect(statsSource(client)).to.deep.equal(["WORK", create.firstCall.args[2]]);
+  });
+
+  it("applies the row filter to the sample", async () => {
+    const client = largeClient();
+    const explorer = new SasDataExplorer(client, "SASHELP", "BIG", "SASHELP.BIG", sampling);
+    await explorer.warmUp();
+    await sendRpc(explorer, "set_row_filters", {
+      filters: [{
+        filter_type: "compare",
+        column_schema: { column_index: 1 },
+        params: { op: ">", value: "12" },
+      }],
+    });
+    await sendRpcForEvent(explorer, "get_column_profiles", profileRequest("a"));
+    const table = (client.createProfileSample as sinon.SinonStub).firstCall.args[2];
+    const args = (client.getColumnProfileStats as sinon.SinonStub).lastCall.args;
+    expect(args.slice(0, 2)).to.deep.equal(["WORK", table]);
+    expect(args[3]).to.equal("AGE > 12");
+  });
+
+  it("profiles the table itself, and says nothing, when the sample has no rows", async () => {
+    const client = largeClient({
+      createProfileSample: sinon.stub().resolves({ rows: 0, method: "random" }),
+    });
+    const explorer = new SasDataExplorer(client, "SASHELP", "BIG", "SASHELP.BIG", sampling);
+    const announced: unknown[] = [];
+    explorer.onDidSample((info) => announced.push(info));
+    await explorer.warmUp();
+    await sendRpcForEvent(explorer, "get_column_profiles", profileRequest("a"));
+    expect(statsSource(client)).to.deep.equal(["SASHELP", "BIG"]);
+    expect(announced).to.deep.equal([]);
+  });
+});
+
+// A replay with the real job queue: SAS runs one job at a time, so the sample
+// build, which takes seconds on a big table, must not be repeated or thrown
+// away when Positron restarts its profile request meanwhile.
+describe("SasDataExplorer sampling with the SAS job queue", () => {
+  const BUILD_MS = 40;
+  const JOB_MS = 10;
+
+  function queueClient() {
+    const jobs: string[] = [];
+    const executor = async (code: string) => {
+      if (code.includes("%_sas_ps")) {
+        jobs.push("sample");
+        await new Promise((r) => setTimeout(r, BUILD_MS));
+        return "~~SAS_START~~\nPS=point|100000\n~~SAS_END~~";
+      }
+      jobs.push(/work\._sasdvp\d+/i.test(code) ? "stats on sample" : "stats on table");
+      await new Promise((r) => setTimeout(r, JOB_MS));
+      return "~~SAS_START~~\nNC0=0\n~~SAS_END~~";
+    };
+    return { client: new SasClient(executor), jobs };
+  }
+
+  const request = (id: string) => ({
+    callback_id: id,
+    profiles: [{ column_index: 1, profiles: [{ profile_type: "null_count" }] }],
+  });
+
+  it("builds the sample once, and answers the newest request from it", async () => {
+    const { client, jobs } = queueClient();
+    const explorer = new SasDataExplorer(client, "SASHELP", "BIG", "SASHELP.BIG", {
+      threshold: 1_000_000,
+      rows: 100_000,
+    });
+    Object.assign(explorer, {
+      columns: SAMPLE_COLUMNS,
+      unfilteredRowCount: 5_000_000,
+      memtype: "DATA",
+    });
+    const answered: string[] = [];
+    explorer.onDidEmitEvent((e) => {
+      const event = e as { method: string; params: { callback_id: string } };
+      if (event.method === "return_column_profiles") {
+        answered.push(event.params.callback_id);
+      }
+    });
+    for (const id of ["a", "b", "c", "d"]) {
+      explorer.sendMessage(`msg-${id}`, { method: "get_column_profiles", params: request(id) });
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    await new Promise((r) => setTimeout(r, BUILD_MS + JOB_MS * 6));
+    expect(answered).to.deep.equal(["d"]);
+    expect(jobs).to.deep.equal(["sample", "stats on sample"]);
+    explorer.dispose();
+  });
 });
 
 describe("computeHistogramBins", () => {
