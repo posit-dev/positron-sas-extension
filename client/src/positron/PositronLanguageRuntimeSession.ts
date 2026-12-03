@@ -748,6 +748,14 @@ export class SASLanguageRuntimeSession implements LanguageRuntimeSession {
       });
   }
 
+  /**
+   * Resolves true once the Data Explorer with this id shows its first rows,
+   * false if it closed or never existed.
+   */
+  dataExplorerLoaded(id: string): Promise<boolean> {
+    return this._dataExplorers.get(id)?.loaded ?? Promise.resolve(false);
+  }
+
   private closeDataExplorer(id: string): void {
     const explorer = this._dataExplorers.get(id);
     if (!explorer) {

@@ -360,6 +360,14 @@ export class SasDataExplorer {
   private readonly sampleEmitter = new EventEmitter<ProfileSampleInfo>();
   /** Fires once, when the sample column profiles read has been built. */
   readonly onDidSample = this.sampleEmitter.event;
+  private settleLoaded: (loaded: boolean) => void = () => {};
+  /**
+   * Resolves true when Positron has its first rows, i.e. the grid is showing
+   * data, or false if the explorer is disposed first, so nobody waits forever.
+   */
+  readonly loaded = new Promise<boolean>((resolve) => {
+    this.settleLoaded = resolve;
+  });
 
   constructor(
     private readonly client: SasClient,
@@ -505,6 +513,9 @@ export class SasDataExplorer {
     this.dispatch(method, params)
       .then((result) => {
         this.emitter.fire({ messageId, data: { result } });
+        if (method === "get_data_values") {
+          this.settleLoaded(true);
+        }
       })
       .catch((err: unknown) => {
         this.emitter.fire({
@@ -1211,6 +1222,7 @@ export class SasDataExplorer {
   dispose(): void {
     this.profileRequest?.abort();
     this.sampleBuild.abort();
+    this.settleLoaded(false);
     this.emitter.dispose();
     this.eventEmitter.dispose();
     this.sampleEmitter.dispose();
