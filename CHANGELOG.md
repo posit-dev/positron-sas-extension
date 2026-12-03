@@ -9,6 +9,7 @@
 ### Improvements
 
 - In Positron, opening a `.sas7bdat` or `.xpt` file from the Explorer left a tab beside the Data Explorer that said "Opened in Data Explorer" and asked you to close it. The tab is still there while the file loads, but now closes by itself once the Data Explorer shows its first rows. If the data can't be shown, the tab stays ([#175](https://github.com/posit-dev/positron-sas-extension/issues/175))
+- The `sas-results` skill for Posit Assistant now covers a missing SAS session. When running SAS code fails because no SAS console is running, the assistant offers to start one, asks which connection profile to use if there are several, and starts it with the `SAS.agent.startConsole` command, instead of falling back to saspy or another way of running SAS ([#145](https://github.com/posit-dev/positron-sas-extension/issues/145))
 
 ### Bug Fixes
 
