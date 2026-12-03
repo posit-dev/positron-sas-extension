@@ -4,6 +4,7 @@ import { expect } from "chai";
 import sinon from "sinon";
 
 import {
+  JobAbortedError,
   SasClient,
   isInternalTableName,
   parseDataRows,
@@ -844,6 +845,60 @@ describe("SasClient job queue", () => {
     }
     await Promise.all([reads, profile]);
     expect(started).to.deep.equal(["count", "count", "profile"]);
+  });
+
+  it("drops a queued job whose signal aborts, without running it", async () => {
+    const { executor, started, pending, finishNext } = deferredExecutor();
+    const client = new SasClient(executor);
+    const request = {
+      nullCounts: ["AGE"], numericStats: [], stringStats: [], frequencyTables: [], binning: [],
+    };
+    const abort = new AbortController();
+    const running = client.getDatasetRowCount("work", "a");
+    const dropped = Promise.allSettled([
+      client.getColumnProfileStats("work", "a", request, undefined, abort.signal),
+    ]);
+    const kept = client.getColumnProfileStats("work", "b", request);
+    await new Promise((r) => setTimeout(r, 0));
+    abort.abort();
+    await finishNext();
+    await finishNext();
+    await Promise.all([running, kept]);
+    const [outcome] = await dropped;
+    expect(outcome.status).to.equal("rejected");
+    expect((outcome as PromiseRejectedResult).reason).to.be.instanceOf(JobAbortedError);
+    expect(started).to.deep.equal(["count", "profile"]);
+    expect(pending).to.have.length(0);
+  });
+
+  it("doesn't queue a job whose signal has already aborted", async () => {
+    const { executor } = deferredExecutor();
+    const client = new SasClient(executor);
+    const request = {
+      nullCounts: ["AGE"], numericStats: [], stringStats: [], frequencyTables: [], binning: [],
+    };
+    const abort = new AbortController();
+    abort.abort();
+    let reason: unknown;
+    await client.getColumnProfileStats("work", "a", request, undefined, abort.signal)
+      .catch((err) => (reason = err));
+    expect(reason).to.be.instanceOf(JobAbortedError);
+    expect(executor.callCount).to.equal(0);
+  });
+
+  it("lets a job that has started finish when its signal aborts", async () => {
+    const { executor, finishNext } = deferredExecutor();
+    const client = new SasClient(executor);
+    const request = {
+      nullCounts: ["AGE"], numericStats: [], stringStats: [], frequencyTables: [], binning: [],
+    };
+    const abort = new AbortController();
+    const job = client.getColumnProfileStats("work", "a", request, undefined, abort.signal);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(executor.callCount).to.equal(1);
+    abort.abort();
+    await finishNext();
+    await job;
   });
 
   it("keeps going after a job fails", async () => {
