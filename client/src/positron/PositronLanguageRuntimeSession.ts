@@ -7,6 +7,7 @@ import {
   Selection,
   Uri,
   authentication,
+  l10n,
   window,
   workspace,
 } from "vscode";
@@ -73,7 +74,12 @@ import {
   splitIntoChunks,
   workPathLiteral,
 } from "./xptFormat";
-import { SasDataExplorer } from "./sasDataExplorer";
+import {
+  DEFAULT_PROFILE_SAMPLING,
+  ProfileSampleInfo,
+  ProfileSampling,
+  SasDataExplorer,
+} from "./sasDataExplorer";
 import { SasVariables, StartupMacros } from "./sasVariables";
 import { openServerDataFile } from "./serverDataFiles";
 import {
@@ -175,6 +181,21 @@ const auditLog = new AuditLog(
 
 // ColumnInfo is imported from sasClient
 type ColumnInfo = SasColumnInfo;
+
+/** The Data Explorer's profile sampling, from the settings. */
+function profileSamplingSetting(): ProfileSampling {
+  const config = workspace.getConfiguration("SAS");
+  return {
+    threshold: Math.max(
+      0,
+      config.get<number>("dataExplorer.profileSampleThreshold", 1_000_000),
+    ),
+    rows: Math.max(
+      1000,
+      config.get<number>("dataExplorer.profileSampleRows", DEFAULT_PROFILE_SAMPLING.rows),
+    ),
+  };
+}
 
 export class SASLanguageRuntimeSession implements LanguageRuntimeSession {
   // Required by ActiveRuntimeSessionMetadata (via BaseLanguageRuntimeSession)
@@ -650,7 +671,14 @@ export class SASLanguageRuntimeSession implements LanguageRuntimeSession {
 
   /** Open a Data Explorer comm for a dataset and return its id. */
   openDataExplorer(lib: string, mem: string, title = `${lib}.${mem}`): string {
-    const explorer = new SasDataExplorer(this.getSasClient(), lib, mem, title);
+    const explorer = new SasDataExplorer(
+      this.getSasClient(),
+      lib,
+      mem,
+      title,
+      profileSamplingSetting(),
+    );
+    explorer.onDidSample((info) => this.announceSample(explorer, info));
     this._dataExplorers.set(explorer.id, explorer);
 
     const dataListener = explorer.onDidEmitData(({ messageId, data }) => {
@@ -693,6 +721,31 @@ export class SASLanguageRuntimeSession implements LanguageRuntimeSession {
       });
     });
     return explorer.id;
+  }
+
+  /**
+   * Say that an explorer's column summaries come from a sample of a large
+   * table, and offer to calculate them from every row.
+   */
+  private announceSample(explorer: SasDataExplorer, info: ProfileSampleInfo): void {
+    const useAll = l10n.t("Use all rows");
+    void window
+      .showInformationMessage(
+        l10n.t(
+          "Column summaries of {title} use a sample of {sample} of {total} rows.",
+          {
+            title: explorer.title,
+            sample: info.sampleRows.toLocaleString("en-US"),
+            total: info.totalRows.toLocaleString("en-US"),
+          },
+        ),
+        useAll,
+      )
+      .then((choice) => {
+        if (choice === useAll && this._dataExplorers.has(explorer.id)) {
+          explorer.useAllRows();
+        }
+      });
   }
 
   private closeDataExplorer(id: string): void {

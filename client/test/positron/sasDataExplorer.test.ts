@@ -782,6 +782,150 @@ describe("SasDataExplorer column profiles when Positron starts over", () => {
   });
 });
 
+// ─── column profiles of a large table ─────────────────────────────────────────
+
+describe("SasDataExplorer column profiles of a large table", () => {
+  const sampling = { threshold: 1_000_000, rows: 100_000 };
+
+  function largeClient(overrides: Partial<SasClient> = {}, memtype = "DATA", rowCount = 5_000_000) {
+    return makeClient({
+      openDataset: sinon.stub().resolves({
+        memtype, columns: SAMPLE_COLUMNS, rowCount, stamp: "s", rows: [], rowColumns: 0,
+      }),
+      getDatasetRowCount: sinon.stub().resolves(rowCount),
+      createProfileSample: sinon.stub().resolves({ rows: 100_000, method: "point" }),
+      ...overrides,
+    });
+  }
+
+  const profileRequest = (id: string) => ({
+    callback_id: id,
+    profiles: [{ column_index: 1, profiles: [{ profile_type: "null_count" }] }],
+  });
+
+  const statsSource = (client: SasClient) =>
+    (client.getColumnProfileStats as sinon.SinonStub).lastCall.args.slice(0, 2);
+
+  it("builds a sample when it opens, and profiles the sample", async () => {
+    const client = largeClient();
+    const explorer = new SasDataExplorer(client, "SASHELP", "BIG", "SASHELP.BIG", sampling);
+    await explorer.warmUp();
+    await sendRpcForEvent(explorer, "get_column_profiles", profileRequest("a"));
+
+    const create = client.createProfileSample as sinon.SinonStub;
+    expect(create).to.have.property("callCount", 1);
+    const [lib, mem, table, options] = create.firstCall.args;
+    expect([lib, mem]).to.deep.equal(["SASHELP", "BIG"]);
+    expect(table).to.match(/^_SASDVP\d+$/);
+    expect(options).to.deep.equal({ rows: 100_000, total: 5_000_000, point: true });
+    expect(statsSource(client)).to.deep.equal(["WORK", table]);
+  });
+
+  it("builds the sample once for every profile request, and says so once", async () => {
+    const client = largeClient();
+    const explorer = new SasDataExplorer(client, "SASHELP", "BIG", "SASHELP.BIG", sampling);
+    const announced: unknown[] = [];
+    explorer.onDidSample((info) => announced.push(info));
+    await explorer.warmUp();
+    await sendRpcForEvent(explorer, "get_column_profiles", profileRequest("a"));
+    await sendRpcForEvent(explorer, "get_column_profiles", profileRequest("b"));
+    expect(client.createProfileSample).to.have.property("callCount", 1);
+    expect(announced).to.deep.equal([
+      { sampleRows: 100_000, totalRows: 5_000_000, method: "point" },
+    ]);
+  });
+
+  it("doesn't use POINT= on a view", async () => {
+    const client = largeClient({}, "VIEW");
+    const explorer = new SasDataExplorer(client, "SASHELP", "BIG", "SASHELP.BIG", sampling);
+    await explorer.warmUp();
+    await sendRpcForEvent(explorer, "get_column_profiles", profileRequest("a"));
+    const options = (client.createProfileSample as sinon.SinonStub).firstCall.args[3];
+    expect(options.point).to.equal(false);
+  });
+
+  it("profiles the table itself when it isn't larger than the threshold", async () => {
+    const client = largeClient({}, "DATA", 900_000);
+    const explorer = new SasDataExplorer(client, "SASHELP", "BIG", "SASHELP.BIG", sampling);
+    await explorer.warmUp();
+    await sendRpcForEvent(explorer, "get_column_profiles", profileRequest("a"));
+    expect(client.createProfileSample).to.have.property("callCount", 0);
+    expect(statsSource(client)).to.deep.equal(["SASHELP", "BIG"]);
+  });
+
+  it("profiles the table itself when sampling is off", async () => {
+    const client = largeClient();
+    const explorer = new SasDataExplorer(
+      client, "SASHELP", "BIG", "SASHELP.BIG", { threshold: 0, rows: 100_000 },
+    );
+    await explorer.warmUp();
+    await sendRpcForEvent(explorer, "get_column_profiles", profileRequest("a"));
+    expect(client.createProfileSample).to.have.property("callCount", 0);
+    expect(statsSource(client)).to.deep.equal(["SASHELP", "BIG"]);
+  });
+
+  it("profiles the table itself when the sample can't be built", async () => {
+    const client = largeClient({ createProfileSample: sinon.stub().rejects(new Error("boom")) });
+    const explorer = new SasDataExplorer(client, "SASHELP", "BIG", "SASHELP.BIG", sampling);
+    const announced: unknown[] = [];
+    explorer.onDidSample((info) => announced.push(info));
+    await explorer.warmUp();
+    const event = await sendRpcForEvent(explorer, "get_column_profiles", profileRequest("a"));
+    expect(statsSource(client)).to.deep.equal(["SASHELP", "BIG"]);
+    expect((event.params as { callback_id: string }).callback_id).to.equal("a");
+    expect(announced).to.deep.equal([]);
+  });
+
+  it("profiles every row, and asks Positron to ask again, after useAllRows", async () => {
+    const client = largeClient();
+    const explorer = new SasDataExplorer(client, "SASHELP", "BIG", "SASHELP.BIG", sampling);
+    await explorer.warmUp();
+    await sendRpcForEvent(explorer, "get_column_profiles", profileRequest("a"));
+    const events: unknown[] = [];
+    explorer.onDidEmitEvent((e) => events.push(e));
+    explorer.useAllRows();
+    expect(events).to.deep.equal([{ method: "data_update", params: {} }]);
+    await sendRpcForEvent(explorer, "get_column_profiles", profileRequest("b"));
+    expect(statsSource(client)).to.deep.equal(["SASHELP", "BIG"]);
+    expect(client.createProfileSample).to.have.property("callCount", 1);
+  });
+
+  it("deletes its sample table on dispose", async () => {
+    const client = largeClient();
+    const explorer = new SasDataExplorer(client, "SASHELP", "BIG", "SASHELP.BIG", sampling);
+    await explorer.warmUp();
+    await sendRpcForEvent(explorer, "get_column_profiles", profileRequest("a"));
+    const table = (client.createProfileSample as sinon.SinonStub).firstCall.args[2];
+    explorer.dispose();
+    await new Promise((r) => setTimeout(r, 0));
+    expect((client.deleteWorkTables as sinon.SinonStub).firstCall.args[0]).to.deep.equal([table]);
+  });
+
+  it("deletes a sample that finishes after dispose", async () => {
+    let finish: (value: { rows: number; method: "point" }) => void = () => {};
+    const client = largeClient({
+      createProfileSample: sinon.stub().returns(new Promise((r) => (finish = r))),
+    });
+    const explorer = new SasDataExplorer(client, "SASHELP", "BIG", "SASHELP.BIG", sampling);
+    await explorer.warmUp();
+    explorer.dispose();
+    finish({ rows: 100_000, method: "point" });
+    await new Promise((r) => setTimeout(r, 0));
+    const table = (client.createProfileSample as sinon.SinonStub).firstCall.args[2];
+    expect((client.deleteWorkTables as sinon.SinonStub).firstCall.args[0]).to.deep.equal([table]);
+  });
+
+  it("builds a new sample after the dataset changed", async () => {
+    const client = largeClient();
+    const explorer = new SasDataExplorer(client, "SASHELP", "BIG", "SASHELP.BIG", sampling);
+    await explorer.warmUp();
+    await sendRpcForEvent(explorer, "get_column_profiles", profileRequest("a"));
+    await explorer.refresh();
+    await sendRpcForEvent(explorer, "get_column_profiles", profileRequest("b"));
+    expect(client.createProfileSample).to.have.property("callCount", 2);
+  });
+});
+
 describe("computeHistogramBins", () => {
   const stats = (o: Partial<{ n: number; min: number | null; max: number | null; q1: number | null; q3: number | null; nonInteger: number }>) => ({
     n: 100, min: 0, max: 10, q1: 2.5, q3: 7.5, nonInteger: 100, ...o,

@@ -915,6 +915,70 @@ describe("SasClient job queue", () => {
   });
 });
 
+// ─── SasClient.createProfileSample ───────────────────────────────────────────
+
+describe("SasClient.createProfileSample", () => {
+  const options = { rows: 100000, total: 5000000, point: true };
+
+  it("reads every k-th row by POINT=, falling back to a random scan", async () => {
+    const { client, executor } = makeClient({
+      "~~SAS_START~~": sentinelWrap("PS=point|100000"),
+    });
+    const sample = await client.createProfileSample("sashelp", "big", "_SASDVP1", options);
+    expect(sample).to.deep.equal({ rows: 100000, method: "point" });
+    const code = executor.firstCall.args[0];
+    expect(code).to.include("set SASHELP.BIG point=_p nobs=_nobs;");
+    expect(code).to.include("_step = max(1, floor(_nobs / 100000));");
+    expect(code).to.include("data work._SASDVP1;");
+    // The fallback keeps each row with probability rows/total.
+    expect(code).to.include("if ranuni(");
+    expect(code).to.include("< 0.02;");
+  });
+
+  it("reports the random scan when POINT= fell short", async () => {
+    const { client } = makeClient({
+      "~~SAS_START~~": sentinelWrap("PS=random|99876"),
+    });
+    expect(await client.createProfileSample("sashelp", "big", "_SASDVP1", options)).to.deep.equal({
+      rows: 99876,
+      method: "random",
+    });
+  });
+
+  it("starts at the random scan when POINT= isn't allowed", async () => {
+    const { client, executor } = makeClient({
+      "~~SAS_START~~": sentinelWrap("PS=random|100012"),
+    });
+    await client.createProfileSample("sashelp", "bigview", "_SASDVP1", { ...options, point: false });
+    expect(executor.firstCall.args[0]).to.include("%let _sas_psm=random;");
+  });
+
+  it("samples everything when the table is smaller than the sample", async () => {
+    const { client, executor } = makeClient({
+      "~~SAS_START~~": sentinelWrap("PS=random|500"),
+    });
+    await client.createProfileSample("work", "t", "_SASDVP1", { rows: 100000, total: 500, point: false });
+    expect(executor.firstCall.args[0]).to.include("< 1;");
+  });
+
+  it("returns no rows when the output is unusable", async () => {
+    const { client } = makeClient({});
+    expect((await client.createProfileSample("work", "t", "_SASDVP1", options)).rows).to.equal(0);
+  });
+
+  it("rejects a table name that isn't an identifier", async () => {
+    const { client, executor } = makeClient({});
+    let threw = false;
+    try {
+      await client.createProfileSample("work", "t", "bad name; x", options);
+    } catch {
+      threw = true;
+    }
+    expect(threw).to.be.true;
+    expect(executor.callCount).to.equal(0);
+  });
+});
+
 // ─── SasClient.getColumnProfileStats ─────────────────────────────────────────
 
 describe("SasClient.getColumnProfileStats", () => {
