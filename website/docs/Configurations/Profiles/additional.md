@@ -83,7 +83,9 @@ SAS system options can be set for each connection profile. Changes to the SAS sy
 
 ## SAS Autoexec Settings
 
-For SAS Viya and SAS 9.4 (local - stdio) connection profiles, you can set up autoexec code that executes each time you start a new session. Changes to the autoexec code do not take effect until you close and restart your SAS session. The Autoexec option supports different modes for how to define the SAS lines that should run:
+For SAS Viya, SAS 9.4 (local - stdio) and SAS 9.4 (remote - SSH) connection profiles, you can set up autoexec code that executes each time you start a new session. Changes to the autoexec code do not take effect until you close and restart your SAS session. The Autoexec option supports different modes for how to define the SAS lines that should run:
+
+With SAS 9.4 (remote - SSH) profiles, the lines run once, after SAS starts on a UNIX or Linux server and before any code you submit, and the code you submit waits for them to finish. Their log isn't shown. A file given in File Mode is read on the machine where Positron runs, not on the server. A [persistent session](./sas9ssh.md#keeping-the-sas-session-when-the-connection-drops) runs them when it starts, not when a console attaches to it again. SAS on Windows over SSH, COM and IOM profiles don't run them.
 
 - Line Mode: embed lines directly into the connection profile JSON. This mode is useful if only a few lines are needed to run on session startup. Note that standard JSON escaping rules apply.
 
