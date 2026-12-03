@@ -7,6 +7,7 @@ import {
   chunksAbove,
   chunksBelow,
   findSasChunks,
+  sasCellsHaveOtherLenses,
 } from "../../src/positron/quartoSasChunks";
 
 describe("findSasChunks", () => {
@@ -119,5 +120,37 @@ describe("findSasChunks", () => {
       expect(chunksBelow(chunks, 10)).to.deep.equal([chunks[1]]);
       expect(chunksBelow(chunks, 0)).to.deep.equal(chunks);
     });
+  });
+});
+
+describe("sasCellsHaveOtherLenses", () => {
+  it("keeps the lenses before Quarto 1.140.0", () => {
+    expect(sasCellsHaveOtherLenses("1.139.0", false)).to.equal(false);
+    expect(sasCellsHaveOtherLenses("1.139.9", false)).to.equal(false);
+    expect(sasCellsHaveOtherLenses("0.200.0", false)).to.equal(false);
+  });
+
+  it("hides the lenses from Quarto 1.140.0 on", () => {
+    expect(sasCellsHaveOtherLenses("1.140.0", false)).to.equal(true);
+    expect(sasCellsHaveOtherLenses("1.140.1", false)).to.equal(true);
+    expect(sasCellsHaveOtherLenses("1.141.0", false)).to.equal(true);
+    expect(sasCellsHaveOtherLenses("2.0.0", false)).to.equal(true);
+    expect(sasCellsHaveOtherLenses("1.140", false)).to.equal(true);
+  });
+
+  it("reads the leading numbers of a pre-release version", () => {
+    expect(sasCellsHaveOtherLenses("1.140.0-dev.3", false)).to.equal(true);
+    expect(sasCellsHaveOtherLenses("1.139.0-dev", false)).to.equal(false);
+  });
+
+  it("keeps the lenses without Quarto or with an unreadable version", () => {
+    expect(sasCellsHaveOtherLenses(undefined, false)).to.equal(false);
+    expect(sasCellsHaveOtherLenses("", false)).to.equal(false);
+    expect(sasCellsHaveOtherLenses("next", false)).to.equal(false);
+  });
+
+  it("hides the lenses while inline output is on, whatever the version", () => {
+    expect(sasCellsHaveOtherLenses("1.139.0", true)).to.equal(true);
+    expect(sasCellsHaveOtherLenses(undefined, true)).to.equal(true);
   });
 });

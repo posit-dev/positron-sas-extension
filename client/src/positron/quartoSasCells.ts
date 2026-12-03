@@ -4,11 +4,13 @@ import {
   CodeLens,
   CodeLensProvider,
   Disposable,
+  EventEmitter,
   Range,
   TextDocument,
   TextEditor,
   Uri,
   commands,
+  extensions,
   l10n,
   languages,
   window,
@@ -24,24 +26,56 @@ import {
   chunksAbove,
   chunksBelow,
   findSasChunks,
+  sasCellsHaveOtherLenses,
 } from "./quartoSasChunks";
 
 /**
  * Run `{sas}` chunks of a Quarto document in the SAS console.
  *
- * The Quarto extension only runs cells for languages it knows (R, Python,
- * Julia, C#), so `{sas}` chunks get no Run Cell lens and its shortcuts do
- * nothing on them. Until Quarto runs any language that has a Positron
- * runtime, these lenses and commands fill the gap, with the labels Quarto
- * uses. Quarto's shortcuts outrank ours (Positron weighs an extension's
- * keybindings by their index in its list), so the docs give a keybindings.json
- * snippet that uses the SAS.inQuartoSasCell context key instead.
+ * The Quarto extension before 1.140.0 only runs cells for languages it knows
+ * (R, Python, Julia, C#), so `{sas}` chunks get no Run Cell lens and its
+ * shortcuts do nothing on them. These lenses and commands fill the gap, with
+ * the labels Quarto uses. Quarto's shortcuts outrank ours (Positron weighs an
+ * extension's keybindings by their index in its list), so the docs give a
+ * keybindings.json snippet that uses the SAS.inQuartoSasCell context key.
  *
- * TODO: when a Quarto release runs `{sas}` cells itself, skip the lenses for
- * that version, so the chunks don't show two Run Cell lenses.
+ * Quarto 1.140.0 runs cells of any language with a Positron runtime
+ * (quarto-dev/quarto#1237), and with inline output on, Positron runs them
+ * itself. Then the lenses step aside, so a chunk doesn't show two Run Cell
+ * lenses. The commands and the context key stay, for keybindings that use them.
  */
 
 const IN_SAS_CELL = "SAS.inQuartoSasCell";
+
+const INLINE_OUTPUT = "quarto.inlineOutput.enabled";
+const INLINE_OUTPUT_DEPRECATED = "positron.quarto.inlineOutput.enabled";
+
+/** Quarto's own reading of the setting: the new key wins when it is set. */
+function inlineOutputEnabled(): boolean {
+  const config = workspace.getConfiguration();
+  const isSet = (key: string) => {
+    const i = config.inspect<boolean>(key);
+    return (
+      i?.globalValue !== undefined ||
+      i?.workspaceValue !== undefined ||
+      i?.workspaceFolderValue !== undefined
+    );
+  };
+  for (const key of [INLINE_OUTPUT, INLINE_OUTPUT_DEPRECATED]) {
+    if (isSet(key)) {
+      return config.get<boolean>(key, false);
+    }
+  }
+  return false;
+}
+
+function otherLensesShown(): boolean {
+  const quarto = extensions.getExtension("quarto.quarto");
+  return sasCellsHaveOtherLenses(
+    quarto?.packageJSON?.version,
+    inlineOutputEnabled(),
+  );
+}
 
 const cache = new WeakMap<
   TextDocument,
@@ -140,8 +174,39 @@ async function runCurrent(): Promise<void> {
   await runInSasConsole(document, [editorCodeToRun(chunk[0].code, selected)]);
 }
 
-class SasChunkCodeLensProvider implements CodeLensProvider {
+class SasChunkCodeLensProvider implements CodeLensProvider, Disposable {
+  private readonly changed = new EventEmitter<void>();
+  readonly onDidChangeCodeLenses = this.changed.event;
+  private hidden = otherLensesShown();
+  private readonly listeners = [
+    extensions.onDidChange(() => this.refresh()),
+    workspace.onDidChangeConfiguration((e) => {
+      if (
+        e.affectsConfiguration(INLINE_OUTPUT) ||
+        e.affectsConfiguration(INLINE_OUTPUT_DEPRECATED)
+      ) {
+        this.refresh();
+      }
+    }),
+  ];
+
+  private refresh(): void {
+    const hidden = otherLensesShown();
+    if (hidden !== this.hidden) {
+      this.hidden = hidden;
+      this.changed.fire();
+    }
+  }
+
+  dispose(): void {
+    this.listeners.forEach((l) => l.dispose());
+    this.changed.dispose();
+  }
+
   provideCodeLenses(document: TextDocument): CodeLens[] {
+    if (this.hidden) {
+      return [];
+    }
     const chunks = chunksOf(document);
     const lenses: CodeLens[] = [];
     chunks.forEach((chunk, index) => {
@@ -194,11 +259,10 @@ function updateContextKey(editor: TextEditor | undefined): void {
 
 export function registerQuartoSasCells(): Disposable {
   updateContextKey(window.activeTextEditor);
+  const lenses = new SasChunkCodeLensProvider();
   return Disposable.from(
-    languages.registerCodeLensProvider(
-      { language: "quarto" },
-      new SasChunkCodeLensProvider(),
-    ),
+    lenses,
+    languages.registerCodeLensProvider({ language: "quarto" }, lenses),
     commands.registerCommand("SAS.quarto.runCell", runChunks(currentChunk)),
     commands.registerCommand("SAS.quarto.runNextCell", runChunks(nextChunk)),
     commands.registerCommand(
