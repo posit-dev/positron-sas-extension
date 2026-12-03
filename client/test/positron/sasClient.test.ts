@@ -4,6 +4,7 @@ import { expect } from "chai";
 import sinon from "sinon";
 
 import {
+  JobAbortedError,
   SasClient,
   isInternalTableName,
   parseDataRows,
@@ -846,6 +847,60 @@ describe("SasClient job queue", () => {
     expect(started).to.deep.equal(["count", "count", "profile"]);
   });
 
+  it("drops a queued job whose signal aborts, without running it", async () => {
+    const { executor, started, pending, finishNext } = deferredExecutor();
+    const client = new SasClient(executor);
+    const request = {
+      nullCounts: ["AGE"], numericStats: [], stringStats: [], frequencyTables: [], binning: [],
+    };
+    const abort = new AbortController();
+    const running = client.getDatasetRowCount("work", "a");
+    const dropped = Promise.allSettled([
+      client.getColumnProfileStats("work", "a", request, undefined, abort.signal),
+    ]);
+    const kept = client.getColumnProfileStats("work", "b", request);
+    await new Promise((r) => setTimeout(r, 0));
+    abort.abort();
+    await finishNext();
+    await finishNext();
+    await Promise.all([running, kept]);
+    const [outcome] = await dropped;
+    expect(outcome.status).to.equal("rejected");
+    expect((outcome as PromiseRejectedResult).reason).to.be.instanceOf(JobAbortedError);
+    expect(started).to.deep.equal(["count", "profile"]);
+    expect(pending).to.have.length(0);
+  });
+
+  it("doesn't queue a job whose signal has already aborted", async () => {
+    const { executor } = deferredExecutor();
+    const client = new SasClient(executor);
+    const request = {
+      nullCounts: ["AGE"], numericStats: [], stringStats: [], frequencyTables: [], binning: [],
+    };
+    const abort = new AbortController();
+    abort.abort();
+    let reason: unknown;
+    await client.getColumnProfileStats("work", "a", request, undefined, abort.signal)
+      .catch((err) => (reason = err));
+    expect(reason).to.be.instanceOf(JobAbortedError);
+    expect(executor.callCount).to.equal(0);
+  });
+
+  it("lets a job that has started finish when its signal aborts", async () => {
+    const { executor, finishNext } = deferredExecutor();
+    const client = new SasClient(executor);
+    const request = {
+      nullCounts: ["AGE"], numericStats: [], stringStats: [], frequencyTables: [], binning: [],
+    };
+    const abort = new AbortController();
+    const job = client.getColumnProfileStats("work", "a", request, undefined, abort.signal);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(executor.callCount).to.equal(1);
+    abort.abort();
+    await finishNext();
+    await job;
+  });
+
   it("keeps going after a job fails", async () => {
     const executor = sinon.stub();
     executor.onFirstCall().rejects(new Error("boom"));
@@ -857,6 +912,70 @@ describe("SasClient job queue", () => {
     ]);
     expect(first.status).to.equal("rejected");
     expect(second).to.deep.equal({ status: "fulfilled", value: 7 });
+  });
+});
+
+// ─── SasClient.createProfileSample ───────────────────────────────────────────
+
+describe("SasClient.createProfileSample", () => {
+  const options = { rows: 100000, total: 5000000, point: true };
+
+  it("reads every k-th row by POINT=, falling back to a random scan", async () => {
+    const { client, executor } = makeClient({
+      "~~SAS_START~~": sentinelWrap("PS=point|100000"),
+    });
+    const sample = await client.createProfileSample("sashelp", "big", "_SASDVP1", options);
+    expect(sample).to.deep.equal({ rows: 100000, method: "point" });
+    const code = executor.firstCall.args[0];
+    expect(code).to.include("set SASHELP.BIG point=_p nobs=_nobs;");
+    expect(code).to.include("_step = max(1, floor(_nobs / 100000));");
+    expect(code).to.include("data work._SASDVP1;");
+    // The fallback keeps each row with probability rows/total.
+    expect(code).to.include("if ranuni(");
+    expect(code).to.include("< 0.02;");
+  });
+
+  it("reports the random scan when POINT= fell short", async () => {
+    const { client } = makeClient({
+      "~~SAS_START~~": sentinelWrap("PS=random|99876"),
+    });
+    expect(await client.createProfileSample("sashelp", "big", "_SASDVP1", options)).to.deep.equal({
+      rows: 99876,
+      method: "random",
+    });
+  });
+
+  it("starts at the random scan when POINT= isn't allowed", async () => {
+    const { client, executor } = makeClient({
+      "~~SAS_START~~": sentinelWrap("PS=random|100012"),
+    });
+    await client.createProfileSample("sashelp", "bigview", "_SASDVP1", { ...options, point: false });
+    expect(executor.firstCall.args[0]).to.include("%let _sas_psm=random;");
+  });
+
+  it("samples everything when the table is smaller than the sample", async () => {
+    const { client, executor } = makeClient({
+      "~~SAS_START~~": sentinelWrap("PS=random|500"),
+    });
+    await client.createProfileSample("work", "t", "_SASDVP1", { rows: 100000, total: 500, point: false });
+    expect(executor.firstCall.args[0]).to.include("< 1;");
+  });
+
+  it("returns no rows when the output is unusable", async () => {
+    const { client } = makeClient({});
+    expect((await client.createProfileSample("work", "t", "_SASDVP1", options)).rows).to.equal(0);
+  });
+
+  it("rejects a table name that isn't an identifier", async () => {
+    const { client, executor } = makeClient({});
+    let threw = false;
+    try {
+      await client.createProfileSample("work", "t", "bad name; x", options);
+    } catch {
+      threw = true;
+    }
+    expect(threw).to.be.true;
+    expect(executor.callCount).to.equal(0);
   });
 });
 
