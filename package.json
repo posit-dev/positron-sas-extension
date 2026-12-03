@@ -228,6 +228,54 @@
         "id": "cards-data",
         "superType": "parameter",
         "description": "Card data"
+      },
+      {
+        "id": "cell-option-marker",
+        "description": "The *| and ; around a Quarto cell option"
+      },
+      {
+        "id": "cell-option-key",
+        "description": "The key of a Quarto cell option"
+      },
+      {
+        "id": "cell-option-sep",
+        "description": "The colon of a Quarto cell option"
+      },
+      {
+        "id": "cell-option-value",
+        "description": "The value of a Quarto cell option"
+      },
+      {
+        "id": "cell-option-constant",
+        "description": "A boolean or null Quarto cell option value"
+      },
+      {
+        "id": "cell-option-number",
+        "description": "A numeric Quarto cell option value"
+      }
+    ],
+    "semanticTokenScopes": [
+      {
+        "scopes": {
+          "cell-option-marker": [
+            "comment.line.asterisk.quarto"
+          ],
+          "cell-option-key": [
+            "entity.name.tag.yaml"
+          ],
+          "cell-option-sep": [
+            "punctuation.separator.key-value.mapping.yaml"
+          ],
+          "cell-option-value": [
+            "string.unquoted.plain.out.yaml"
+          ],
+          "cell-option-constant": [
+            "constant.language.boolean.yaml"
+          ],
+          "cell-option-number": [
+            "constant.numeric.integer.yaml"
+          ]
+        }
       }
     ],
     "configuration": [
