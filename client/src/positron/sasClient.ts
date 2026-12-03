@@ -1159,6 +1159,85 @@ ${RESTORE_OPTIONS}
     };
   }
 
+  /**
+   * Create `work.<table>` holding about `rows` of the `total` rows of a
+   * dataset, for the Data Explorer to profile instead of the whole table.
+   * Returns how many rows it holds and how they were picked: "point" reads
+   * every k-th row by direct access, from a random start, without scanning
+   * the table, and only works on a dataset with an engine that allows POINT=.
+   * "random" keeps each row with probability rows/total, in one scan, and
+   * works for anything (views too). With `point`, the first is tried and the
+   * second used when it didn't produce enough rows.
+   */
+  async createProfileSample(
+    lib: unknown,
+    mem: unknown,
+    table: string,
+    options: { rows: number; total: number; point: boolean },
+    signal?: AbortSignal,
+  ): Promise<{ rows: number; method: "point" | "random" }> {
+    const source = dataSource(lib, mem);
+    const target = sasIdent(table);
+    const rows = Math.max(1, Math.floor(options.rows));
+    const total = Math.max(1, Math.floor(options.total));
+    const probability = String(Number(Math.min(1, rows / total).toPrecision(6)));
+    const seed = 1 + Math.floor(Math.random() * 1_000_000);
+    const output = await this.execute(
+      `
+${SAVE_OPTIONS}
+%let _sas_psn=0;
+%let _sas_psm=${options.point ? "point" : "random"};
+%macro _sas_ps_count;
+  %local _dsid _rc;
+  %let _sas_psn=0;
+  %let _dsid=%sysfunc(open(work.${target}));
+  %if &_dsid %then %do;
+    %let _sas_psn=%sysfunc(attrn(&_dsid, nlobs));
+    %let _rc=%sysfunc(close(&_dsid));
+  %end;
+%mend _sas_ps_count;
+%macro _sas_ps;
+  %if &_sas_psm = point %then %do;
+    data work.${target};
+      _step = max(1, floor(_nobs / ${rows}));
+      _first = 1 + floor(ranuni(${seed}) * _step);
+      do _p = _first to _nobs by _step;
+        set ${source} point=_p nobs=_nobs;
+        output;
+      end;
+      stop;
+      drop _step _first _p _nobs;
+    run;
+    %_sas_ps_count
+    /* POINT= failed, or reached less than half of what was asked for. */
+    %if &_sas_psn < %sysfunc(min(${rows}, ${total}))/2 %then %let _sas_psm=random;
+  %end;
+  %if &_sas_psm = random %then %do;
+    data work.${target};
+      set ${source};
+      if ranuni(${seed}) < ${probability};
+    run;
+    %_sas_ps_count
+  %end;
+%mend _sas_ps;
+%_sas_ps
+%put ${SENTINEL_START};
+%put PS=&_sas_psm|&_sas_psn;
+%put ${SENTINEL_END};
+%sysmacdelete _sas_ps / nowarn;
+%sysmacdelete _sas_ps_count / nowarn;
+${RESTORE_OPTIONS}
+`,
+      "background",
+      signal,
+    );
+    const [method, count] = parsePrefixedRecords(output, "PS")[0] ?? [];
+    return {
+      rows: parseInt(count ?? "", 10) || 0,
+      method: method === "point" ? "point" : "random",
+    };
+  }
+
   /** Return null counts for a set of columns (batched into one query). */
   async getColumnNullCounts(
     lib: unknown,

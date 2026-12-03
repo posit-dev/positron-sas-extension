@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Features
+
+- In Positron, the Data Explorer calculates the column summaries of a large table from a sample, so they appear quickly. For a table with more than `SAS.dataExplorer.profileSampleThreshold` rows (default 1,000,000), the missing-value counts, statistics, histograms and frequency tables come from about `SAS.dataExplorer.profileSampleRows` rows (default 100,000), and a notification says so and offers **Use all rows**. The grid, sorting, filtering and row counts still use the whole table. A data set is sampled by reading every k-th row from a random start, without a scan; a view, or a data set that doesn't allow that, is read once, keeping rows at random. The sample is a hidden `_SASDVP` table in `WORK`, deleted when the Data Explorer closes. Set the threshold to 0 to turn sampling off ([#184](https://github.com/posit-dev/positron-sas-extension/issues/184))
+
 ### Improvements
 
 - In Positron, opening a `.sas7bdat` or `.xpt` file from the Explorer left a tab beside the Data Explorer that said "Opened in Data Explorer" and asked you to close it. The tab is still there while the file loads, but now closes by itself once the Data Explorer shows its first rows. If the data can't be shown, the tab stays ([#175](https://github.com/posit-dev/positron-sas-extension/issues/175))
