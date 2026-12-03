@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Improvements
+
+- In Positron, opening a `.sas7bdat` or `.xpt` file from the Explorer left a tab beside the Data Explorer that said "Opened in Data Explorer" and asked you to close it. The tab is still there while the file loads, but now closes by itself once the Data Explorer shows its first rows. If the data can't be shown, the tab stays ([#175](https://github.com/posit-dev/positron-sas-extension/issues/175))
+
 ### Bug Fixes
 
 - In Positron's Data Explorer, scrolling the summary panel or expanding and collapsing columns while the histograms were still loading could end with "Some summaries unavailable". Each such action makes Positron abandon the profile request it was waiting for and send a new one, but SAS still ran the jobs of every abandoned request first, so after a few of them the current request outlasted Positron's 10 second limit and Positron stopped loading summaries. The extension now drops the queued jobs of an abandoned request, and those of a Data Explorer that is closed. A job SAS has already started still runs to the end ([#191](https://github.com/posit-dev/positron-sas-extension/issues/191))
