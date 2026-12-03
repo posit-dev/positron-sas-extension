@@ -8,7 +8,8 @@ description: >
   user asks about SAS output, a SAS table, report, plot or log, or what is shown
   in the Viewer after SAS code ran. Triggers: "what's in the Viewer", "describe
   the SAS output", "what does the table show", "summarize the PROC MEANS
-  results", "look at my SAS plot", "why did my SAS code fail". To turn a SAS
+  results", "look at my SAS plot", "why did my SAS code fail", "start SAS",
+  "there is no SAS session". To turn a SAS
   analysis into a report or Quarto document (including /report), also use the
   sas-quarto-report skill.
 ---
@@ -22,6 +23,31 @@ to the usual Positron panes.
 
 Run SAS code with the tool that runs code in a session, with language `sas`.
 The code runs in the SAS console session, as if the user typed it there.
+
+## When no SAS session is running
+
+If running SAS code fails because there is no SAS session or console, do not
+start SAS another way (saspy, a separate SAS process, R with haven, Python with
+pandas). Offer to start a SAS console, and wait for the user to agree: starting
+one can need them, because SAS Viya may ask them to sign in and an SSH profile
+may ask for a password.
+
+1. Call the Positron command `SAS.agent.listSessions`, with the tool that runs
+   Positron commands. It returns `{ sessions, profiles }`. If `sessions` has a
+   console, run the code there. Otherwise `profiles` lists the SAS connection
+   profiles (`name`, `connectionType`, `active` for the default).
+2. With one profile, or the active one the user already chose, use it. With
+   several, ask which: the profile decides where the code runs and what data
+   it can reach.
+3. Call `SAS.agent.startConsole` with the profile name as its argument. The
+   result has `started: false` when a console was already running and was
+   returned instead. If the user has to sign in, tell them to look at the
+   prompt in Positron and wait for the call to return.
+4. Run the code again. The console stays open for the user afterwards.
+
+Other agents that can't see the console as a session (Claude Code and other
+coding agents using Positron's MCP server) run code with the command
+`SAS.agent.runCode` and start a console the same way.
 
 ## Where the output goes
 
