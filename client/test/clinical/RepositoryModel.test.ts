@@ -174,9 +174,8 @@ describe("Clinical RepositoryModel", () => {
       "/clinicalRepository/repository/items/10/children?name=new%20folder&type=FOLDER",
     );
     expect(body).to.be.undefined;
-    expect(config?.headers?.Accept).to.equal(
-      "application/vnd.sas.clinical.repository.item+json",
-    );
+    // The children endpoint answers the item media type with 406 (#121).
+    expect(config?.headers?.Accept).to.equal("application/json");
   });
 
   it("renames with the item's current ETag", async () => {
