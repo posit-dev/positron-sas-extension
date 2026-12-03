@@ -15,6 +15,11 @@ import { Model } from "./Model";
 import type { LibService } from "./SyntaxDataProvider";
 import { SyntaxProvider } from "./SyntaxProvider";
 import { Formatter } from "./formatter";
+import {
+  cellOptionTokenTypes,
+  isQuartoCellUri,
+  quartoCellOptionTokens,
+} from "./quartoCellOptions";
 
 export const legend = {
   tokenTypes: [
@@ -38,6 +43,7 @@ export const legend = {
     "hex",
     "numeric",
     "format", //, 'text', 'blank'
+    ...cellOptionTokenTypes,
   ],
   tokenModifiers: [],
 };
@@ -61,8 +67,10 @@ export class LanguageServiceProvider {
   public completionProvider;
   public formatOnTypeProvider;
   public formatter;
+  private uri;
 
   constructor(doc: TextDocument) {
+    this.uri = doc.uri;
     this.model = new Model(doc);
     this.syntaxProvider = new SyntaxProvider(this.model);
     this.completionProvider = new CompletionProvider(
@@ -113,8 +121,26 @@ export class LanguageServiceProvider {
     const data: number[] = [];
     let prevLine = 0;
     let prevChar = 0;
+    const optionTokens = isQuartoCellUri(this.uri)
+      ? quartoCellOptionTokens(lineCount, (i) => this.model.getLine(i))
+      : undefined;
 
     for (let i = 0; i < lineCount; i++) {
+      const options = optionTokens?.get(i);
+      if (options) {
+        for (const token of options) {
+          data.push(
+            i - prevLine,
+            prevLine === i ? token.start - prevChar : token.start,
+            token.length,
+            getType(token.type),
+            0,
+          );
+          prevLine = i;
+          prevChar = token.start;
+        }
+        continue;
+      }
       const line = this.model.getLine(i);
       const tokens = this.syntaxProvider.getSyntax(i);
       for (let j = 0; j < tokens.length; j++) {
