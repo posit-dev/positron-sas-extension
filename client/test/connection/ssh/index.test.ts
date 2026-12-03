@@ -12,6 +12,7 @@ import {
   createSession,
   getSession,
 } from "../../../src/connection/ssh";
+import { AutoExecType } from "../../../src/components/profile";
 import { AuthHandler } from "../../../src/connection/ssh/auth";
 import { clearFoundSasPaths } from "../../../src/connection/ssh/findSas";
 import { assertThrowsAsync } from "../../utils";
@@ -592,6 +593,78 @@ describe("ssh connection", () => {
         return true;
       });
       await session.run("test code").catch((err) => assert.fail(err));
+    });
+
+    describe("autoExec", () => {
+      const autoExec = [
+        { type: AutoExecType.Line as const, line: "options pagesize=max;" },
+        { type: AutoExecType.Line as const, line: "%let x = 1;" },
+      ];
+      let sasOutput: (data: string | Buffer) => void;
+
+      beforeEach(() => {
+        streamStub.on.callsFake((event, callback) => {
+          if (event === "data") {
+            sasOutput = (data) => callback(data);
+            callback("?");
+            callback(systemVarsOutput());
+          }
+          return streamStub;
+        });
+      });
+
+      /** The marker SAS is asked to write after the autoExec lines. */
+      const syncMarker = () => {
+        const put = streamStub.write
+          .getCalls()
+          .map((call) => String(call.args[0]))
+          .find((text) => text.startsWith("%put --positron-sas-attach-"));
+        return put?.replace("%put ", "").replace(";\n", "");
+      };
+
+      it("runs the profile's autoExec lines once SAS has started, before code", async () => {
+        const withAutoExec = new SSHSession({ ...config, autoExec });
+        withAutoExec.onExecutionLogFn = () => {};
+        await withAutoExec.setup();
+
+        const written = streamStub.write.getCalls().map((c) => String(c.args[0]));
+        const at = written.indexOf("options pagesize=max;\n%let x = 1;\n");
+        expect(at).to.be.greaterThan(-1);
+        // After the system variables code that ends setup.
+        expect(written.findIndex((t) => t.includes("WORKDIR"))).to.be.lessThan(at);
+
+        // Code waits for the lines to end.
+        const run = withAutoExec.run("test code");
+        await Promise.resolve();
+        expect(streamStub.write.calledWith("test code\n")).to.be.false;
+
+        // Their log isn't part of the run; the marker ends them.
+        sasOutput("NOTE: autoexec log line\n");
+        expect(streamStub.write.calledWith("test code\n")).to.be.false;
+        sasOutput(`${syncMarker()}\n`);
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(streamStub.write.calledWith("test code\n")).to.be.true;
+        sasOutput("--vscode-sas-extension-submit-end--\n");
+        await run;
+      });
+
+      it("writes nothing extra for a profile without autoExec", async () => {
+        await session.setup();
+        expect(syncMarker()).to.equal(undefined);
+      });
+
+      it("doesn't run them again in a session attached to", async () => {
+        const attached = new SSHSession({ ...config, autoExec, attachTo: "abc" });
+        attached.onExecutionLogFn = () => {};
+        // Setup of an attach goes through the persistent channel; finish it
+        // directly, as when the server has no saved state for the session.
+        Reflect.set(attached, "_stream", streamStub);
+        Reflect.apply(Reflect.get(attached, "finishSetup"), attached, ["utf-8"]);
+        const written = streamStub.write.getCalls().map((c) => String(c.args[0]));
+        expect(written).to.not.include("options pagesize=max;\n%let x = 1;\n");
+        expect(syncMarker()).to.equal(undefined);
+      });
     });
 
     it("rejects a run when the connection closes, and runs after it", async () => {
