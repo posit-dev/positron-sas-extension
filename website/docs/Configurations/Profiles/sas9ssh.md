@@ -27,6 +27,7 @@ A SAS 9.4 (remote – SSH) connection profile includes the following parameters:
 | `privateKeyFilePath` | SSH Private Key File (optional)      | Must be a fully qualified path on the same machine that Positron is running on. Without it, the extension tries the keys in your SSH agent, then `~/.ssh/id_ed25519`, `~/.ssh/id_ecdsa` and `~/.ssh/id_rsa`, as the `ssh` command does. |
 | `persistent`         | Keep SAS running on the server (optional) | UNIX and Linux servers. See [Keeping the SAS Session When the Connection Drops](#keeping-the-sas-session-when-the-connection-drops). |
 | `persistentIdleTimeout` | Idle timeout in minutes (optional) | With `persistent`: minutes without a connected client after which the SAS session ends. The default is 480; 0 means never. |
+| `autoExec`           | Code to run when SAS starts (optional)    | UNIX and Linux servers. See [SAS Autoexec Settings](./additional.md#sas-autoexec-settings). Not used for SAS on Windows.             |
 
 The smallest profile for a UNIX or Linux server names only the host. It signs in as your user name on the machine where Positron runs (on Windows, without the domain), on port 22, and [finds SAS on the server](#finding-sas-on-the-server):
 

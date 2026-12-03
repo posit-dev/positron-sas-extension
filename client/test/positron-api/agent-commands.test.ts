@@ -37,6 +37,11 @@ describe("SAS commands for coding agents", () => {
     const catalog = await api.list.call(api.ai, { includeDisabled: true });
     const ids = catalog.map((c) => c.id);
     assert.ok(ids.includes("SAS.agent.runCode"), ids.join(", "));
+    for (const id of ["SAS.agent.listFiles", "SAS.agent.readFile"]) {
+      const files = catalog.find((c) => c.id === id);
+      assert.ok(files, ids.join(", "));
+      assert.strictEqual(files.readOnly, true);
+    }
     const listSessions = catalog.find((c) => c.id === "SAS.agent.listSessions");
     assert.ok(listSessions, ids.join(", "));
     assert.strictEqual(listSessions.readOnly, true);
@@ -64,6 +69,19 @@ describe("SAS commands for coding agents", () => {
     assert.strictEqual(run.ok, false);
     assert.match(
       run.ok ? "" : (run.message ?? ""),
+      /No SAS console is running/,
+    );
+  });
+
+  it("refuses to list server files without a SAS console", async function () {
+    const api = agentApi();
+    if (!api) {
+      this.skip();
+    }
+    const list = await api.run.call(api.ai, "SAS.agent.listFiles", ["/tmp"]);
+    assert.strictEqual(list.ok, false);
+    assert.match(
+      list.ok ? "" : (list.message ?? ""),
       /No SAS console is running/,
     );
   });
