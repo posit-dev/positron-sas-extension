@@ -32,7 +32,7 @@ class Sas7bdatDocument implements CustomDocument {
  * When a .sas7bdat file is double-clicked in the Explorer, this provider:
  * 1. Assigns a temporary LIBNAME to the file's directory
  * 2. Opens the dataset in the Positron Data Explorer
- * 3. Shows a brief info panel in the editor tab
+ * 3. Shows a brief info panel in the editor tab, until the data is shown
  */
 export class Sas7bdatEditorProvider
   implements CustomReadonlyEditorProvider<Sas7bdatDocument>
@@ -91,8 +91,13 @@ export class Sas7bdatEditorProvider
         filePath,
         read: () => workspace.fs.readFile(uri),
       });
-      session.openDataExplorer(libref, member);
+      const explorerId = session.openDataExplorer(libref, member);
       webviewPanel.webview.html = this.getSuccessHtml(member, dir, libref);
+      // The tab only bridges the wait. Once the Data Explorer shows data it
+      // has nothing left to say; if the data can't be shown, it stays.
+      if (await session.dataExplorerLoaded(explorerId)) {
+        webviewPanel.dispose();
+      }
     } catch (error) {
       const msg =
         error instanceof Error ? error.message : String(error);
