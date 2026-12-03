@@ -134,6 +134,15 @@ The schedules are in the SAS Viya Scheduler, which also runs schedules made in S
 
 When you submit a whole program, the extension stores it as a SAS job in a **Positron Jobs** folder in your **My Folder** in SAS Content. Later submits of the same program reuse and update that SAS job instead of making a new one each time. If a SAS job of the same name is already in the folder, the new one gets a number, such as `adsl (2)`. Like any SAS job, it can be run from the SAS Job Execution web application or scheduled in SAS Environment Manager. You can delete these SAS jobs in SAS Content when you no longer need them.
 
+### Finding a SAS job in SAS Content
+
+A SAS job isn't a file. SAS Content holds it as a job definition, in the folder it was saved in, such as **My Folder** > **Positron Jobs**. The **SAS Content** view in the SAS sidebar lists files and folders only, so you see the **Positron Jobs** folder there, but not the SAS jobs in it. To find a SAS job:
+
+- In Positron, open the **SAS Jobs** view. It lists every SAS job you can see, wherever it is saved. Hover over one to see its folder.
+- In SAS Environment Manager, open the folder under **Content**. SAS jobs appear there as job definitions.
+
+To delete a SAS job, use SAS Environment Manager or another SAS web application that shows SAS Content.
+
 A selection, or a program that has never been saved, is submitted once without a SAS job in SAS Content.
 
 The server deletes a finished background job, with its log and listing, after the time set in `SAS.backgroundJobs.keepResultsFor`, seven days by default. The SAS jobs in the **Positron Jobs** folder are not deleted.
