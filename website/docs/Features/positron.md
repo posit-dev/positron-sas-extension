@@ -259,11 +259,15 @@ The console log filter applies to the log the agent gets, too. If you hide notes
 
 ## SAS Chunks in Quarto Documents
 
-In a Quarto document with `{sas}` code chunks, as the sasquatch R package uses, you can run single chunks in the SAS console, the same way you run `{r}` and `{python}` chunks. Above each `{sas}` chunk are **Run Cell**, **Run Next Cell**, and **Run Above**. The Command Palette also has **SAS: Run Quarto SAS Cell**, **SAS: Run Selection or Quarto SAS Cell**, and **SAS: Run Quarto SAS Cells Below**.
+In a Quarto document with `{sas}` code chunks, as the sasquatch R package uses, you can run chunks in the SAS console, the same way you run `{r}` and `{python}` chunks. The log goes to the console and the results to the **Viewer**, as for a `.sas` file. Leading `*|` chunk-option lines are not sent.
 
-The log goes to the console and the results to the **Viewer**, as for a `.sas` file. If no SAS console is running, one starts. Leading `*|` chunk-option lines are not sent. **Run Above** and **Run Next Cell** cover `{sas}` chunks only; run `{r}` chunks with Quarto's own lenses.
+With the Quarto extension 1.140.0 or later, Quarto runs `{sas}` chunks itself ([quarto-dev/quarto#1237](https://github.com/quarto-dev/quarto/pull/1237)): its **Run Cell**, **Run Above**, and **Run Next Cell** lenses and its keyboard shortcuts work in `{sas}` chunks, and **Run Above** and **Run All** run the `{r}` and `{sas}` chunks of a document in order. The extension declares its SAS runtime so that Quarto finds it before any connection profile exists. With Quarto's inline output on (`quarto.inlineOutput.enabled`), Positron runs the chunks with its own controls. In both cases the extension adds no lenses of its own, so each chunk shows one **Run Cell**.
 
-Quarto's own shortcuts do nothing in a `{sas}` chunk, and an extension cannot override them. To run `{sas}` chunks with the same keys, add this to your `keybindings.json` (**Preferences: Open Keyboard Shortcuts (JSON)**). Use `ctrl` instead of `cmd` on Windows and Linux:
+### Quarto 1.139 and Earlier
+
+Earlier Quarto versions run only R, Python, Julia, and C# cells. For them, the extension adds **Run Cell**, **Run Next Cell**, and **Run Above** above each `{sas}` chunk. If no SAS console is running, one starts. **Run Above** and **Run Next Cell** cover `{sas}` chunks only; run `{r}` chunks with Quarto's own lenses. The Command Palette also has **SAS: Run Quarto SAS Cell**, **SAS: Run Selection or Quarto SAS Cell**, and **SAS: Run Quarto SAS Cells Below**; these commands work with every Quarto version.
+
+These Quarto versions' shortcuts do nothing in a `{sas}` chunk, and an extension cannot override them. To run `{sas}` chunks with the same keys, add this to your `keybindings.json` (**Preferences: Open Keyboard Shortcuts (JSON)**). Use `ctrl` instead of `cmd` on Windows and Linux. With Quarto 1.140.0 or later you don't need it; if you keep it, the keys run the chunk through the extension's commands instead of Quarto's:
 
 ```json
 [
@@ -279,8 +283,6 @@ Quarto's own shortcuts do nothing in a `{sas}` chunk, and an extension cannot ov
   }
 ]
 ```
-
-These lenses and commands fill a gap in the Quarto extension, which runs only R, Python, Julia, and C# cells. A change proposed to Quarto ([quarto-dev/quarto#1237](https://github.com/quarto-dev/quarto/pull/1237)) lets it run cells of any language that has a Positron runtime, `{sas}` included, with its own lenses and shortcuts. The extension declares its SAS runtime for that, so Quarto can find it before any connection profile exists. Once a Quarto release includes the change, the extension's lenses step aside for that version, so each chunk shows one **Run Cell**.
 
 The console is not the SAS session that a render uses: sasquatch opens its own through saspy (see [Reports with Posit Assistant](#reports-with-posit-assistant)). Tables you create in `WORK` from the console are not there when the document renders, and data passed with `sas_from_r()` in an `{r}` chunk is not in the console.
 

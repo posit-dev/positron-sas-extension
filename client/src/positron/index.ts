@@ -212,7 +212,7 @@ export async function initializePositronIntegration(
   );
 
   // Run {sas} chunks of Quarto documents in the SAS console. The Quarto
-  // extension only runs R, Python, Julia and C# cells.
+  // extension before 1.140.0 only runs R, Python, Julia and C# cells.
   context.subscriptions.push(registerQuartoSasCells());
 
   // Auto-start a Console session when a .sas file becomes the active editor

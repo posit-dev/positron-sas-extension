@@ -77,3 +77,34 @@ export function chunksAbove(chunks: SasChunk[], line: number): SasChunk[] {
 export function chunksBelow(chunks: SasChunk[], line: number): SasChunk[] {
   return chunks.filter((chunk) => chunk.fenceLine > line);
 }
+
+/** The first Quarto extension release that runs `{sas}` cells itself. */
+export const QUARTO_RUNS_SAS_CELLS = "1.140.0";
+
+/**
+ * Whether `{sas}` cells already get Run Cell lenses from someone else: from
+ * Quarto 1.140.0 on, or from Positron while Quarto's inline output is on.
+ * Versions compare by their leading numbers, so "1.140.0-dev" counts.
+ */
+export function sasCellsHaveOtherLenses(
+  quartoVersion: string | undefined,
+  inlineOutput: boolean,
+): boolean {
+  if (inlineOutput) {
+    return true;
+  }
+  const leading = quartoVersion?.match(/^\d+(?:\.\d+)*/)?.[0];
+  if (!leading) {
+    return false;
+  }
+  const parts = (version: string) => version.split(".").map(Number);
+  const have = parts(leading);
+  const need = parts(QUARTO_RUNS_SAS_CELLS);
+  for (let i = 0; i < need.length; i++) {
+    const diff = (have[i] ?? 0) - need[i];
+    if (diff !== 0) {
+      return diff > 0;
+    }
+  }
+  return true;
+}
