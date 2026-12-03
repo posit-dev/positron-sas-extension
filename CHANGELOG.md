@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Improvements
+
+- In Positron, opening a `.sas7bdat` or `.xpt` file from the Explorer left a tab beside the Data Explorer that said "Opened in Data Explorer" and asked you to close it. The tab is still there while the file loads, but now closes by itself once the Data Explorer shows its first rows. If the data can't be shown, the tab stays ([#175](https://github.com/posit-dev/positron-sas-extension/issues/175))
+
 ### Bug Fixes
 
 - With the Quarto extension 1.140.0 or later, `{sas}` chunks in Quarto documents showed two **Run Cell** lenses, and two **Run Above** and **Run Next Cell** lenses: Quarto's own, since that release runs `{sas}` cells itself ([quarto-dev/quarto#1237](https://github.com/quarto-dev/quarto/pull/1237)), and the extension's. The extension now adds its lenses only for earlier Quarto versions, and not while Quarto's inline output is on, since Positron then runs the chunks itself. The **SAS: Run Quarto SAS Cell** commands and the `SAS.inQuartoSasCell` context key stay, so keybindings that use them keep working ([#157](https://github.com/posit-dev/positron-sas-extension/issues/157))

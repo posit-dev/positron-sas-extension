@@ -840,6 +840,41 @@ describe("SasDataExplorer opening and row cache", () => {
     })),
   });
 
+  it("is loaded once the first rows have been sent, not before", async () => {
+    const explorer = new SasDataExplorer(openedClient(), "WORK", "CLASS");
+    let loaded: boolean | undefined;
+    explorer.loaded.then((value) => (loaded = value));
+    await explorer.warmUp();
+    await sendRpc(explorer, "get_state");
+    await sendRpc(explorer, "get_schema", {});
+    await new Promise((r) => setTimeout(r, 0));
+    expect(loaded).to.equal(undefined);
+    await sendRpc(explorer, "get_data_values", page(0, 2));
+    expect(await explorer.loaded).to.equal(true);
+  });
+
+  it("isn't loaded when it is disposed before it shows data", async () => {
+    const explorer = new SasDataExplorer(openedClient(), "WORK", "CLASS");
+    await explorer.warmUp();
+    explorer.dispose();
+    expect(await explorer.loaded).to.equal(false);
+  });
+
+  it("isn't loaded when reading the first rows fails", async () => {
+    const explorer = new SasDataExplorer(
+      openedClient(1000, { getDatasetRows: sinon.stub().rejects(new Error("boom")) }),
+      "WORK",
+      "CLASS",
+    );
+    await explorer.warmUp();
+    let loaded: boolean | undefined;
+    explorer.loaded.then((value) => (loaded = value));
+    // Past the first block warm-up read, so this needs a read that fails.
+    await sendRpc(explorer, "get_data_values", page(500, 502));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(loaded).to.equal(undefined);
+  });
+
   it("reads columns, row count, stamp and first rows in one job", async () => {
     const client = openedClient();
     const explorer = new SasDataExplorer(client, "WORK", "CLASS");
