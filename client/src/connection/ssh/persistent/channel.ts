@@ -8,6 +8,8 @@
 import { EventEmitter } from "events";
 import { Client, ClientChannel } from "ssh2";
 
+import { SessionGoneError } from "../../sessionGone";
+
 import {
   EXIT_NO_SESSION,
   heartbeatCommand,
@@ -17,7 +19,7 @@ import {
 } from "./scripts";
 
 /** Attaching failed: the session ended or its folder is gone. */
-export class PersistentSessionGoneError extends Error {}
+export class PersistentSessionGoneError extends SessionGoneError {}
 
 /** How often the client tells the server it is still attached. */
 export const HEARTBEAT_INTERVAL_MS = 60_000;

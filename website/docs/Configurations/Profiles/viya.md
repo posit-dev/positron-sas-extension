@@ -25,6 +25,29 @@ Depending on your SAS Viya version, the values for the prompts differ slightly.
 
 For more information about Client IDs and the authentication process, please see the blog post [Authentication to SAS Viya: a couple of approaches](https://blogs.sas.com/content/sgf/2021/09/24/authentication-to-sas-viya/). A SAS administrator can follow the Steps 1 and 2 in the post to register a new client.
 
+## Keeping the Compute Session When Positron Reloads
+
+In Positron, a SAS Viya console ends its compute session when you restart it, and the console is gone after a reload of the Positron window. With `"reconnect": true` in the profile, a reload keeps your work: the compute session stays on the server, and the console attaches to it again, with its WORK tables, macro variables, and libraries as you left them.
+
+```json
+"SAS.connectionProfiles": {
+  "activeProfile": "viyaServer",
+  "profiles": {
+    "viyaServer": {
+      "connectionType": "rest",
+      "endpoint": "https://example.sas.com",
+      "reconnect": true
+    }
+  }
+}
+```
+
+- The console attaches only to the compute session it ran before. If the server has ended that session, because it was idle longer than the server allows while Positron was closed, the console starts a new one and says so.
+- Code that was running when the window reloaded keeps running. New code runs after it.
+- Restarting the console or ending it deletes the compute session, as usual.
+- While Positron is closed, nothing keeps the compute session alive. The server's inactivity timeout, which your SAS administrator sets, decides how long it survives.
+- The same setting makes the sidebar views reconnect to their own session.
+
 ## Sign In with Posit Workbench
 
 When running in Posit Workbench with a SAS Viya OAuth integration configured by your administrator, the extension can use the SAS Viya token that Posit Workbench already manages for you, so you do not sign in to SAS Viya a second time. Your administrator sets this up as a custom OAuth integration in Posit Workbench, and you sign in to it once from the Posit Workbench homepage (Managed Credentials).

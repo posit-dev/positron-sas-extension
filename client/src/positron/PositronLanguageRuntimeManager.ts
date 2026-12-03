@@ -18,7 +18,7 @@ import type { Profile } from "../components/profile";
 import { SASLanguageRuntimeSession } from "./PositronLanguageRuntimeSession";
 import {
   forgetConsole,
-  isPersistentProfile,
+  isRestorableProfile,
   recordedConsole,
   restoreSettled,
   restoreValidated,
@@ -242,17 +242,18 @@ export class SASLanguageRuntimeManager implements LanguageRuntimeManager {
   }
 
   /**
-   * Only consoles of persistent SSH profiles can be reconnected after a
-   * reload: their SAS runs on, detached, on the server. Other SAS sessions
-   * end with the window; false tells Positron to discard their stored
-   * metadata cleanly rather than showing them as terminated sessions.
+   * Only consoles of persistent SSH profiles and of SAS Viya profiles with
+   * `reconnect` can be reconnected after a reload: their SAS runs on, on the
+   * server. Other SAS sessions end with the window; false tells Positron to
+   * discard their stored metadata cleanly rather than showing them as
+   * terminated sessions.
    */
   async validateSession(sessionId: string): Promise<boolean> {
     const record = recordedConsole(sessionId);
     if (!record) {
       return false;
     }
-    if (!isPersistentProfile(this._profileConfig.getProfileByName(record.profile))) {
+    if (!isRestorableProfile(this._profileConfig.getProfileByName(record.profile))) {
       await forgetConsole(sessionId);
       restoreSettled(sessionId);
       return false;
@@ -262,9 +263,9 @@ export class SASLanguageRuntimeManager implements LanguageRuntimeManager {
   }
 
   /**
-   * Reattaches a persistent SSH console after a reload. Positron then calls
-   * start(), which attaches to the SAS session on the server, or starts a
-   * new one if it has ended.
+   * Reattaches a persistent SSH or reconnecting SAS Viya console after a
+   * reload. Positron then calls start(), which attaches to the SAS session on
+   * the server, or starts a new one if it has ended.
    */
   async restoreSession(
     runtimeMetadata: LanguageRuntimeMetadata,

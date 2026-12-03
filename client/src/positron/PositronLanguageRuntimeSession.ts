@@ -90,7 +90,7 @@ import {
 } from "./index";
 import { Session } from "../connection/session";
 import { sshUsername } from "../connection/ssh/defaults";
-import { PersistentSessionGoneError } from "../connection/ssh/persistent/channel";
+import { SessionGoneError } from "../connection/sessionGone";
 import {
   forgetConsole,
   foundSasPathOf,
@@ -288,8 +288,9 @@ export class SASLanguageRuntimeSession implements LanguageRuntimeSession {
     runtimeMetadata: LanguageRuntimeMetadata,
     sessionMetadata: RuntimeSessionMetadata,
     profileName: string,
-    // A persistent SSH session on the server to attach to, instead of
-    // starting SAS: after a reload, or from "Attach to SAS Session".
+    // A SAS session on the server to attach to, instead of starting SAS: a
+    // persistent SSH session or a SAS Viya compute session, after a reload,
+    // or from "Attach to SAS Session".
     private _attachTo?: string,
   ) {
     this._runtimeMetadata = runtimeMetadata;
@@ -365,7 +366,7 @@ export class SASLanguageRuntimeSession implements LanguageRuntimeSession {
           attachNote = "Attached to the SAS session that was running on the server.";
         }
       } catch (error) {
-        if (!(this._attachTo && error instanceof PersistentSessionGoneError)) {
+        if (!(this._attachTo && error instanceof SessionGoneError)) {
           throw error;
         }
         // The session ended on the server (idle timeout, or ended
@@ -378,7 +379,8 @@ export class SASLanguageRuntimeSession implements LanguageRuntimeSession {
         });
         await this._sasSession.setup(true);
       }
-      // A persistent SSH session: remembered, so a reload reattaches.
+      // A persistent SSH session or a reconnecting Viya one: remembered, so a
+      // reload reattaches.
       const remoteId = persistentSessionIdOf(this._sasSession);
       if (remoteId && this.sessionMode !== LanguageRuntimeSessionMode.Background) {
         await recordConsole(this.sessionId, {

@@ -405,7 +405,7 @@ The profile's `autoExec` lines run once, right after SAS starts.
 - **Interrupt over SSH and stdio:** these connection types cannot cancel running code. To stop it, restart the session.
 - **Several SAS Viya servers:** consoles that connect to different SAS Viya servers at the same time are not supported.
 - **Sidebar views:** the **SAS Content** and **SAS Server** views and SAS notebooks use a separate session of the active profile, not a console's session. With stdio, that starts one more SAS process.
-- **No reconnect:** SAS sessions do not survive a reload of the Positron window. Positron discards them, and you start a new console.
+- **Reconnecting after a reload:** a SAS session survives a reload of the Positron window only for a SAS 9.4 (remote - SSH) profile with `"persistent": true`, and for a SAS Viya profile with `"reconnect": true` (see [Keeping the Compute Session When Positron Reloads](../Configurations/Profiles/viya.md#keeping-the-compute-session-when-positron-reloads)). For any other session, Positron discards the console and you start a new one.
 - **Data Explorer:** exporting a selection, searching the column list, and column filters are not supported.
 - **Plots:** SAS draws each graph once, so the Plots pane cannot redraw it at a new size.
 - **Quarto visual editor:** the lenses and commands for `{sas}` chunks work in the source editor only. Quarto's shortcuts do nothing in a `{sas}` chunk unless you add your own (see [SAS Chunks in Quarto Documents](#sas-chunks-in-quarto-documents)).

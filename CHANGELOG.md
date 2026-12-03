@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Features
+
+- SAS Viya profiles can keep a console's compute session across a reload of the Positron window: set `"reconnect": true` in the profile. The console remembers its compute session and attaches to it again, with its WORK tables and macro variables, if the server still has it. If the server has ended the session, because it was idle longer than the server allows, the console starts a new one and says so. Code that was still running keeps running, and the compute session isn't kept alive while Positron is closed ([#178](https://github.com/posit-dev/positron-sas-extension/issues/178))
+
 ### Bug Fixes
 
 - With the Quarto extension 1.140.0 or later, `{sas}` chunks in Quarto documents showed two **Run Cell** lenses, and two **Run Above** and **Run Next Cell** lenses: Quarto's own, since that release runs `{sas}` cells itself ([quarto-dev/quarto#1237](https://github.com/quarto-dev/quarto/pull/1237)), and the extension's. The extension now adds its lenses only for earlier Quarto versions, and not while Quarto's inline output is on, since Positron then runs the chunks itself. The **SAS: Run Quarto SAS Cell** commands and the `SAS.inQuartoSasCell` context key stay, so keybindings that use them keep working ([#157](https://github.com/posit-dev/positron-sas-extension/issues/157))
