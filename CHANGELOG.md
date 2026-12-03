@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Features
+
+- Posit Assistant now knows whether SAS and Positron share storage. Once per console, in the background, the extension checks whether SAS sees the files in the workspace: it creates an empty hidden file `.sas-positron-probe-<random>` in the workspace folder, asks SAS whether the path exists, and deletes it (in a read-only workspace it only asks whether the folder exists; for local SAS the answer is yes). `SAS.agent.listSessions` returns the result as `sharesFileSystem` (`true`, `false`, or `null` when unknown) with a `fileSystemNote`, and the `sas-results` skill tells the assistant to warn you when storage isn't shared instead of using workspace paths in SAS code. The new read-only commands `SAS.agent.listFiles` and `SAS.agent.readFile` let the assistant list a folder and read the first lines of a text file on the SAS server, through your SAS session and without writing to the console, for every connection type ([#155](https://github.com/posit-dev/positron-sas-extension/issues/155))
+
 ### Improvements
 
 - The `sas-results` skill for Posit Assistant now covers a missing SAS session. When running SAS code fails because no SAS console is running, the assistant offers to start one, asks which connection profile to use if there are several, and starts it with the `SAS.agent.startConsole` command, instead of falling back to saspy or another way of running SAS ([#145](https://github.com/posit-dev/positron-sas-extension/issues/145))

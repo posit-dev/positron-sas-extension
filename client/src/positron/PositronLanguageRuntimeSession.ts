@@ -98,6 +98,12 @@ import {
   recordConsole,
   restoreSettled,
 } from "./persistentSessions";
+import {
+  type SharedStorage,
+  probeSharedStorage,
+  registerAgentSession,
+  setSharedStorageCheck,
+} from "./sharedStorage";
 import type {
   ConnectionsRpcRequest,
   ConnectionsRpcResponse,
@@ -193,6 +199,7 @@ export class SASLanguageRuntimeSession implements LanguageRuntimeSession {
   private _runtimeInfo: LanguageRuntimeInfo | undefined;
   private _state: RuntimeState = RuntimeState.Uninitialized;
   private _disposables: Disposable[] = [];
+  private _unregisterAgent: (() => void) | undefined;
 
   // Track current execution ID for log correlation
   private _currentExecutionId: string = "";
@@ -447,6 +454,7 @@ export class SASLanguageRuntimeSession implements LanguageRuntimeSession {
         setTimeout(() => this.openConnection(), 2000);
         registerConsoleSession(this);
         this.activate();
+        this.startSharedStorageCheck();
       }
 
       return this._runtimeInfo;
@@ -454,6 +462,33 @@ export class SASLanguageRuntimeSession implements LanguageRuntimeSession {
       this.setState(RuntimeState.Exited);
       throw error;
     }
+  }
+
+  /**
+   * Make this console reachable by coding agents (file commands), and check
+   * in the background whether SAS sees the workspace's files (#155). The
+   * check runs once per console; the result is part of
+   * SAS.agent.listSessions.
+   */
+  private startSharedStorageCheck(): void {
+    this._unregisterAgent?.();
+    this._unregisterAgent = registerAgentSession(this.sessionId, this);
+    const folder = workspace.workspaceFolders?.[0];
+    let check: Promise<SharedStorage>;
+    if (this._identity?.connectionType === ConnectionType.Stdio) {
+      check = Promise.resolve({
+        shared: true,
+        note: "SAS runs on the same machine as Positron.",
+      });
+    } else if (!folder || folder.uri.scheme !== "file") {
+      check = Promise.resolve({
+        shared: null,
+        note: "No local workspace folder is open, so there was nothing to check.",
+      });
+    } else {
+      check = probeSharedStorage(this, folder.uri.fsPath);
+    }
+    setSharedStorageCheck(this.sessionId, check);
   }
 
   /**
@@ -1186,6 +1221,8 @@ export class SASLanguageRuntimeSession implements LanguageRuntimeSession {
    * Shutdown the session
    */
   async shutdown(exitReason: RuntimeExitReason): Promise<void> {
+    this._unregisterAgent?.();
+    this._unregisterAgent = undefined;
     this.closeAllClients();
     void this._outputFiles.dispose();
     if (this.sessionMode !== LanguageRuntimeSessionMode.Background) {
@@ -1527,6 +1564,8 @@ export class SASLanguageRuntimeSession implements LanguageRuntimeSession {
    * Dispose the session
    */
   dispose(): void {
+    this._unregisterAgent?.();
+    this._unregisterAgent = undefined;
     this.closeAllClients();
     void this._outputFiles.dispose();
     this._disposables.forEach((d) => d.dispose());

@@ -1022,7 +1022,7 @@
         "category": "SAS",
         "agent": {
           "description": "List the SAS consoles running in Positron. SAS consoles are not Jupyter kernels, so list_sessions doesn't show them and execute_code can't reach them: run SAS code with SAS.agent.runCode instead, not with saspy or a new SAS process. The foreground console is the one the user is working in.",
-          "returns": "{ sessions, profiles }. sessions is an array of { sessionId, displayName, profile, connectionType, foreground }, empty when no SAS console is running; displayName is what Positron shows the user. profiles is an array of { name, connectionType, active }: the SAS connection profiles a console can start with (see SAS.agent.startConsole); active marks the default. connectionType is e.g. rest (SAS Viya), ssh, stdio (local SAS), com or iom.",
+          "returns": "{ sessions, profiles }. sessions is an array of { sessionId, displayName, profile, connectionType, foreground, sharesFileSystem, fileSystemNote }, empty when no SAS console is running; displayName is what Positron shows the user. sharesFileSystem says whether SAS sees the files in the user's workspace: true means a workspace path is the same file to SAS; false means SAS runs on a machine with its own disk, so workspace files are not there for SAS code and SAS server files are not in the workspace (use SAS.agent.listFiles and SAS.agent.readFile for the server, and tell the user); null means it could not be told. fileSystemNote says what was checked. profiles is an array of { name, connectionType, active }: the SAS connection profiles a console can start with (see SAS.agent.startConsole); active marks the default. connectionType is e.g. rest (SAS Viya), ssh, stdio (local SAS), com or iom.",
           "readOnly": true
         }
       },
@@ -1041,6 +1041,66 @@
             }
           ],
           "returns": "{ sessionId, displayName, profile, connectionType, foreground, started }. started is false when a SAS console was already running and was returned instead."
+        }
+      },
+      {
+        "command": "SAS.agent.listFiles",
+        "title": "%commands.SAS.agent.listFiles%",
+        "category": "SAS",
+        "agent": {
+          "description": "List a folder on the SAS server's file system, read-only, through the user's SAS console. Use it when SAS.agent.listSessions says sharesFileSystem is false (SAS cannot see the user's workspace and Positron cannot see SAS's files), or to look at server paths such as a library's folder. Paths are as SAS code names them, e.g. /data/studies or C:\\data. Does not show in the user's console.",
+          "args": [
+            {
+              "name": "path",
+              "description": "The folder on the SAS server.",
+              "schema": { "type": "string" },
+              "required": true
+            },
+            {
+              "name": "sessionId",
+              "description": "The console whose SAS server to look at, from SAS.agent.listSessions. Defaults to the foreground SAS console.",
+              "schema": { "type": "string" },
+              "required": false
+            },
+            {
+              "name": "limit",
+              "description": "The most entries to return (default 500, at most 5000).",
+              "schema": { "type": "number" },
+              "required": false
+            }
+          ],
+          "returns": "{ path, entries, total, truncated }. entries is an array of { name, isDirectory, size?, modified? }, folders first. total is the number of entries in the folder; truncated is true when entries has fewer. Fails with the SAS message when the folder cannot be opened.",
+          "readOnly": true
+        }
+      },
+      {
+        "command": "SAS.agent.readFile",
+        "title": "%commands.SAS.agent.readFile%",
+        "category": "SAS",
+        "agent": {
+          "description": "Read the start of a text file on the SAS server's file system, read-only, through the user's SAS console: a .sas program, a log, a CSV. For binary files such as .sas7bdat use SAS code (PROC CONTENTS, PROC PRINT) instead. Does not show in the user's console.",
+          "args": [
+            {
+              "name": "path",
+              "description": "The file on the SAS server.",
+              "schema": { "type": "string" },
+              "required": true
+            },
+            {
+              "name": "sessionId",
+              "description": "The console whose SAS server to read from, from SAS.agent.listSessions. Defaults to the foreground SAS console.",
+              "schema": { "type": "string" },
+              "required": false
+            },
+            {
+              "name": "maxLines",
+              "description": "The most lines to return (default 200, at most 2000).",
+              "schema": { "type": "number" },
+              "required": false
+            }
+          ],
+          "returns": "{ path, text, lines, truncated }. text holds the first lines; truncated is true when the file has more. Fails with the SAS message when the file cannot be read.",
+          "readOnly": true
         }
       },
       {
@@ -3480,6 +3540,14 @@
         {
           "when": "false",
           "command": "SAS.agent.listSessions"
+        },
+        {
+          "when": "false",
+          "command": "SAS.agent.listFiles"
+        },
+        {
+          "when": "false",
+          "command": "SAS.agent.readFile"
         },
         {
           "when": "false",
