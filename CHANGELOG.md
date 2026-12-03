@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Features
+
+- SAS 9.4 (remote - SSH) profiles for UNIX and Linux servers now run their `autoExec` lines, as SAS Viya and local SAS profiles do. They run once when SAS starts, before any code you submit, and the code you submit waits for them to finish. Their log isn't shown, and a console that attaches to a persistent session doesn't run them again ([#183](https://github.com/posit-dev/positron-sas-extension/issues/183))
+
 ### Bug Fixes
 
 - With the Quarto extension 1.140.0 or later, `{sas}` chunks in Quarto documents showed two **Run Cell** lenses, and two **Run Above** and **Run Next Cell** lenses: Quarto's own, since that release runs `{sas}` cells itself ([quarto-dev/quarto#1237](https://github.com/quarto-dev/quarto/pull/1237)), and the extension's. The extension now adds its lenses only for earlier Quarto versions, and not while Quarto's inline output is on, since Positron then runs the chunks itself. The **SAS: Run Quarto SAS Cell** commands and the `SAS.inQuartoSasCell` context key stay, so keybindings that use them keep working ([#157](https://github.com/posit-dev/positron-sas-extension/issues/157))

@@ -20,6 +20,7 @@ import {
 
 import { BaseConfig, RunResult } from "..";
 import { updateStatusBarItem } from "../../components/StatusBarItem";
+import { AutoExec, toAutoExecLines } from "../../components/profile";
 import {
   ENCODING_DETECT_TIMEOUT_MS,
   PUT_SESSION_ENCODING,
@@ -96,6 +97,8 @@ export interface Config extends BaseConfig {
   attachTo?: string;
   /** The profile's name, recorded with a persistent session. */
   profileName?: string;
+  /** Code that runs once, when SAS starts. Not when attaching to a session. */
+  autoExec?: AutoExec[];
 }
 
 /** The parts of a shell channel the session writes to. */
@@ -717,8 +720,26 @@ export class SSHSession extends Session {
             ),
       );
     }
+    this.runAutoExec();
     this._resolve?.();
     updateStatusBarItem(true);
+  };
+
+  /**
+   * Runs the profile's autoExec lines in a session this connection started.
+   * Code waits for them to end and their log isn't shown, as for the other
+   * output SAS writes while it starts. A session attached to has run them.
+   */
+  private runAutoExec = (): void => {
+    if (this._config.attachTo || !this._config.autoExec || !this._stream) {
+      return;
+    }
+    const lines = toAutoExecLines(this._config.autoExec);
+    if (lines.length === 0) {
+      return;
+    }
+    this._stream.write(this.toSasInput(`${lines.join("\n")}\n`));
+    this.beginSync();
   };
 
   /** Reads and writes in this encoding from now on, with a fresh decoder. */
