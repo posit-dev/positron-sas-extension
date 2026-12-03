@@ -306,7 +306,9 @@ export class RepositoryModel {
     const response = await connection.post<RepositoryItem>(
       `${REPOSITORY_ITEMS}/${encodeURIComponent(parent.id)}/children?name=${encodeURIComponent(name)}&type=FOLDER`,
       undefined,
-      { headers: { Accept: REPOSITORY_ITEM_MEDIA_TYPE } },
+      // Not the item media type the other calls send: this endpoint answers
+      // that with 406 and accepts only application/json (#121).
+      { headers: { Accept: "application/json" } },
     );
     return response.data;
   }
