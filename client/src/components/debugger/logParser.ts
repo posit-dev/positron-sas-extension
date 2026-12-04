@@ -40,8 +40,10 @@ const PROMPT_PATTERN = /^DEBUG>\s*(.*)$/;
 const DESCRIBE_PATTERN = /^Name = ([^,\s]+), Type = (\w+), Length = (\d+)/;
 const VALUE_PATTERN = /^([A-Za-z_][\w.]*) =(?: (.*))?$/;
 const SOURCE_ECHO_PATTERN = /^(\d+)\s+(.*)$/;
+// Local and SSH sessions get no command echo from SAS, so they write
+// "DEBUG> examine _all_ hideInLog" lines of their own (see stdinDebugger.ts).
 const HIDDEN_COMMAND_PATTERN =
-  /^(?:DEBUG>\s*|\d+\s+)?(?:describe|examine)\s+_all_\s*;\s*\/\*\s*hideInLog\s*\*\//i;
+  /^(?:DEBUG>\s*|\d+\s+)?(?:describe|examine)\s+_all_\s*(?:;\s*\/\*\s*hideInLog\s*\*\/|\s+hideInLog\s*$)/i;
 
 export function createDebuggerLogVisibilityFilter(): (
   entry: LogLine,

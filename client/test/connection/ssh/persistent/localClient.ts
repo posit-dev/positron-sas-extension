@@ -14,13 +14,18 @@ import { Client } from "ssh2";
  * The command for the fake SAS. The script stays in the source tree (the
  * compiled tests run from client/out), found from the repository root.
  */
-export const fakeSas = (() => {
+const fakeScript = (name: string): string => {
   let dir = __dirname;
   while (!existsSync(join(dir, "package.nls.json"))) {
     dir = dirname(dir);
   }
-  return `sh ${join(dir, "client", "test", "connection", "ssh", "persistent", "fakesas.sh")}`;
-})();
+  return `sh ${join(dir, "client", "test", "connection", "ssh", "persistent", name)}`;
+};
+
+export const fakeSas = fakeScript("fakesas.sh");
+
+/** The fake SAS that also speaks the DATA step debugger over stdin. */
+export const fakeDebugSas = fakeScript("fakedebugsas.sh");
 
 /** A local process that looks like an ssh2 exec channel. */
 class LocalChannel extends EventEmitter {

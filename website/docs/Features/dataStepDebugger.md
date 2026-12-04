@@ -4,7 +4,7 @@ sidebar_position: 4.7
 
 # DATA Step Debugger (Experimental)
 
-Debug a DATA step interactively, as you could with the DATA step debugger in SAS Studio 5.x: run it one statement at a time, stop at a line, and watch the values of its variables change. The debugger runs the step under your cursor on your SAS Viya compute session, so you don't have to add `PUT` statements to find a logic error.
+Debug a DATA step interactively, as you could with the DATA step debugger in SAS Studio 5.x: run it one statement at a time, stop at a line, and watch the values of its variables change. The debugger runs the step under your cursor in your SAS session, so you don't have to add `PUT` statements to find a logic error.
 
 :::caution Experimental
 
@@ -14,9 +14,9 @@ The debugger is off by default and still has rough edges. It is based on a featu
 
 :::info Requirements
 
-- A SAS Viya connection profile (`"connectionType": "rest"`). Other connection types don't support the debugger.
+- A connection profile of type `rest` (SAS Viya), `stdio` (local SAS), or `ssh` to a Linux or UNIX server. SAS on Windows over SSH, `com` and `iom` connections don't support the debugger.
 - The setting `SAS.experimental.dataStepDebugger` turned on.
-- Positron or VS Code on the desktop, not in a browser.
+- Positron or VS Code on the desktop, or Positron in Posit Workbench. Not VS Code for the Web (vscode.dev, github.dev), where the extension has no SAS connection.
 
 :::
 
@@ -34,18 +34,19 @@ To add a breakpoint, click in the gutter of the **DATA Step Debugger** copy whil
 
 ## What to expect
 
-- **Each step takes a round trip to the server.** Every command is a short job on your compute session; on a nearby server a step takes well under a second, on a distant one a few.
-- **While the debugger is paused, your SAS session is in the debugger.** Other DATA steps and procedures that you run in the same session aren't executed. The extension quits the debugger when the session ends, so don't leave a paused debugger open and run your normal programs in the console. Stop the debugger first.
+- **Each step is a round trip to SAS.** On SAS Viya every command is a short job on your compute session; on a nearby server a step takes well under a second, on a distant one a few. Local SAS and SSH send each command to the SAS process that is already running, so a step is as fast as the connection.
+- **The debugger runs in your session's own SAS process** for local SAS and SSH, so the DATA step sees the same `WORK` tables and macro variables as your console.
+- **While the debugger is paused, your SAS session is in the debugger.** Other DATA steps and procedures that you run in the same session aren't executed. The extension quits the debugger when the debug session ends, so don't leave a paused debugger open and run your normal programs in the console. Stop the debugger first.
 - **If the SAS session ends while the debugger is paused**, for example because the server ended it for being idle, the debug session says so and ends. The extension doesn't start the step again in a new session on its own.
 
 ## Limits
 
-| Limit                                                                   | What happens                                                                                                                                                                                                                                                                               |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Breakpoints before the debugger starts                                  | Breakpoints in your own file aren't applied. They show as unverified. Set them in the **DATA Step Debugger** copy once it has stopped.                                                                                                                                                     |
-| Breakpoints in other files                                              | Shown as unverified; only the copy can have breakpoints.                                                                                                                                                                                                                                   |
-| Conditional breakpoints, watch expressions, changing a variable's value | Not supported.                                                                                                                                                                                                                                                                             |
-| **Step Into**                                                           | Behaves like **Step Over**; SAS steps one DATA step statement at a time.                                                                                                                                                                                                                   |
-| Macro code inside the DATA step                                         | The debugger steps through the generated statements, and it can't map them to your macro source.                                                                                                                                                                                           |
-| Variable types in some languages                                        | The log language follows the language your SAS Viya session was started in. The debugger reads German, Japanese and other languages, but when the server says a variable's type in a language the extension doesn't know, the value is shown without quotes even for a character variable. |
-| Connection types                                                        | SAS Viya only (`rest`). Not tested with SAS Workbench.                                                                                                                                                                                                                                     |
+| Limit                                                                   | What happens                                                                                                                                                                                                                                                                          |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Breakpoints before the debugger starts                                  | Breakpoints in your own file aren't applied. They show as unverified. Set them in the **DATA Step Debugger** copy once it has stopped.                                                                                                                                                |
+| Breakpoints in other files                                              | Shown as unverified; only the copy can have breakpoints.                                                                                                                                                                                                                              |
+| Conditional breakpoints, watch expressions, changing a variable's value | Not supported.                                                                                                                                                                                                                                                                        |
+| **Step Into**                                                           | Behaves like **Step Over**; SAS steps one DATA step statement at a time.                                                                                                                                                                                                              |
+| Macro code inside the DATA step                                         | The debugger steps through the generated statements, and it can't map them to your macro source.                                                                                                                                                                                      |
+| Variable types in some languages                                        | The log language follows the language your SAS session was started in. The debugger reads German, Japanese and other languages, but when the server says a variable's type in a language the extension doesn't know, the value is shown without quotes even for a character variable. |
+| Connection types                                                        | SAS Viya (`rest`), local SAS (`stdio`), and `ssh` to Linux or UNIX. Not tested with SAS Workbench.                                                                                                                                                                                    |

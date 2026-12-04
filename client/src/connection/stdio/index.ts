@@ -6,7 +6,7 @@ import { ChildProcess, spawn } from "child_process";
 import { accessSync, constants, readFile } from "fs";
 import { join } from "path";
 
-import { BaseConfig, RunResult } from "..";
+import { BaseConfig, OnLogFn, RunResult } from "..";
 import { updateStatusBarItem } from "../../components/StatusBarItem";
 import { AutoExec, toAutoExecLines } from "../../components/profile";
 import {
@@ -18,6 +18,7 @@ import {
   parseSessionEncoding,
 } from "../encoding";
 import { Session } from "../session";
+import { StdinDebugger } from "../stdinDebugger";
 import { extractOutputHtmlFileName } from "../util";
 import { WORK_DIR_END_TAG, WORK_DIR_START_TAG } from "./const";
 import { LineCodes } from "./types";
@@ -50,6 +51,7 @@ export function createSession(c: Config): Session {
 
 export class StdioSession extends Session {
   private _process: ChildProcess | undefined;
+  private readonly _debugger = new StdinDebugger(this, () => this._process);
   private _config: Config;
   private _resolve: ((value?) => void) | undefined;
   private _reject: ((reason?) => void) | undefined;
@@ -179,6 +181,20 @@ export class StdioSession extends Session {
       this._process.stdin.write(`%put ${LineCodes.RunEndCode};\n`);
     });
   };
+
+  /** Starts the DATA step debugger in this session's SAS process. */
+  public executeDebuggerCode = (
+    code: string,
+    onLog: OnLogFn,
+  ): Promise<string> => this._debugger.start(code, onLog);
+
+  /** Runs one command in the paused DATA step debugger. */
+  public executeDebuggerCommand = (
+    command: string,
+    checkVariableChanges: boolean,
+    onLog: OnLogFn,
+  ): Promise<string> =>
+    this._debugger.command(command, checkVariableChanges, onLog);
 
   protected _close = (): void | Promise<void> => {
     if (!this._process) {
