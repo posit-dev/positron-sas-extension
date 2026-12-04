@@ -17,6 +17,7 @@ import {
   SessionsApi,
 } from "./api/compute";
 import { ComputeState, getApiConfig } from "./common";
+import { attachableComputeSession } from "./attach";
 import { ComputeJob } from "./job";
 import { KeepAlive, httpStatus } from "./keepAlive";
 import { ComputeServer } from "./server";
@@ -35,6 +36,11 @@ export interface Config extends BaseConfig {
   context?: string;
   serverId?: string;
   reconnect?: boolean;
+  /**
+   * A console's session: attach to this compute session instead of starting
+   * one (SessionGoneError if the server no longer has it).
+   */
+  attachTo?: string;
 }
 
 class RestSession extends Session {
@@ -137,6 +143,17 @@ class RestSession extends Session {
       locale = "en";
     }
     apiConfig.baseOptions.headers = { "Accept-Language": locale };
+
+    if (this._config.attachTo) {
+      // A console after a reload: its compute session, left as it was. It is
+      // not cancelled, as code that was running may still be.
+      this._computeSession = await this.attachComputeSession(
+        this._config.attachTo,
+      );
+      updateStatusBarItem(true);
+      this.startKeepAlive();
+      return;
+    }
 
     //Check to see if we can reconnect to a session first
     this._computeSession = await this.reconnectComputeSession();
@@ -475,6 +492,30 @@ class RestSession extends Session {
 
     return session;
   };
+
+  private attachComputeSession = async (id: string): Promise<ComputeSession> => {
+    const get = async (sessionId: string) => {
+      if (this._config.serverId) {
+        const session = await new ComputeServer(
+          this._config.serverId,
+        ).getSession(sessionId);
+        return { state: await session.getState(), session };
+      }
+      const data = (await SessionsApi(getApiConfig()).getSession({ sessionId }))
+        .data;
+      return { state: data.state, session: ComputeSession.fromInterface(data) };
+    };
+    return (await attachableComputeSession(id, get)).session;
+  };
+
+  /**
+   * The compute session id to remember for a reload: only with the
+   * profile's `reconnect` option, which makes the console attach to it.
+   */
+  public persistentSessionId = (): string | undefined =>
+    this._config.reconnect && !this._sharesSessionId
+      ? this._computeSession?.sessionId || undefined
+      : undefined;
 
   /**
    * Prints the job log in an async manner.

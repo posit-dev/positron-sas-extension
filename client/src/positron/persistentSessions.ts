@@ -131,6 +131,22 @@ export function isPersistentProfile(
   );
 }
 
+/** Whether the profile is a SAS Viya one whose consoles reconnect after a reload. */
+export function isReconnectingProfile(profile: Profile | undefined): boolean {
+  return (
+    profile?.connectionType === ConnectionType.Rest && profile.reconnect === true
+  );
+}
+
+/**
+ * Whether the SAS session of a console of this profile outlives a reload, so
+ * Positron can reconnect the console to it: a persistent SSH profile's, or a
+ * reconnecting SAS Viya profile's compute session.
+ */
+export function isRestorableProfile(profile: Profile | undefined): boolean {
+  return isPersistentProfile(profile) || isReconnectingProfile(profile);
+}
+
 // The next console created for this profile attaches to this session.
 let pendingAttach: ConsoleRecord | undefined;
 

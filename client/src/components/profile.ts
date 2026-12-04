@@ -90,6 +90,12 @@ export interface ViyaProfile extends BaseProfile, ProfileWithFileRootOptions {
   authentication?: "auto" | "workbench" | "sasLogon";
   /** GUID of the Posit Workbench OAuth integration to use. */
   workbenchIntegration?: string;
+  /**
+   * Positron: a console attaches to the compute session it had before the
+   * window reloaded, if the server still has it, instead of starting a new
+   * one.
+   */
+  reconnect?: boolean;
 }
 
 export interface SSHProfile extends BaseProfile, ProfileWithFileRootOptions {
