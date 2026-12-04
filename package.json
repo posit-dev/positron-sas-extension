@@ -3419,7 +3419,7 @@
           "group": "navigation@3"
         },
         {
-          "when": "editorLangId == sas && config.SAS.experimental.dataStepDebugger && SAS.dataStepDebuggerSupported && !isWeb",
+          "when": "editorLangId == sas && config.SAS.experimental.dataStepDebugger && SAS.dataStepDebuggerSupported",
           "command": "SAS.debugDataStep",
           "group": "navigation@6"
         },
@@ -3699,7 +3699,7 @@
           "command": "SAS.runRegion"
         },
         {
-          "when": "editorLangId == sas && config.SAS.experimental.dataStepDebugger && SAS.dataStepDebuggerSupported && !isWeb",
+          "when": "editorLangId == sas && config.SAS.experimental.dataStepDebugger && SAS.dataStepDebuggerSupported",
           "command": "SAS.debugDataStep"
         },
         {

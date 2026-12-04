@@ -16,7 +16,7 @@ The debugger is off by default and still has rough edges. It is based on a featu
 
 - A connection profile of type `rest` (SAS Viya), `stdio` (local SAS), or `ssh` to a Linux or UNIX server. SAS on Windows over SSH, `com` and `iom` connections don't support the debugger.
 - The setting `SAS.experimental.dataStepDebugger` turned on.
-- Positron or VS Code on the desktop, not in a browser.
+- Positron or VS Code on the desktop, or Positron in Posit Workbench. Not VS Code for the Web (vscode.dev, github.dev), where the extension has no SAS connection.
 
 :::
 
