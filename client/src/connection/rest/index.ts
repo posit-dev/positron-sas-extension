@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { authentication, l10n, workspace } from "vscode";
 
-import { BaseConfig, RunResult } from "..";
+import { BaseConfig, OnLogFn, RunResult } from "..";
 import { SASAuthProvider, getViyaSession } from "../../components/AuthProvider";
 import {
   getContextValue,
@@ -383,6 +383,33 @@ class RestSession extends Session {
     }
 
     return res;
+  };
+
+  public executeDebuggerCode = async (
+    code: string,
+    onLog: OnLogFn,
+  ): Promise<string> => {
+    if (!this._computeSession?.sessionId) {
+      throw new Error(l10n.t("No SAS session is available."));
+    }
+
+    return this._computeSession.executeDebuggerCode(code, onLog);
+  };
+
+  public executeDebuggerCommand = async (
+    command: string,
+    checkVariableChanges: boolean,
+    onLog: OnLogFn,
+  ): Promise<string> => {
+    if (!this._computeSession?.sessionId) {
+      throw new Error(l10n.t("No SAS session is available."));
+    }
+
+    return this._computeSession.executeDebuggerCommand(
+      command,
+      checkVariableChanges,
+      onLog,
+    );
   };
 
   protected _close = async () => {

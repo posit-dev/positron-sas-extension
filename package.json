@@ -34,6 +34,51 @@
     "chatContextProvider"
   ],
   "contributes": {
+    "breakpoints": [
+      {
+        "language": "sas"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "sas",
+        "label": "%debuggers.sas.label%",
+        "languages": [
+          "sas"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "%debuggers.sas.program.description%",
+                "default": "${file}"
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "sas",
+            "request": "launch",
+            "name": "%debuggers.sas.launch.name%",
+            "program": "${file}"
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "%debuggers.sas.snippet.label%",
+            "description": "%debuggers.sas.snippet.description%",
+            "body": {
+              "type": "sas",
+              "request": "launch",
+              "name": "%debuggers.sas.launch.name%",
+              "program": "${file}"
+            }
+          }
+        ]
+      }
+    ],
     "languageRuntimes": [
       {
         "languageId": "sas"
@@ -949,6 +994,12 @@
           "light": "icons/light/submitSASCode.svg",
           "dark": "icons/dark/submitSASCode.svg"
         },
+        "enablement": "!SAS.running",
+        "category": "SAS"
+      },
+      {
+        "command": "SAS.debugDataStep",
+        "title": "%commands.SAS.debugDataStep%",
         "enablement": "!SAS.running",
         "category": "SAS"
       },
