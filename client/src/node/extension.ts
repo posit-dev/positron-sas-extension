@@ -429,6 +429,17 @@ function triggerProfileUpdate(): void {
     //Set the connection type
     commands.executeCommand("setContext", "SAS.connectionType", connectionType);
 
+    // The DATA step debugger needs the Compute service, or one SAS process
+    // that reads its commands from stdin (local SAS, or SSH to Linux/UNIX).
+    commands.executeCommand(
+      "setContext",
+      "SAS.dataStepDebuggerSupported",
+      connectionType === ConnectionType.Rest ||
+        connectionType === ConnectionType.Stdio ||
+        (connectionType === ConnectionType.SSH &&
+          !isWindowsSSHProfile(profileList[activeProfileName])),
+    );
+
     //See if the connection is direct (ie. serverId)
     commands.executeCommand(
       "setContext",
@@ -447,6 +458,7 @@ function triggerProfileUpdate(): void {
       "SAS.connectionType",
       ConnectionType.Rest,
     );
+    commands.executeCommand("setContext", "SAS.dataStepDebuggerSupported", true);
   }
 }
 

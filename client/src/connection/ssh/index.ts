@@ -18,7 +18,7 @@ import {
   PublicKeyAuthMethod,
 } from "ssh2";
 
-import { BaseConfig, RunResult } from "..";
+import { BaseConfig, OnLogFn, RunResult } from "..";
 import { updateStatusBarItem } from "../../components/StatusBarItem";
 import { AutoExec, toAutoExecLines } from "../../components/profile";
 import {
@@ -30,6 +30,7 @@ import {
   parseSessionEncoding,
 } from "../encoding";
 import { Session } from "../session";
+import { StdinDebugger } from "../stdinDebugger";
 import { extractOutputHtmlFileName } from "../util";
 import { AuthHandler } from "./auth";
 import {
@@ -128,6 +129,12 @@ export function createSession(c: Config): Session {
 export class SSHSession extends Session {
   private _conn: Client;
   private _stream: SasStream | undefined;
+  // The identity is the persistent session's id, which stays the same when the
+  // connection is re-made, or the shell stream of a plain session.
+  private readonly _debugger = new StdinDebugger(
+    this,
+    () => this._channel?.id ?? this._stream,
+  );
   // A persistent session's channel (the same object as _stream).
   private _channel: PersistentChannel | undefined;
   private _reconnecting = false;
@@ -280,6 +287,20 @@ export class SSHSession extends Session {
       }
     });
   };
+
+  /** Starts the DATA step debugger in this session's SAS process. */
+  public executeDebuggerCode = (
+    code: string,
+    onLog: OnLogFn,
+  ): Promise<string> => this._debugger.start(code, onLog);
+
+  /** Runs one command in the paused DATA step debugger. */
+  public executeDebuggerCommand = (
+    command: string,
+    checkVariableChanges: boolean,
+    onLog: OnLogFn,
+  ): Promise<string> =>
+    this._debugger.command(command, checkVariableChanges, onLog);
 
   protected _close = (): void | Promise<void> => {
     if (isPersistentSSH(this._config)) {

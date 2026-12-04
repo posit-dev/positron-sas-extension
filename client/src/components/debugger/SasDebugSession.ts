@@ -144,7 +144,7 @@ export class SasDebugSession extends DebugSession {
       return this.sendLaunchError(
         response,
         l10n.t(
-          "No active connection profile. Add or switch to a SAS Viya profile before debugging.",
+          "No active connection profile. Add or switch to a SAS Viya, local SAS or SSH profile before debugging.",
         ),
       );
     }
@@ -160,7 +160,7 @@ export class SasDebugSession extends DebugSession {
       return this.sendLaunchError(
         response,
         l10n.t(
-          "DATA step debugging is only supported for SAS Viya connections.",
+          "DATA step debugging is only supported for SAS Viya, local SAS and SSH connections to Linux or UNIX.",
         ),
       );
     }
