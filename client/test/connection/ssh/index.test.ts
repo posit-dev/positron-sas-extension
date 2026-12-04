@@ -49,6 +49,7 @@ describe("ssh connection", () => {
       username: "username",
       port: 22,
       saspath: "/path/to/sas_u8",
+      persistent: false,
       sasOptions: [],
       agentSocket: "/agent/socket",
     };
@@ -71,6 +72,7 @@ describe("ssh connection", () => {
         username: "username",
         port: 22,
         saspath: "/path/to/sas_u8",
+        persistent: false,
         sasOptions: [],
       };
 
@@ -158,6 +160,7 @@ describe("ssh connection", () => {
 
         session = new SSHSession({
           host: "host",
+          persistent: false,
           sasOptions: [],
         });
         await session.setup();
@@ -186,6 +189,7 @@ describe("ssh connection", () => {
         session = new SSHSession({
           host: "host",
           username: "username",
+          persistent: false,
           sasOptions: [],
         });
         await assertThrowsAsync(async () => {
@@ -201,6 +205,7 @@ describe("ssh connection", () => {
         username: "username",
         port: 22,
         saspath: "/path/to/sas_u8",
+        persistent: false,
         sasOptions: [],
         agentSocket: "/agent/socket",
       };
@@ -222,6 +227,7 @@ describe("ssh connection", () => {
         username: "username",
         port: 22,
         saspath: "/path/to/sas_u8",
+        persistent: false,
         sasOptions: [],
         agentSocket: "/agent/socket",
       };
@@ -249,6 +255,7 @@ describe("ssh connection", () => {
       host: "host",
       username: "username",
       saspath: "/path/to/sas_u8",
+      persistent: false,
     };
     let home: string;
     let saved: { home?: string; sock?: string };
@@ -395,6 +402,7 @@ describe("ssh connection", () => {
       username: "username",
       port: 22,
       saspath: "/path/to/sas_u8",
+      persistent: false,
       sasOptions: [],
       agentSocket: "/agent/socket",
     };
@@ -753,6 +761,7 @@ describe("ssh connection", () => {
         host: "host",
         username: "username",
         saspath: "saspath",
+        persistent: false,
         sasOptions: ["-nonews"],
         port: 22,
       };

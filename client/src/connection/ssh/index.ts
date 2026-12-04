@@ -73,6 +73,7 @@ import {
   wrapperScript,
   writeStateCommand,
 } from "./persistent/scripts";
+import { isPersistentSSH } from "./platform";
 import { LineCodes } from "./types";
 
 let sessionInstance: SSHSession;
@@ -214,7 +215,7 @@ export class SSHSession extends Session {
         ),
       };
 
-      if (this._config.persistent) {
+      if (isPersistentSSH(this._config)) {
         this._closing = false;
         this._lostMessage = undefined;
         this.connectPersistent(cfg);
@@ -281,7 +282,7 @@ export class SSHSession extends Session {
   };
 
   protected _close = (): void | Promise<void> => {
-    if (this._config.persistent) {
+    if (isPersistentSSH(this._config)) {
       return this.closePersistent();
     }
     if (!this._stream) {

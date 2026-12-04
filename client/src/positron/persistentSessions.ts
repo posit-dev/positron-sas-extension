@@ -27,7 +27,10 @@ import {
   listCommand,
   parseList,
 } from "../connection/ssh/persistent/scripts";
-import { isWindowsSSHProfile } from "../connection/ssh/platform";
+import {
+  isPersistentSSH,
+  isWindowsSSHProfile,
+} from "../connection/ssh/platform";
 import { consoleSessionIds, getPositronApi } from "./index";
 import { RestoreGate } from "./restoreGate";
 
@@ -126,7 +129,7 @@ export function isPersistentProfile(
 ): profile is SSHProfile {
   return (
     profile?.connectionType === ConnectionType.SSH &&
-    profile.persistent === true &&
+    isPersistentSSH(profile) &&
     !isWindowsSSHProfile(profile)
   );
 }
@@ -207,7 +210,7 @@ export async function attachToSasSession(): Promise<void> {
   if (names.length === 0) {
     window.showInformationMessage(
       l10n.t(
-        'No connection profile keeps its SAS session on the server. Set "persistent": true in a SAS 9.4 (remote - SSH) profile for a UNIX or Linux server.',
+        'No connection profile keeps its SAS session on the server. A SAS 9.4 (remote - SSH) profile for a UNIX or Linux server does, unless it sets "persistent": false.',
       ),
     );
     return;

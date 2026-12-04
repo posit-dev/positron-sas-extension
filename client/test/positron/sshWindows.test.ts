@@ -7,6 +7,7 @@ import * as path from "path";
 import type { Profile } from "../../src/components/profile";
 import { getScript } from "../../src/connection/itc/script";
 import {
+  isPersistentSSH,
   isWindowsSSHProfile,
   toWindowsSasOptions,
   viewConnectionType,
@@ -166,5 +167,13 @@ describe("SAS on Windows over SSH: saspy export", () => {
       ssh({ saspath: "/opt/sas/sas" }),
     );
     expect(config).to.include("'ssh': '/usr/bin/ssh',");
+  });
+});
+
+describe("SSH persistent sessions: default", () => {
+  it("is on unless the profile says false", () => {
+    expect(isPersistentSSH({})).to.equal(true);
+    expect(isPersistentSSH({ persistent: true })).to.equal(true);
+    expect(isPersistentSSH({ persistent: false })).to.equal(false);
   });
 });

@@ -35,6 +35,14 @@ export function isWindowsSSHProfile(profile: SSHPlatformFields): boolean {
 }
 
 /**
+ * Whether SAS runs detached on a UNIX or Linux server, so the session
+ * survives a dropped connection. On by default; `persistent: false` turns it off.
+ */
+export function isPersistentSSH(profile: { persistent?: boolean }): boolean {
+  return profile?.persistent !== false;
+}
+
+/**
  * The connection type that picks the Libraries and Server Files views for
  * a profile. SAS on Windows over SSH runs the same PowerShell bridge as a
  * COM connection, so it gets the COM views.

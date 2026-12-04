@@ -17,7 +17,7 @@ export const PERSISTENT_KEEPALIVE_INTERVAL = 15 * SECOND;
 export const PERSISTENT_KEEPALIVE_UNANSWERED = 4;
 
 /** Minutes without a client after which a persistent session ends. */
-export const DEFAULT_IDLE_TIMEOUT_MINUTES = 480;
+export const DEFAULT_IDLE_TIMEOUT_MINUTES = 120;
 
 /**
  * How long a reconnect attempt may take, including an authentication

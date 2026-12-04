@@ -411,6 +411,11 @@
                             "default": "SAS Job Execution compute context",
                             "description": "%configuration.SAS.connectionProfiles.profiles.context%"
                           },
+                          "reconnect": {
+                            "type": "boolean",
+                            "default": true,
+                            "description": "%configuration.SAS.connectionProfiles.profiles.reconnect%"
+                          },
                           "clientId": {
                             "type": "string",
                             "default": "",
@@ -530,12 +535,12 @@
                           },
                           "persistent": {
                             "type": "boolean",
-                            "default": false,
+                            "default": true,
                             "description": "%configuration.SAS.connectionProfiles.profiles.ssh.persistent%"
                           },
                           "persistentIdleTimeout": {
                             "type": "number",
-                            "default": 480,
+                            "default": 120,
                             "minimum": 0,
                             "description": "%configuration.SAS.connectionProfiles.profiles.ssh.persistentIdleTimeout%"
                           }
