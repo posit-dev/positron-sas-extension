@@ -28,6 +28,14 @@ export interface DebuggerTranscript {
 
 const STOP_PATTERN =
   /^(?:Stopped at|Stepped to|Break at) line (\d+) column (\d+)$/;
+// The log language follows the Accept-Language of the compute session, so
+// "Stopped at line 3 column 3" arrives as "Stopped at Zeile 3 Spalte 3" or
+// "停止 : 行 3 列 3". The fallbacks below match the structure instead of the
+// words. A stop line is only accepted if the next line echoes the statement
+// with the same line number, which no other log text does.
+const LOCALIZED_STOP_PATTERN = /^\D*?(\d+)\D+?(\d+)\s*$/;
+const LOCALIZED_DESCRIBE_PATTERN =
+  /^[^=,]+ = ([^,\s]+), [^=,]+ = ([^,]+), [^=,]+ = (\d+)\s*$/;
 const PROMPT_PATTERN = /^DEBUG>\s*(.*)$/;
 const DESCRIBE_PATTERN = /^Name = ([^,\s]+), Type = (\w+), Length = (\d+)/;
 const VALUE_PATTERN = /^([A-Za-z_][\w.]*) =(?: (.*))?$/;
@@ -59,6 +67,12 @@ const isExamineCommand = (command: string): boolean => {
   return word.length > 0 && "examine".startsWith(word);
 };
 
+const isDescribeCommand = (command: string): boolean => {
+  const word = command.split(/[\s;]/)[0].toLowerCase();
+  // "d" and "de" are ambiguous with DELETE and others
+  return word.length >= 3 && "describe".startsWith(word);
+};
+
 /**
  * Parses the log of a completed DATA step debugger job.
  *
@@ -75,12 +89,31 @@ export function parseDebuggerLog(
   };
   let currentStop: DebuggerStop | undefined;
   let awaitingSourceEcho = false;
+  let pendingStop: { logLine: number; column: number } | undefined;
   let examining = false;
+  let describing = false;
 
   for (const entry of lines) {
     const text = entry.line?.trim() ?? "";
     if (!text) {
       continue;
+    }
+
+    if (pendingStop) {
+      const candidate = pendingStop;
+      pendingStop = undefined;
+      const echo = SOURCE_ECHO_PATTERN.exec(text);
+      if (echo && Number(echo[1]) === candidate.logLine) {
+        currentStop = {
+          ...candidate,
+          sourceText: echo[2],
+          values: new Map(),
+        };
+        transcript.stops.push(currentStop);
+        examining = false;
+        describing = false;
+        continue;
+      }
     }
 
     if (awaitingSourceEcho) {
@@ -102,12 +135,14 @@ export function parseDebuggerLog(
       transcript.stops.push(currentStop);
       awaitingSourceEcho = true;
       examining = false;
+      describing = false;
       continue;
     }
 
     const prompt = PROMPT_PATTERN.exec(text);
     if (prompt) {
       examining = isExamineCommand(prompt[1]);
+      describing = isDescribeCommand(prompt[1]);
       continue;
     }
 
@@ -119,6 +154,30 @@ export function parseDebuggerLog(
         length: Number(describe[3]),
       });
       continue;
+    }
+
+    if (describing) {
+      const localized = LOCALIZED_DESCRIBE_PATTERN.exec(text);
+      if (localized) {
+        transcript.variables.set(localized[1], {
+          name: localized[1],
+          // Localized type names (e.g. 数値) are kept as they are
+          type: localized[2].trim().toUpperCase(),
+          length: Number(localized[3]),
+        });
+        continue;
+      }
+    }
+
+    if (!examining && !describing) {
+      const localized = LOCALIZED_STOP_PATTERN.exec(text);
+      if (localized) {
+        pendingStop = {
+          logLine: Number(localized[1]),
+          column: Number(localized[2]),
+        };
+        continue;
+      }
     }
 
     if (transcript.firstCodeLogLine === undefined) {

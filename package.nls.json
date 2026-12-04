@@ -233,6 +233,7 @@
   "debuggers.sas.program.description": "SAS file path or document URI to debug. Defaults to the active SAS document when omitted.",
   "debuggers.sas.snippet.description": "Start an interactive DATA step debugging session on SAS Viya.",
   "debuggers.sas.snippet.label": "SAS: Debug DATA Step",
+  "configuration.SAS.experimental.dataStepDebugger": "Experimental: enable **SAS: Debug DATA Step**, an interactive DATA step debugger for SAS Viya connections. It runs the DATA step under the cursor on your compute session and can change data.",
   "configuration.SAS.backgroundJobs.computeContext": "The SAS Viya compute context that background jobs run in. When empty, background jobs use the `context` of the active connection profile, or `SAS Job Execution compute context`, the same as interactive runs.",
   "configuration.SAS.backgroundJobs.keepResultsFor": "How long SAS Viya keeps a finished background job, as an ISO-8601 duration such as `P7D` (seven days) or `PT12H` (twelve hours). When it expires, the server deletes the job **together with its log and listing**. For SAS 9.4 and local SAS, the extension deletes the folders of jobs that ended longer ago, in whole days.",
   "configuration.SAS.backgroundJobs.keepResultsFor.pattern": "Enter an ISO-8601 duration, such as P7D or PT12H.",

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Features
+
+- **SAS: Debug DATA Step** (experimental) steps through the DATA step under the cursor on a SAS Viya compute session, with breakpoints, **Step Over**, **Continue**, and the variables shown in the Variables view. Turn it on with `SAS.experimental.dataStepDebugger`. It builds on the upstream DATA step debugger ([sassoftware/vscode-sas-extension#2128](https://github.com/sassoftware/vscode-sas-extension/pull/2128)) and adds, for this extension: the debugger is always quit on the server when you stop, disconnect or the DATA step finishes, so it can't swallow your next DATA step or procedure; the debug session ends when the DATA step finishes; the log is read correctly when SAS Viya runs in German, Japanese or another language; and a session the server ended while the debugger was paused is reported instead of running `step;` in a new session ([#180](https://github.com/posit-dev/positron-sas-extension/issues/180))
+
 ## 1.5.0 - 2026-12-04
 
 Still based on SAS Extension for VS Code 1.21.0 (tag v1.21.0).

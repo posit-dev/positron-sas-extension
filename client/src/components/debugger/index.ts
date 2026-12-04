@@ -23,6 +23,12 @@ import { SasDebugSession } from "./SasDebugSession";
 
 export const SAS_DEBUG_TYPE = "sas";
 
+// Fork-specific: the debugger is behind an experimental setting.
+const isDebuggerEnabled = (): boolean =>
+  workspace
+    .getConfiguration("SAS.experimental")
+    .get<boolean>("dataStepDebugger", false);
+
 const getDefaultConfiguration = (): DebugConfiguration => {
   const editor = window.activeTextEditor;
   return {
@@ -46,6 +52,15 @@ class SasDebugConfigurationProvider implements DebugConfigurationProvider {
     _folder: unknown,
     config: DebugConfiguration,
   ): ProviderResult<DebugConfiguration> {
+    if (!isDebuggerEnabled()) {
+      window.showErrorMessage(
+        l10n.t(
+          "The DATA step debugger is experimental. Turn on the setting SAS.experimental.dataStepDebugger to use it.",
+        ),
+      );
+      // Returning undefined aborts the launch
+      return undefined;
+    }
     if (!config.type && !config.request && !config.name) {
       return getDefaultConfiguration();
     }

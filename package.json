@@ -955,6 +955,12 @@
             "type": "string",
             "default": "",
             "markdownDescription": "%configuration.SAS.lsaf.userId%"
+          },
+          "SAS.experimental.dataStepDebugger": {
+            "order": 17,
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "%configuration.SAS.experimental.dataStepDebugger%"
           }
         }
       }
@@ -3413,6 +3419,11 @@
           "group": "navigation@3"
         },
         {
+          "when": "editorLangId == sas && config.SAS.experimental.dataStepDebugger && SAS.connectionType == rest && !isWeb",
+          "command": "SAS.debugDataStep",
+          "group": "navigation@6"
+        },
+        {
           "when": "(editorLangId == sas || (editorLangId =~ /^(python|r|sql)$/ && resourceScheme =~ /^sas(Content|Server).*/)) && !SAS.hideRunMenuItem && ((SAS.connectionType == rest && SAS.backgroundJobsAvailable) || SAS.connectionType =~ /^(stdio|ssh|com|iom)$/)",
           "command": "SAS.backgroundJob.submit",
           "group": "navigation@4"
@@ -3686,6 +3697,10 @@
         {
           "when": "(editorLangId == sas || (editorLangId =~ /^(python|r|sql)$/ && resourceScheme =~ /^sas(Content|Server).*/)) && !SAS.hideRunMenuItem",
           "command": "SAS.runRegion"
+        },
+        {
+          "when": "editorLangId == sas && config.SAS.experimental.dataStepDebugger && SAS.connectionType == rest && !isWeb",
+          "command": "SAS.debugDataStep"
         },
         {
           "command": "SAS.authorize",

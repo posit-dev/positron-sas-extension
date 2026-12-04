@@ -46,6 +46,7 @@ const DATA_STEP_THREAD_ID = 1;
 const DATA_STEP_FRAME_ID = 1;
 const VARIABLES_REFERENCE = 1;
 const CONFIGURATION_DONE_TIMEOUT_MS = 1000;
+const QUIT_TIMEOUT_MS = 5000;
 // server/src/sas/LexerEx.ts defines the DATA Step as 0
 const DATA_STEP_BLOCK_TYPE = 0;
 
@@ -73,6 +74,8 @@ export class SasDebugSession extends DebugSession {
   private readonly configurationDone: Promise<void>;
   private resolveConfigurationDone: () => void;
   private isStartingDebugger = false;
+  /** True from the first submission until `quit;` has been sent */
+  private debuggerActive = false;
   private session: ReturnType<typeof getSession> | undefined;
   private program: { uri: Uri; lines: string[]; code: string } | undefined;
   private transcript: DebuggerTranscript | undefined;
@@ -223,13 +226,16 @@ export class SasDebugSession extends DebugSession {
 
       this.log(l10n.t("Starting DATA step debugger..."));
       const logLines: LogLine[] = [];
+      this.session = session;
+      // The job may reach the server even if waiting for it fails, so from
+      // here on the debugger has to be quit when the session ends.
+      this.debuggerActive = true;
       const jobId = await session.executeDebuggerCode(
         code,
         this.collectLog(logLines),
       );
-      this.session = session;
       this.log(l10n.t("DATA step debugger started (job {jobId}).", { jobId }));
-      this.showLastStop(logLines);
+      await this.showLastStop(logLines);
       if (restoreBreakpoints && this.currentStop()) {
         await this.restoreBreakpoints(session);
       }
@@ -240,6 +246,7 @@ export class SasDebugSession extends DebugSession {
         }),
         "stderr",
       );
+      await this.quitDebugger();
       await this.closeDebugDocument();
       this.sendEvent(new TerminatedEvent());
     } finally {
@@ -291,6 +298,21 @@ export class SasDebugSession extends DebugSession {
     args: DebugProtocol.SetBreakpointsArguments,
   ): Promise<void> {
     const source = args.source.path ?? args.source.name ?? "";
+    if (!this.currentStop() || this.isOtherSource(source)) {
+      // Breakpoints can only be set on the server while the debugger is
+      // paused, and only for the debug copy; do not fail the request.
+      response.body = {
+        breakpoints: (args.breakpoints ?? []).map((bp) => ({
+          verified: false,
+          line: bp.line,
+          message: l10n.t(
+            "Breakpoints can only be set in the DATA Step Debugger editor while the debugger is paused.",
+          ),
+        })),
+      };
+      this.sendResponse(response);
+      return;
+    }
     const previousLines = this.breakpointLines.get(source) ?? new Set<number>();
     const requestedLines = new Set(
       (args.breakpoints ?? []).map((breakpoint) => breakpoint.line),
@@ -425,7 +447,7 @@ export class SasDebugSession extends DebugSession {
       );
       if (advancesExecution) {
         this.sendResponse(response);
-        this.showLastStop(logLines);
+        await this.showLastStop(logLines);
       }
       return true;
     } catch (error) {
@@ -516,6 +538,7 @@ export class SasDebugSession extends DebugSession {
         // The session may already be closed; nothing else to clean up
       }
     }
+    await this.quitDebugger();
     await this.closeDebugDocument();
     this.sendResponse(response);
   }
@@ -523,6 +546,7 @@ export class SasDebugSession extends DebugSession {
   protected async terminateRequest(
     response: DebugProtocol.TerminateResponse,
   ): Promise<void> {
+    await this.quitDebugger();
     await this.closeDebugDocument();
     this.sendResponse(response);
   }
@@ -652,6 +676,40 @@ export class SasDebugSession extends DebugSession {
     };
   }
 
+  /**
+   * Leaves the server-side debugger with `quit;`, best effort. A debugger
+   * that is left running swallows the user's next DATA step or procedure.
+   */
+  private async quitDebugger(): Promise<void> {
+    const session = this.session;
+    if (!this.debuggerActive || !session?.executeDebuggerCommand) {
+      return;
+    }
+    this.debuggerActive = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        session.executeDebuggerCommand("quit;", false, () => undefined),
+        new Promise((resolve) => {
+          timer = setTimeout(resolve, QUIT_TIMEOUT_MS);
+        }),
+      ]);
+    } catch {
+      // The session may already be gone, which also ends the debugger
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /** True if the source is set and is not the DATA Step Debugger copy */
+  private isOtherSource(source: string): boolean {
+    if (!source || !this.program) {
+      return false;
+    }
+    const { uri } = this.program;
+    return source !== (uri.scheme === "file" ? uri.fsPath : uri.toString());
+  }
+
   private currentStop(): DebuggerStop | undefined {
     const stops = this.transcript?.stops ?? [];
     return stops[stops.length - 1];
@@ -661,7 +719,7 @@ export class SasDebugSession extends DebugSession {
    * Parses the completed job's log and, if the debugger stopped, reports the
    * last stop so VS Code requests its stack, scopes and variables.
    */
-  private showLastStop(logLines: LogLine[]): void {
+  private async showLastStop(logLines: LogLine[]): Promise<void> {
     const transcript = parseDebuggerLog(logLines, DEBUGGER_OPTIONS_STATEMENT);
     transcript.firstCodeLogLine ??= this.transcript?.firstCodeLogLine;
     transcript.variables = new Map([
@@ -672,7 +730,16 @@ export class SasDebugSession extends DebugSession {
     this.stopLocation = undefined;
     const stop = this.currentStop();
     if (!stop) {
-      this.log(l10n.t("The DATA step debugger did not stop at a statement."));
+      // The DATA step ran to its end (or never reached a stop). The server
+      // keeps the debugger prompt until it is quit, and while it is alive it
+      // swallows ordinary DATA steps and procedures.
+      this.log(
+        l10n.t(
+          "The DATA step finished or the debugger did not stop at a statement. Ending the debugger session.",
+        ),
+      );
+      await this.quitDebugger();
+      this.sendEvent(new TerminatedEvent());
       return;
     }
 
