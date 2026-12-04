@@ -28,7 +28,9 @@ For more information about Client IDs and the authentication process, please see
 
 ## Keeping the Compute Session When Positron Reloads
 
-In Positron, a SAS Viya console ends its compute session when you restart it, and the console is gone after a reload of the Positron window. With `"reconnect": true` in the profile, a reload keeps your work: the compute session stays on the server, and the console attaches to it again, with its WORK tables, macro variables, and libraries as you left them.
+In Positron, a reload of the window keeps your work in a SAS Viya console by default (`"reconnect": true`): the compute session stays on the server, and the console attaches to it again, with its WORK tables, macro variables, and libraries as you left them.
+
+To turn it off, set `"reconnect": false`. The console is then gone after a reload, and you start a new one:
 
 ```json
 "SAS.connectionProfiles": {
@@ -37,7 +39,7 @@ In Positron, a SAS Viya console ends its compute session when you restart it, an
     "viyaServer": {
       "connectionType": "rest",
       "endpoint": "https://example.sas.com",
-      "reconnect": true
+      "reconnect": false
     }
   }
 }

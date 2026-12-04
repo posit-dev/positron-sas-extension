@@ -511,10 +511,11 @@ class RestSession extends Session {
 
   /**
    * The compute session id to remember for a reload: only with the
-   * profile's `reconnect` option, which makes the console attach to it.
+   * profile's `reconnect` option (on unless `false`), which makes the console
+   * attach to it.
    */
   public persistentSessionId = (): string | undefined =>
-    this._config.reconnect && !this._sharesSessionId
+    this._config.reconnect !== false && !this._sharesSessionId
       ? this._computeSession?.sessionId || undefined
       : undefined;
 

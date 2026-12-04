@@ -137,7 +137,8 @@ export function isPersistentProfile(
 /** Whether the profile is a SAS Viya one whose consoles reconnect after a reload. */
 export function isReconnectingProfile(profile: Profile | undefined): boolean {
   return (
-    profile?.connectionType === ConnectionType.Rest && profile.reconnect === true
+    profile?.connectionType === ConnectionType.Rest &&
+    profile.reconnect !== false
   );
 }
 
