@@ -444,7 +444,8 @@ class RestSession extends Session {
   private reconnectComputeSession = async (): Promise<ComputeSession> => {
     let session: ComputeSession = undefined;
 
-    if (!this._config.reconnect || !this._sharesSessionId) {
+    // Reconnecting is the default; only `reconnect: false` turns it off.
+    if (this._config.reconnect === false || !this._sharesSessionId) {
       return undefined;
     }
 

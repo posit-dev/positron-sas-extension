@@ -25,8 +25,8 @@ A SAS 9.4 (remote – SSH) connection profile includes the following parameters:
 | `port`               | SSH Server Port (optional)           | The SSH port of the SSH server. The default is 22, so set it only for another port. |
 | `saspath`            | Path to SAS Executable on the server (optional on UNIX and Linux) | A fully qualified path on the SSH server to a SAS executable file. Without it, the extension [finds SAS on the server](#finding-sas-on-the-server). |
 | `privateKeyFilePath` | SSH Private Key File (optional)      | Must be a fully qualified path on the same machine that Positron is running on. Without it, the extension tries the keys in your SSH agent, then `~/.ssh/id_ed25519`, `~/.ssh/id_ecdsa` and `~/.ssh/id_rsa`, as the `ssh` command does. |
-| `persistent`         | Keep SAS running on the server (optional) | UNIX and Linux servers. See [Keeping the SAS Session When the Connection Drops](#keeping-the-sas-session-when-the-connection-drops). |
-| `persistentIdleTimeout` | Idle timeout in minutes (optional) | With `persistent`: minutes without a connected client after which the SAS session ends. The default is 480; 0 means never. |
+| `persistent`         | Keep SAS running on the server (optional) | UNIX and Linux servers. On by default; set `false` to end SAS with the connection. See [Keeping the SAS Session When the Connection Drops](#keeping-the-sas-session-when-the-connection-drops). |
+| `persistentIdleTimeout` | Idle timeout in minutes (optional) | With `persistent`: minutes without a connected client after which the SAS session ends. The default is 120; 0 means never. |
 | `autoExec`           | Code to run when SAS starts (optional)    | UNIX and Linux servers. See [SAS Autoexec Settings](./additional.md#sas-autoexec-settings). Not used for SAS on Windows.             |
 
 The smallest profile for a UNIX or Linux server names only the host. It signs in as your user name on the machine where Positron runs (on Windows, without the domain), on port 22, and [finds SAS on the server](#finding-sas-on-the-server):
@@ -240,20 +240,20 @@ An SSH session to SAS on UNIX or Linux cannot cancel code that is running. (With
 
 ## When the Connection Drops
 
-On UNIX and Linux, SAS normally runs inside the SSH connection, so SAS ends when the connection closes, for example after a network outage or when the server drops an idle connection. Code that was running when the connection closed fails with "The connection to the SAS server closed, and SAS ended with it", and so does any later run. Restart the session to start a new SAS session; the old session's WORK tables, macro variables, and librefs are gone.
+On UNIX and Linux, SAS runs inside the SSH connection when the profile sets `"persistent": false`, so SAS ends when the connection closes, for example after a network outage or when the server drops an idle connection. Code that was running when the connection closed fails with "The connection to the SAS server closed, and SAS ended with it", and so does any later run. Restart the session to start a new SAS session; the old session's WORK tables, macro variables, and librefs are gone.
 
-To keep the SAS session instead, set `"persistent": true` in the profile.
+By default (`"persistent": true`), SAS keeps running on the server instead; see below.
 
 ### Keeping the SAS Session When the Connection Drops
 
-With `"persistent": true`, SAS runs on the server detached from the SSH connection. The SAS session then survives a dropped connection and a reload of the Positron window, and keeps its WORK tables, macro variables, and librefs:
+By default, or with `"persistent": true`, SAS runs on the server detached from the SSH connection. The SAS session then survives a dropped connection and a reload of the Positron window, and keeps its WORK tables, macro variables, and librefs:
 
 - **The connection drops.** The console shows "The connection to *host* was lost. SAS keeps running there. Reconnecting...", and the extension connects again, for about 11 minutes. Code that was running goes on running in SAS, and its log appears once the connection is back, from where it stopped. Code you run meanwhile is sent once connected.
 - **The Positron window reloads** (**Developer: Reload Window**, or an extension update). The SAS console reattaches to its SAS session on the server. If SAS is still running code from before, new code waits until that code has finished.
 - **Positron is closed.** SAS keeps running on the server, until the idle timeout. The next time, Positron starts a new SAS console; to go back to the old SAS session, use **SAS: Attach to SAS Session...**.
 - **SAS: Attach to SAS Session...** (Command Palette) lists the SAS sessions of a persistent profile on its server: when each started, from which machine, and whether it is still running. Choose one to attach a new console to it (from another Positron window or machine, for example), to end it, or to remove the files of one that has ended. A session can have one console attached at a time: attaching another console detaches the first, which then says so.
 
-Restarting the console, or ending it, ends the SAS session on the server. A session with no client connected for `persistentIdleTimeout` minutes (480 by default) ends by itself; set it to 0 to keep sessions until you end them.
+Restarting the console, or ending it, ends the SAS session on the server. A session with no client connected for `persistentIdleTimeout` minutes (120 by default) ends by itself; set it to 0 to keep sessions until you end them.
 
 ```json
 {
@@ -261,8 +261,7 @@ Restarting the console, or ending it, ends the SAS session on the server. A sess
     "linux-sas": {
       "connectionType": "ssh",
       "host": "sas.example.com",
-      "persistent": true,
-      "persistentIdleTimeout": 480
+      "persistentIdleTimeout": 120
     }
   }
 }
