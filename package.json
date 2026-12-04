@@ -34,6 +34,51 @@
     "chatContextProvider"
   ],
   "contributes": {
+    "breakpoints": [
+      {
+        "language": "sas"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "sas",
+        "label": "%debuggers.sas.label%",
+        "languages": [
+          "sas"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "%debuggers.sas.program.description%",
+                "default": "${file}"
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "sas",
+            "request": "launch",
+            "name": "%debuggers.sas.launch.name%",
+            "program": "${file}"
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "%debuggers.sas.snippet.label%",
+            "description": "%debuggers.sas.snippet.description%",
+            "body": {
+              "type": "sas",
+              "request": "launch",
+              "name": "%debuggers.sas.launch.name%",
+              "program": "${file}"
+            }
+          }
+        ]
+      }
+    ],
     "languageRuntimes": [
       {
         "languageId": "sas"
@@ -910,6 +955,12 @@
             "type": "string",
             "default": "",
             "markdownDescription": "%configuration.SAS.lsaf.userId%"
+          },
+          "SAS.experimental.dataStepDebugger": {
+            "order": 17,
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "%configuration.SAS.experimental.dataStepDebugger%"
           }
         }
       }
@@ -949,6 +1000,12 @@
           "light": "icons/light/submitSASCode.svg",
           "dark": "icons/dark/submitSASCode.svg"
         },
+        "enablement": "!SAS.running",
+        "category": "SAS"
+      },
+      {
+        "command": "SAS.debugDataStep",
+        "title": "%commands.SAS.debugDataStep%",
         "enablement": "!SAS.running",
         "category": "SAS"
       },
@@ -3362,6 +3419,11 @@
           "group": "navigation@3"
         },
         {
+          "when": "editorLangId == sas && config.SAS.experimental.dataStepDebugger && SAS.connectionType == rest && !isWeb",
+          "command": "SAS.debugDataStep",
+          "group": "navigation@6"
+        },
+        {
           "when": "(editorLangId == sas || (editorLangId =~ /^(python|r|sql)$/ && resourceScheme =~ /^sas(Content|Server).*/)) && !SAS.hideRunMenuItem && ((SAS.connectionType == rest && SAS.backgroundJobsAvailable) || SAS.connectionType =~ /^(stdio|ssh|com|iom)$/)",
           "command": "SAS.backgroundJob.submit",
           "group": "navigation@4"
@@ -3635,6 +3697,10 @@
         {
           "when": "(editorLangId == sas || (editorLangId =~ /^(python|r|sql)$/ && resourceScheme =~ /^sas(Content|Server).*/)) && !SAS.hideRunMenuItem",
           "command": "SAS.runRegion"
+        },
+        {
+          "when": "editorLangId == sas && config.SAS.experimental.dataStepDebugger && SAS.connectionType == rest && !isWeb",
+          "command": "SAS.debugDataStep"
         },
         {
           "command": "SAS.authorize",

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { authentication, l10n, workspace } from "vscode";
 
-import { BaseConfig, RunResult } from "..";
+import { BaseConfig, OnLogFn, RunResult } from "..";
 import { SASAuthProvider, getViyaSession } from "../../components/AuthProvider";
 import {
   getContextValue,
@@ -54,6 +54,8 @@ class RestSession extends Session {
   // The server dropped the compute session; the next run starts a new one.
   private _expired = false;
   private _jobSubmitted = false;
+  /** Compute session that holds the live DATA step debugger, if any */
+  private _debuggerSessionId: string | undefined;
 
   /**
    * @param _sharesSessionId whether this session saves its compute session id
@@ -383,6 +385,67 @@ class RestSession extends Session {
     }
 
     return res;
+  };
+
+  /**
+   * Starts the DATA step debugger. Like `_run`, it counts as activity and
+   * replaces a session the server dropped, which is safe because no debugger
+   * state exists yet.
+   */
+  public executeDebuggerCode = async (
+    code: string,
+    onLog: OnLogFn,
+  ): Promise<string> => {
+    this._keepAlive?.touch();
+    this._busy++;
+    try {
+      if (this._expired) {
+        await this.restartExpiredSession();
+      }
+      if (!this._computeSession?.sessionId) {
+        throw new Error(l10n.t("No SAS session is available."));
+      }
+      this._debuggerSessionId = this._computeSession.sessionId;
+      return await this._computeSession.executeDebuggerCode(code, onLog);
+    } finally {
+      this._busy--;
+    }
+  };
+
+  /**
+   * Runs one command in the paused debugger. The debugger lives inside one
+   * compute session, so if the session was dropped or replaced the command is
+   * refused instead of running in a fresh session.
+   */
+  public executeDebuggerCommand = async (
+    command: string,
+    checkVariableChanges: boolean,
+    onLog: OnLogFn,
+  ): Promise<string> => {
+    this._keepAlive?.touch();
+    this._busy++;
+    try {
+      const compute = this._computeSession;
+      if (
+        this._expired ||
+        !compute?.sessionId ||
+        compute.sessionId !== this._debuggerSessionId
+      ) {
+        this._debuggerSessionId = undefined;
+        throw new Error(
+          l10n.t(
+            "The SAS session ended while the debugger was paused, so the debugger state is lost.",
+          ),
+        );
+      }
+      return await compute.executeDebuggerCommand(
+        command,
+        checkVariableChanges,
+        onLog,
+      );
+    } finally {
+      this._busy--;
+    }
   };
 
   protected _close = async () => {
