@@ -1,13 +1,18 @@
 // Copyright © 2026, Posit Software, PBC. All Rights Reserved.
 // SPDX-License-Identifier: Apache-2.0
 import { expect } from "chai";
-import { readFileSync } from "fs";
+import { existsSync, readFileSync } from "fs";
 import { join } from "path";
 
 import { ParsedFlow, parseFlow } from "../../src/flows/model";
 
-const fixture = (name: string) =>
-  readFileSync(join(__dirname, "..", "..", "testFixture", name), "utf8");
+// The tests run from client/test (ts-node) and from client/out/test (compiled).
+const fixtures = [
+  join(__dirname, "..", "..", "testFixture"),
+  join(__dirname, "..", "..", "..", "testFixture"),
+].find((folder) => existsSync(folder));
+
+const fixture = (name: string) => readFileSync(join(fixtures, name), "utf8");
 
 function parsed(text: string): ParsedFlow {
   const result = parseFlow(text);
