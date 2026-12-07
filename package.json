@@ -1769,6 +1769,12 @@
         "icon": "$(code)"
       },
       {
+        "command": "SAS.flow.openViewer",
+        "title": "%commands.SAS.flow.openViewer%",
+        "category": "SAS",
+        "icon": "$(type-hierarchy)"
+      },
+      {
         "command": "SAS.flow.openFormattedJson",
         "title": "%commands.SAS.flow.openFormattedJson%",
         "category": "SAS",
@@ -2286,6 +2292,11 @@
     "menus": {
       "editor/title": [
         {
+          "command": "SAS.flow.openViewer",
+          "when": "resourceExtname == .flw && activeCustomEditorId != SAS.flow.editor",
+          "group": "navigation@1"
+        },
+        {
           "command": "SAS.compareDatasets.active",
           "when": "activeEditor == 'workbench.editor.positronDataExplorer' && SAS.consoleForeground",
           "group": "navigation@10"
@@ -2591,6 +2602,11 @@
           "group": "actionsgroup@0"
         },
         {
+          "command": "SAS.flow.openViewer",
+          "when": "resourceExtname == .flw && !listMultiSelection",
+          "group": "6_sas@20"
+        },
+        {
           "command": "SAS.backgroundJob.submitFlow",
           "when": "resourceExtname == .flw && !listMultiSelection && SAS.connectionType == rest && SAS.backgroundJobsAvailable",
           "group": "6_sas@21"
@@ -2775,6 +2791,11 @@
         {
           "command": "SAS.backgroundJob.submit",
           "when": "(view == contentdataprovider && viewItem =~ /submitAsBackgroundJob/ || view == serverdataprovider && resourceExtname == .sas) && !listMultiSelection && ((SAS.connectionType == rest && SAS.backgroundJobsAvailable) || SAS.connectionType =~ /^(stdio|ssh|com|iom)$/)",
+          "group": "actionsgroup@1"
+        },
+        {
+          "command": "SAS.flow.openViewer",
+          "when": "(view == contentdataprovider && viewItem =~ /submitFlowAsBackgroundJob/ || view == serverdataprovider && resourceExtname == .flw) && !listMultiSelection && SAS.connectionType == rest",
           "group": "actionsgroup@1"
         },
         {
@@ -3454,6 +3475,11 @@
           "group": "navigation@6"
         },
         {
+          "when": "resourceExtname == .flw && activeCustomEditorId != SAS.flow.editor",
+          "command": "SAS.flow.openViewer",
+          "group": "navigation@5"
+        },
+        {
           "when": "resourceExtname == .flw",
           "command": "SAS.flow.openFormattedJson",
           "group": "navigation@7"
@@ -3613,6 +3639,10 @@
         {
           "when": "resourceExtname == .flw && SAS.connectionType == rest",
           "command": "SAS.flow.showCode"
+        },
+        {
+          "when": "resourceExtname == .flw",
+          "command": "SAS.flow.openViewer"
         },
         {
           "when": "resourceExtname == .flw",

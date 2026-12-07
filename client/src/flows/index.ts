@@ -17,7 +17,10 @@ import {
 } from "vscode";
 
 import { resourceUriOf } from "../backgroundJobs/code";
-import { FlowEditorProvider } from "./FlowEditorProvider";
+import {
+  FLOW_EDITOR_VIEW_TYPE,
+  FlowEditorProvider,
+} from "./FlowEditorProvider";
 import { FlowMessages } from "./messages";
 
 export const FLOW_JSON_SCHEME = "sasFlowJson";
@@ -96,10 +99,26 @@ export function registerFlowViewer(context: ExtensionContext): void {
   context.subscriptions.push(
     documents,
     FlowEditorProvider.register(context),
+    commands.registerCommand("SAS.flow.openViewer", async (flow?: unknown) => {
+      const source =
+        resourceUriOf(flow) ?? window.activeTextEditor?.document.uri;
+      if (!source) {
+        window.showInformationMessage(FlowMessages.NoFlowSelected);
+        return;
+      }
+      // Named explicitly: a flow in SAS Content has no .flw in its URI, so
+      // the editor's file pattern would not offer it there.
+      await commands.executeCommand(
+        "vscode.openWith",
+        source,
+        FLOW_EDITOR_VIEW_TYPE,
+      );
+    }),
     commands.registerCommand(
       "SAS.flow.openFormattedJson",
       async (flow?: unknown) => {
-        const source = resourceUriOf(flow);
+        const source =
+          resourceUriOf(flow) ?? window.activeTextEditor?.document.uri;
         if (!source) {
           window.showInformationMessage(FlowMessages.NoFlowSelected);
           return;

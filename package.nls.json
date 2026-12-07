@@ -217,6 +217,7 @@
   "commands.SAS.backgroundJob.submit": "Submit as Background Job",
   "commands.SAS.backgroundJob.submitFlow": "Run Flow as Background Job",
   "commands.SAS.flow.showCode": "Show Generated SAS Code",
+  "commands.SAS.flow.openViewer": "Open Flow in Viewer",
   "commands.SAS.flow.openFormattedJson": "Open Flow as Formatted JSON",
   "flow.editor": "SAS Flow Viewer",
   "commands.SAS.backgroundJob.cancel": "Cancel Background Job",
