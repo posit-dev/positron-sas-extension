@@ -1,10 +1,9 @@
 // Copyright © 2026, Posit Software, PBC. All Rights Reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
-// Opening what a finished background job left in the Files service. A job
-// gives its log and the SAS listing; the Compute provider does not upload ODS
-// HTML (checked against a live server), so "results" means the listing unless
-// a deployment ever does produce HTML.
+// Opening what a finished background job left in the Files service: the log,
+// the ODS HTML report when the job produced one (the job asks the Compute
+// provider to save results, see HTML_RESULT_ARGUMENTS), and the SAS listing.
 import { QuickPickItem, l10n, window } from "vscode";
 
 import { showResult } from "../components/ResultPanel/ResultPanel";
