@@ -5,6 +5,9 @@
 ### Features
 
 - Switching the connection profile (**SAS: Switch Current Connection Profile**, or the profile in the status bar) now shows that profile's SAS console: it starts one when none runs, and brings the running one to the front otherwise. Consoles of other profiles keep running. Starting works as when you start the console yourself: for SAS Viya you may have to sign in, and for SSH you may have to enter a password
+### Bug Fixes
+
+- A library that code assigns after the **Data Connections** pane has listed the libraries of a SAS session (`libname sdtm "...";`) now appears in the pane after the run, and a library that code clears disappears. It showed only the libraries that existed when the pane first listed them, until you reloaded the pane. The pane re-lists when a run has changed the set of libraries. In current Positron versions this collapses that connection's tree. Positron versions that let an extension refresh a connection in place ([posit-dev/positron#17720](https://github.com/posit-dev/positron/pull/17720), not yet released) keep it open, as the pane's **Refresh** does. The pane also lists them again when a console for the profile starts or reconnects while the pane still shows the libraries of the previous session, whose `WORK` and librefs are gone. Datasets added to a library that was already listed still need a refresh of the pane ([#247](https://github.com/posit-dev/positron-sas-extension/issues/247))
 
 ## 1.6.0 - 2026-12-07
 

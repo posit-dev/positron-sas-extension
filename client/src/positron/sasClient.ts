@@ -723,7 +723,7 @@ export class SasClient {
   }
 
   /** Return the names of all assigned SAS libraries (excluding map libraries). */
-  async getLibraryList(): Promise<string[]> {
+  async getLibraryList(priority: Priority = "foreground"): Promise<string[]> {
     const output = await this.execute(`
 options nosource nonotes;
 %let _sas_n=0;
@@ -744,7 +744,7 @@ quit;
 %_sas_emit;
 %put ${SENTINEL_END};
 options notes source;
-`);
+`, priority);
     return parsePrefixedRecords(output, "LIB")
       .map(([name]) => name)
       .filter(Boolean);
