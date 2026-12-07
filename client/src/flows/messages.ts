@@ -60,7 +60,7 @@ export const EditorLabelText: FlowEditorLabels = {
   deleteStep: l10n.t("Delete step"),
   deleteConnection: l10n.t("Delete connection"),
   editHint: l10n.t(
-    "Drag a step to move it, and drag from its right handle to another program step to connect them. Delete removes the selection. Only SAS and Python program steps can be added, connected and deleted here; edit other steps in SAS Studio.",
+    "Editing is experimental: open a flow you changed in SAS Studio before you rely on it. Drag a step to move it, and drag from its right handle to another program step to connect them. Delete removes the selection. Only SAS and Python program steps can be added, connected and deleted here; edit other steps in SAS Studio.",
   ),
   readOnlyHint: l10n.t("This flow is read-only."),
   noGeneratedCode: l10n.t(
