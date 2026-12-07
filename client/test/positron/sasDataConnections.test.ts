@@ -432,6 +432,70 @@ describe("SasDataConnectionsDriver dataset details", () => {
       expect(seen).to.deep.equal([[], ["Viya"]]);
     });
 
+    describe("when a console starts or reconnects", () => {
+      // Lets the timers of a reconnect run out.
+      const settle = () => clock.tickAsync(5000);
+
+      it("refreshes in place, without comparing libraries", async () => {
+        const driver = new SasDataConnectionsDriver();
+        const first = makeSource();
+        driver.addSource(first);
+        const connection = await driver.connect("session", { profile: "Viya" });
+        const refreshed = sinon.spy();
+        connection.onDidChangeChildren!(refreshed);
+        await connection.getChildren();
+
+        const restarted = makeSource();
+        driver.addSource(restarted);
+        await settle();
+
+        expect(refreshed.callCount).to.equal(1);
+        expect(restarted.client.getLibraryList).to.have.property(
+          "callCount",
+          0,
+        );
+      });
+
+      it("reconnects on Positron without the event, also after the old console ended", async () => {
+        const driver = new SasDataConnectionsDriver();
+        const registration = driver.addSource(makeSource());
+        await listed(driver);
+        const seen = watch(driver);
+
+        registration.dispose();
+        driver.addSource(makeSource());
+        await settle();
+
+        // The ended console, the new one, then the cycle without it.
+        expect(seen).to.deep.equal([[], ["Viya"], [], ["Viya"]]);
+      });
+
+      it("does nothing when the pane never listed the profile's libraries", async () => {
+        const driver = new SasDataConnectionsDriver();
+        driver.addSource(makeSource());
+        const seen = watch(driver);
+
+        driver.addSource(makeSource());
+        await settle();
+
+        expect(seen).to.deep.equal([["Viya"]]);
+      });
+
+      it("does nothing once Positron closed the connection", async () => {
+        const driver = new SasDataConnectionsDriver();
+        driver.addSource(makeSource());
+        const connection = await driver.connect("session", { profile: "Viya" });
+        await connection.getChildren();
+        await connection.disconnect();
+        const seen = watch(driver);
+
+        driver.addSource(makeSource());
+        await settle();
+
+        expect(seen).to.deep.equal([["Viya"]]);
+      });
+    });
+
     it("does nothing when the libraries are the same", async () => {
       const driver = new SasDataConnectionsDriver();
       driver.addSource(makeSource());

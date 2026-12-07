@@ -170,14 +170,25 @@ export class SasDataConnectionsDriver
   private readonly hiddenForRefresh = new Set<string>();
   private discoveryWaiters: Array<() => void> = [];
 
-  /** Register a running session. Dispose the result when the session ends. */
+  /**
+   * Register a running session. Dispose the result when the session ends.
+   *
+   * A console that starts or reconnects for a profile whose libraries the pane
+   * still shows replaces the session behind them: other librefs, another WORK.
+   * The pane lists them again, without comparing names, because WORK's tables
+   * differ even when the library names don't.
+   */
   addSource(source: SasDataConnectionSource): Disposable {
     this.sources.set(source.profileName, source);
     this.changeEmitter.fire();
+    if (this.listedLibraries.has(source.profileName)) {
+      this.requestLibraryRefresh(source.profileName).catch(() => {});
+    }
     return new Disposable(() => {
       if (this.sources.get(source.profileName) === source) {
         this.sources.delete(source.profileName);
-        this.listedLibraries.delete(source.profileName);
+        // listedLibraries stays: Positron keeps the connection open when a
+        // new console registers before it notices this one is gone.
         this.changeEmitter.fire();
       }
     });
@@ -209,12 +220,17 @@ export class SasDataConnectionsDriver
       latest &&
       !sameNames(current, latest)
     ) {
-      const children = this.childrenEvents.get(profileName);
-      if (children && children.listeners > 0) {
-        children.emitter.fire();
-      } else {
-        await this.reconnectLibraries(profileName);
-      }
+      await this.requestLibraryRefresh(profileName);
+    }
+  }
+
+  /** Make the pane list a profile's libraries again: in place if it can. */
+  private async requestLibraryRefresh(profileName: string): Promise<void> {
+    const children = this.childrenEvents.get(profileName);
+    if (children && children.listeners > 0) {
+      children.emitter.fire();
+    } else {
+      await this.reconnectLibraries(profileName);
     }
   }
 
@@ -241,6 +257,9 @@ export class SasDataConnectionsDriver
   }
 
   private async reconnectLibraries(profileName: string): Promise<void> {
+    if (this.hiddenForRefresh.has(profileName)) {
+      return;
+    }
     this.hiddenForRefresh.add(profileName);
     // Wait until Positron has asked what is discoverable without the node.
     const asked = new Promise<void>((resolve) =>
@@ -327,11 +346,19 @@ export class SasDataConnectionsDriver
       };
     }
 
+    const onDidChangeChildren = this.childrenEvent(profileName);
+    const children = this.childrenEvents.get(profileName);
     return {
       isReadOnly: async () => true,
       isConnected: async () => this.sources.has(profileName),
-      disconnect: async () => {},
-      onDidChangeChildren: this.childrenEvent(profileName),
+      // The pane no longer shows these libraries, so there is nothing to
+      // refresh until it lists them again. A later connection's listing stays.
+      disconnect: async () => {
+        if (this.childrenEvents.get(profileName) === children) {
+          this.listedLibraries.delete(profileName);
+        }
+      },
+      onDidChangeChildren,
       getChildren: async () => {
         const libraries = await getSource().client.getLibraryList();
         this.listedLibraries.set(profileName, libraries);
