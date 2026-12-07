@@ -202,8 +202,9 @@ export class BackgroundJobs implements Disposable {
       this.jobsAvailability,
       this.definitionsAvailability,
       this.schedulingAvailability,
-      commands.registerCommand("SAS.backgroundJob.submit", (resource?: unknown) =>
-        this.submit(resourceUriOf(resource)),
+      commands.registerCommand(
+        "SAS.backgroundJob.submit",
+        (resource?: unknown) => this.submit(resourceUriOf(resource)),
       ),
       commands.registerCommand(
         "SAS.backgroundJob.cancel",
