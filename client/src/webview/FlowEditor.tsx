@@ -238,6 +238,26 @@ function App() {
   const [labels, setLabels] = useState<FlowEditorLabels>();
   const [selected, setSelected] = useState<StepData>();
 
+  const askForCode = (nodeId: string, quiet: boolean) => {
+    setStepCodes((codes) => ({ ...codes, [nodeId]: { loading: true } }));
+    send({ type: "stepCode", nodeId, quiet });
+  };
+
+  // A step without a program gets its generated SAS as soon as it is selected,
+  // when the server can give it; otherwise the panel offers a button.
+  const select = (data: StepData | undefined) => {
+    setSelected(data);
+    if (
+      data &&
+      !data.hasCode &&
+      data.kind !== "table" &&
+      data.kind !== "outputTable" &&
+      !stepCodes[data.nodeId]
+    ) {
+      askForCode(data.nodeId, true);
+    }
+  };
+
   useEffect(() => {
     const onMessage = (event: MessageEvent<ToFlowEditor>) => {
       const message = event.data;
@@ -250,10 +270,18 @@ function App() {
         setSelected(undefined);
         setStepCodes({});
       } else if (message.type === "stepCode") {
-        setStepCodes((codes) => ({
-          ...codes,
-          [message.nodeId]: { loading: false, code: message.code },
-        }));
+        setStepCodes((codes) => {
+          // No code could be generated: back to the button, which asks again.
+          if (message.unavailable) {
+            const rest = { ...codes };
+            delete rest[message.nodeId];
+            return rest;
+          }
+          return {
+            ...codes,
+            [message.nodeId]: { loading: false, code: message.code },
+          };
+        });
       }
     };
     window.addEventListener("message", onMessage);
@@ -319,7 +347,7 @@ function App() {
               minZoom={0.1}
               proOptions={{ hideAttribution: true }}
               onNodeClick={(_, node) =>
-                setSelected(isStepData(node.data) ? node.data : undefined)
+                select(isStepData(node.data) ? node.data : undefined)
               }
               onPaneClick={() => setSelected(undefined)}
             >
@@ -339,18 +367,12 @@ function App() {
                   </>
                 ) : selected.kind === "table" ||
                   selected.kind === "outputTable" ? (
-                  <p>{labels.noCode}</p>
+                  <p>{labels.noTableCode}</p>
                 ) : (
                   <GeneratedCode
                     labels={labels}
                     state={stepCodes[selected.nodeId]}
-                    onAsk={() => {
-                      setStepCodes((codes) => ({
-                        ...codes,
-                        [selected.nodeId]: { loading: true },
-                      }));
-                      send({ type: "stepCode", nodeId: selected.nodeId });
-                    }}
+                    onAsk={() => askForCode(selected.nodeId, false)}
                   />
                 )}
               </>

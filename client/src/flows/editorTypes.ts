@@ -11,6 +11,7 @@ export interface FlowEditorLabels {
   openText: string;
   programCode: string;
   noCode: string;
+  noTableCode: string;
   noSelection: string;
   invalidFlow: string;
   emptyFlow: string;
@@ -27,7 +28,13 @@ export interface FlowEditorLabels {
 export type ToFlowEditor =
   | { type: "init"; text: string; fileName: string; labels: FlowEditorLabels }
   | { type: "text"; text: string }
-  | { type: "stepCode"; nodeId: string; code?: string };
+  | {
+      type: "stepCode";
+      nodeId: string;
+      code?: string;
+      /** The code could not be generated (no connection, or an error). */
+      unavailable?: boolean;
+    };
 
 export type FromFlowEditor =
   | { type: "ready" }
@@ -35,4 +42,9 @@ export type FromFlowEditor =
   | { type: "showCode" }
   | { type: "formattedJson" }
   | { type: "openText" }
-  | { type: "stepCode"; nodeId: string };
+  | {
+      type: "stepCode";
+      nodeId: string;
+      /** Ask without telling the user about a missing connection. */
+      quiet?: boolean;
+    };

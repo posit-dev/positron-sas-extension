@@ -15,7 +15,10 @@ export const EditorLabelText: FlowEditorLabels = {
   formattedJson: l10n.t("Formatted JSON"),
   openText: l10n.t("Open as Text"),
   programCode: l10n.t("Program code"),
-  noCode: l10n.t("This step has no program code to show."),
+  noCode: l10n.t(
+    "This step has no program of its own. SAS Studio generates its SAS code from the step's settings.",
+  ),
+  noTableCode: l10n.t("A table has no code."),
   noSelection: l10n.t("Select a step to see its code."),
   invalidFlow: l10n.t("This file is not a flow this view can read."),
   emptyFlow: l10n.t("This flow has no steps."),

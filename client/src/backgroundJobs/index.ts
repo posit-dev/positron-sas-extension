@@ -215,8 +215,11 @@ export class BackgroundJobs implements Disposable {
         this.showFlowCode(flow),
       ),
       // For the flow viewer, which shows the part of this code of one step.
-      commands.registerCommand("SAS.flow.generatedCode", (flow?: unknown) =>
-        this.generatedFlowCode(flow),
+      // Quiet: no message when there is no code, the viewer shows a button.
+      commands.registerCommand(
+        "SAS.flow.generatedCode",
+        (flow?: unknown, quiet?: boolean) =>
+          this.generatedFlowCode(flow, quiet === true),
       ),
       commands.registerCommand(
         "SAS.backgroundJob.submitFlow",
@@ -484,13 +487,18 @@ export class BackgroundJobs implements Disposable {
    * The SAS code SAS Studio would generate for a flow, or undefined after
    * telling the user why there is none. Also used by the flow viewer.
    */
-  private async generatedFlowCode(flow: unknown): Promise<string | undefined> {
+  private async generatedFlowCode(
+    flow: unknown,
+    quiet = false,
+  ): Promise<string | undefined> {
     const uri = resourceUriOf(flow) ?? window.activeTextEditor?.document.uri;
     if (!uri) {
       return undefined;
     }
     if (!getActiveViyaEndpoint() || this.processJobs.get()) {
-      window.showWarningMessage(BackgroundJobMessages.FlowCodeNeedsViya);
+      if (!quiet) {
+        window.showWarningMessage(BackgroundJobMessages.FlowCodeNeedsViya);
+      }
       return undefined;
     }
     const name = jobNameFor({ fileName: uri.path });
@@ -503,12 +511,14 @@ export class BackgroundJobs implements Disposable {
         () => this.flowCode(uri, name),
       );
     } catch (error) {
-      window.showErrorMessage(
-        l10n.t(BackgroundJobMessages.FlowCodeError, {
-          name,
-          message: backgroundJobErrorMessage(error),
-        }),
-      );
+      if (!quiet) {
+        window.showErrorMessage(
+          l10n.t(BackgroundJobMessages.FlowCodeError, {
+            name,
+            message: backgroundJobErrorMessage(error),
+          }),
+        );
+      }
       return undefined;
     }
   }

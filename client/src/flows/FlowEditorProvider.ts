@@ -58,7 +58,7 @@ export class FlowEditorProvider implements CustomTextEditorProvider {
     const post = (message: ToFlowEditor) => panel.webview.postMessage(message);
     // The flow's generated code, once per version of the document.
     let generated: { version: number; code: Promise<string | undefined> };
-    const generatedCode = () => {
+    const generatedCode = (quiet: boolean) => {
       if (generated?.version !== document.version) {
         generated = {
           version: document.version,
@@ -66,6 +66,7 @@ export class FlowEditorProvider implements CustomTextEditorProvider {
             commands.executeCommand<string | undefined>(
               "SAS.flow.generatedCode",
               document.uri,
+              quiet,
             ),
           ).then((code) => {
             // Ask again next time when nothing came back (no connection).
@@ -98,7 +99,7 @@ export class FlowEditorProvider implements CustomTextEditorProvider {
             });
             break;
           case "stepCode": {
-            const code = await generatedCode();
+            const code = await generatedCode(message.quiet === true);
             void post({
               type: "stepCode",
               nodeId: message.nodeId,
@@ -106,6 +107,7 @@ export class FlowEditorProvider implements CustomTextEditorProvider {
                 code === undefined
                   ? undefined
                   : stepCodeOf(code, message.nodeId),
+              unavailable: code === undefined,
             });
             break;
           }
