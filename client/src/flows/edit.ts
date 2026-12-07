@@ -75,7 +75,26 @@ function setValue(text: string, path: JsonPath, value: unknown): string {
 }
 
 function removeValue(text: string, path: JsonPath): string {
-  return applyEdits(text, modify(text, path, undefined, {}));
+  const tree = parseTree(text);
+  const value = tree && findNodeAtLocation(tree, path);
+  // The element of an array, or the property (key and value) of an object.
+  const item = value?.parent?.type === "property" ? value.parent : value;
+  const siblings = item?.parent?.children;
+  if (!item || !siblings) {
+    return text;
+  }
+  const at = siblings.indexOf(item);
+  const end = (n: JsonNode) => n.offset + n.length;
+  // Take the comma with the element: the one after it, or, for the last of
+  // several, the one before. (jsonc-parser's own removal leaves a character of
+  // the last element behind in a file with no line breaks.)
+  const [from, to] =
+    at < siblings.length - 1
+      ? [item.offset, siblings[at + 1].offset]
+      : at > 0
+        ? [end(siblings[at - 1]), end(item)]
+        : [item.offset, end(item)];
+  return text.slice(0, from) + text.slice(to);
 }
 
 /** The indent unit and nesting of a text that is laid out over many lines. */
@@ -427,42 +446,39 @@ function ensureProperties(
   return out;
 }
 
-/** Remove one connection of a lane. */
-export function disconnectEdge(
+/**
+ * Remove program steps and connections of one lane in one edit: the steps, the
+ * connections that touch them, and any other connections named by their place
+ * in the lane. Indexes are worked from the end so that each still names the
+ * element it did.
+ */
+export function removeItems(
   text: string,
   lane: FlowLane,
-  edgeIndex: number,
+  nodeIds: string[],
+  edgeIndexes: number[],
 ): EditResult {
-  if (!lane.edges.some((e) => e.index === edgeIndex)) {
-    return fail("missing");
-  }
-  return {
-    ok: true,
-    text: removeValue(text, [...lane.path, "connections", edgeIndex]),
-  };
-}
-
-/** Delete program steps of a lane and the connections that touch them. */
-export function deleteNodes(
-  text: string,
-  lane: FlowLane,
-  ids: string[],
-): EditResult {
-  const doomed = lane.nodes.filter((n) => ids.includes(n.id));
-  if (!doomed.length) {
-    return fail("missing");
-  }
+  const doomed = lane.nodes.filter((n) => nodeIds.includes(n.id));
   if (!doomed.every(isProgramNode)) {
     return fail("notProgram");
   }
   const gone = new Set(doomed.map((n) => n.id));
+  const edges = new Set(
+    lane.edges
+      .filter(
+        (e) =>
+          edgeIndexes.includes(e.index) ||
+          gone.has(e.source) ||
+          gone.has(e.target),
+      )
+      .map((e) => e.index),
+  );
+  if (!doomed.length && !edges.size) {
+    return fail("missing");
+  }
   let out = text;
-  // From the end, so that an index still names the same element.
-  const edges = lane.edges
-    .filter((e) => gone.has(e.source) || gone.has(e.target))
-    .sort((a, b) => b.index - a.index);
-  for (const edge of edges) {
-    out = removeValue(out, [...lane.path, "connections", edge.index]);
+  for (const index of [...edges].sort((a, b) => b - a)) {
+    out = removeValue(out, [...lane.path, "connections", index]);
   }
   const nodes = [...doomed].sort((a, b) => {
     const ka = a.path[a.path.length - 1];
@@ -473,6 +489,24 @@ export function deleteNodes(
     out = removeValue(out, node.path);
   }
   return { ok: true, text: out };
+}
+
+/** Remove one connection of a lane. */
+export function disconnectEdge(
+  text: string,
+  lane: FlowLane,
+  edgeIndex: number,
+): EditResult {
+  return removeItems(text, lane, [], [edgeIndex]);
+}
+
+/** Delete program steps of a lane and the connections that touch them. */
+export function deleteNodes(
+  text: string,
+  lane: FlowLane,
+  ids: string[],
+): EditResult {
+  return removeItems(text, lane, ids, []);
 }
 
 // ---------------------------------------------------------------------------

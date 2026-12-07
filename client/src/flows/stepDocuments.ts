@@ -14,6 +14,7 @@ import {
   workspace,
 } from "vscode";
 
+import { flowText } from "./documentEdit";
 import { FlowMessages } from "./messages";
 import { stepCodeOf } from "./stepCode";
 import {
@@ -25,21 +26,6 @@ import {
 } from "./stepSource";
 
 export const STEP_SCHEME = "sasFlowStep";
-
-/** The text of a flow: the open document's, saved or not, else the file's. */
-async function flowText(flow: Uri): Promise<string | undefined> {
-  const open = workspace.textDocuments.find(
-    (d) => d.uri.toString() === flow.toString(),
-  );
-  if (open) {
-    return open.getText();
-  }
-  try {
-    return new TextDecoder().decode(await workspace.fs.readFile(flow));
-  } catch {
-    return undefined;
-  }
-}
 
 export class StepDocuments implements TextDocumentContentProvider, Disposable {
   private readonly changed = new EventEmitter<Uri>();

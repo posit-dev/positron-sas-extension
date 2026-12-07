@@ -1,10 +1,12 @@
 // Copyright © 2026, Posit Software, PBC. All Rights Reserved.
 // SPDX-License-Identifier: Apache-2.0
 //
-// A read-only canvas for a SAS Studio flow (.flw). It is a custom text
-// editor, so Reopen Editor With... > Text Editor shows the same document. It
-// never writes: the flow is drawn from the document's text, and a change made
-// in the text editor shows up here.
+// A canvas for a SAS Studio flow (.flw). It is a custom text editor, so
+// Reopen Editor With... > Text Editor shows the same document. The flow is
+// drawn from the document's text, and a change made in the text editor shows
+// up here. Edits made on the canvas are applied to the document as minimal text
+// edits (operations.ts), so the rest of the flow stays byte for byte as SAS
+// Studio wrote it, and undo, redo and save work as in any text editor.
 import {
   CustomTextEditorProvider,
   Disposable,
@@ -19,8 +21,10 @@ import {
 
 import { randomBytes } from "crypto";
 
+import { replaceDocumentText } from "./documentEdit";
 import type { FromFlowEditor, ToFlowEditor } from "./editorTypes";
-import { EditorLabelText } from "./messages";
+import { EditorLabelText, FlowMessages } from "./messages";
+import { FlowOperation, performEdit } from "./operations";
 import { stepCodeOf } from "./stepCode";
 
 export const FLOW_EDITOR_VIEW_TYPE = "SAS.flow.editor";
@@ -79,6 +83,27 @@ export class FlowEditorProvider implements CustomTextEditorProvider {
       }
       return generated.code;
     };
+    // A flow on a read-only file system can be looked at, not changed.
+    const readOnly =
+      workspace.fs.isWritableFileSystem(document.uri.scheme) === false;
+    const edit = async (operation: FlowOperation) => {
+      const result = performEdit(document.getText(), operation);
+      if (result.ok === false) {
+        void window.showWarningMessage(FlowMessages.EditFailed[result.reason]);
+      } else if (!(await replaceDocumentText(document, result.text))) {
+        void window.showWarningMessage(FlowMessages.EditNotApplied);
+      } else if (result.id !== undefined && operation.type === "add") {
+        void post({
+          type: "select",
+          laneId: operation.laneId,
+          nodeId: result.id,
+        });
+        return;
+      }
+      // Whatever happened, the canvas shows what the document holds (a step
+      // dragged to a place that was not stored goes back).
+      void post({ type: "text", text: document.getText() });
+    };
     const subscriptions: Disposable[] = [
       workspace.onDidChangeTextDocument((event) => {
         if (
@@ -96,7 +121,13 @@ export class FlowEditorProvider implements CustomTextEditorProvider {
               text: document.getText(),
               fileName: document.uri.path.split("/").pop() ?? "",
               labels: EditorLabelText,
+              readOnly,
             });
+            break;
+          case "edit":
+            if (!readOnly) {
+              await edit(message.operation);
+            }
             break;
           case "stepCode": {
             const code = await generatedCode(message.quiet === true);

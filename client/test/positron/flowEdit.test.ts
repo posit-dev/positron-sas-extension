@@ -11,6 +11,7 @@ import {
   deleteNodes,
   disconnectEdge,
   moveNode,
+  removeItems,
   renameNode,
   replacement,
   setProgramCode,
@@ -299,6 +300,58 @@ describe("flow edits", () => {
       expect(JSON.stringify(valueOf(out, after.nodes[0].path))).to.equal(
         JSON.stringify(valueOf(chain, lane.nodes[0].path)),
       );
+    });
+
+    it("deletes the last of several items of a one-line file cleanly", () => {
+      // A step added to the end of a Studio flow and connected, then deleted:
+      // the connection and the step are the last of their arrays, and the
+      // file is one line, which is where a removal can leave a character.
+      const lane = parsed(studio).lanes[0];
+      const first = done(
+        addProgramNode(studio, lane, "sas", { x: 745, y: 150 }),
+      );
+      const second = done(
+        addProgramNode(first.text, parsed(first.text).lanes[0], "sas", {
+          x: 875,
+          y: 150,
+        }),
+      );
+      const joined = ok(
+        connectNodes(
+          second.text,
+          parsed(second.text).lanes[0],
+          first.id,
+          second.id,
+        ),
+      );
+      const afterJoin = parsed(joined).lanes[0];
+      expect(afterJoin.edges).to.have.length(lane.edges.length + 1);
+      const out = ok(deleteNodes(joined, afterJoin, [second.id]));
+      const after = parsed(out).lanes[0];
+      expect(after.edges).to.have.length(lane.edges.length);
+      expect(after.nodes).to.have.length(lane.nodes.length + 1);
+      expect(() => JSON.parse(out)).to.not.throw();
+    });
+
+    it("gives back the original bytes when an added step is deleted again", () => {
+      for (const text of [studio, chain]) {
+        const lane = parsed(text).lanes[0];
+        const added = done(
+          addProgramNode(text, lane, "python", { x: 5, y: 5 }),
+        );
+        const out = ok(
+          deleteNodes(added.text, parsed(added.text).lanes[0], [added.id]),
+        );
+        expect(out).to.equal(text);
+      }
+    });
+
+    it("deletes a connection and a step in one change", () => {
+      const lane = parsed(chain).lanes[0];
+      const out = ok(removeItems(chain, lane, [lane.nodes[2].id], [0]));
+      const after = parsed(out).lanes[0];
+      expect(after.nodes).to.have.length(2);
+      expect(after.edges).to.have.length(0);
     });
 
     it("refuses to delete a step that is not a program step", () => {
