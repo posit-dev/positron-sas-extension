@@ -23,4 +23,10 @@ export const EditorLabelText: FlowEditorLabels = {
   dataNode: l10n.t("Table"),
   outputNode: l10n.t("Output table"),
   unknownStep: l10n.t("Other step"),
+  generateStepCode: l10n.t("Show generated SAS"),
+  generatingStepCode: l10n.t("Generating SAS..."),
+  generatedCode: l10n.t("Generated SAS code"),
+  noGeneratedCode: l10n.t(
+    "The generated code has nothing for this step, or it could not be generated.",
+  ),
 };

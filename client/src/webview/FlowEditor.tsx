@@ -43,6 +43,7 @@ const SPREAD_X = 1.6;
 const SPREAD_Y = 1.3;
 
 type StepData = {
+  nodeId: string;
   title: string;
   kind: string;
   name: string;
@@ -174,6 +175,7 @@ function layout(
         type: "step",
         position: place(node.x, node.y),
         data: {
+          nodeId: node.id,
           title: stepTitle(node, labels),
           kind: node.kind,
           name: node.name,
@@ -196,7 +198,41 @@ function layout(
   return { nodes, edges };
 }
 
+/** Generated SAS of a step: asked for, then arrived (without code if none). */
+type StepCodeState = { loading: boolean; code?: string };
+
+function GeneratedCode(props: {
+  labels: FlowEditorLabels;
+  state?: StepCodeState;
+  onAsk: () => void;
+}) {
+  const { labels, state, onAsk } = props;
+  if (!state) {
+    return (
+      <>
+        <p>{labels.noCode}</p>
+        <button className="flow-panel-button" onClick={onAsk}>
+          {labels.generateStepCode}
+        </button>
+      </>
+    );
+  }
+  if (state.loading) {
+    return <p>{labels.generatingStepCode}</p>;
+  }
+  if (state.code === undefined) {
+    return <p>{labels.noGeneratedCode}</p>;
+  }
+  return (
+    <>
+      <h4>{labels.generatedCode}</h4>
+      <pre>{state.code}</pre>
+    </>
+  );
+}
+
 function App() {
+  const [stepCodes, setStepCodes] = useState<Record<string, StepCodeState>>({});
   const [text, setText] = useState<string>();
   const [fileName, setFileName] = useState("");
   const [labels, setLabels] = useState<FlowEditorLabels>();
@@ -212,6 +248,12 @@ function App() {
       } else if (message.type === "text") {
         setText(message.text);
         setSelected(undefined);
+        setStepCodes({});
+      } else if (message.type === "stepCode") {
+        setStepCodes((codes) => ({
+          ...codes,
+          [message.nodeId]: { loading: false, code: message.code },
+        }));
       }
     };
     window.addEventListener("message", onMessage);
@@ -295,8 +337,21 @@ function App() {
                     <h4>{labels.programCode}</h4>
                     <pre>{selected.code}</pre>
                   </>
-                ) : (
+                ) : selected.kind === "table" ||
+                  selected.kind === "outputTable" ? (
                   <p>{labels.noCode}</p>
+                ) : (
+                  <GeneratedCode
+                    labels={labels}
+                    state={stepCodes[selected.nodeId]}
+                    onAsk={() => {
+                      setStepCodes((codes) => ({
+                        ...codes,
+                        [selected.nodeId]: { loading: true },
+                      }));
+                      send({ type: "stepCode", nodeId: selected.nodeId });
+                    }}
+                  />
                 )}
               </>
             ) : (

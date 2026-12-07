@@ -185,3 +185,15 @@ body {
   border: 1px solid var(--vscode-charts-yellow, #cc0);
   border-radius: 3px;
 }
+
+.flow-panel-button {
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+  border: 1px solid var(--vscode-button-border, transparent);
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+.flow-panel-button:hover {
+  background: var(--vscode-button-hoverBackground);
+}

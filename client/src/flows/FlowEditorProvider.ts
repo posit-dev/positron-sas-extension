@@ -21,6 +21,7 @@ import { randomBytes } from "crypto";
 
 import type { FromFlowEditor, ToFlowEditor } from "./editorTypes";
 import { EditorLabelText } from "./messages";
+import { stepCodeOf } from "./stepCode";
 
 export const FLOW_EDITOR_VIEW_TYPE = "SAS.flow.editor";
 
@@ -55,6 +56,28 @@ export class FlowEditorProvider implements CustomTextEditorProvider {
     panel.webview.html = this.html(panel, distUri);
 
     const post = (message: ToFlowEditor) => panel.webview.postMessage(message);
+    // The flow's generated code, once per version of the document.
+    let generated: { version: number; code: Promise<string | undefined> };
+    const generatedCode = () => {
+      if (generated?.version !== document.version) {
+        generated = {
+          version: document.version,
+          code: Promise.resolve(
+            commands.executeCommand<string | undefined>(
+              "SAS.flow.generatedCode",
+              document.uri,
+            ),
+          ).then((code) => {
+            // Ask again next time when nothing came back (no connection).
+            if (code === undefined) {
+              generated = undefined;
+            }
+            return code;
+          }),
+        };
+      }
+      return generated.code;
+    };
     const subscriptions: Disposable[] = [
       workspace.onDidChangeTextDocument((event) => {
         if (
@@ -74,6 +97,18 @@ export class FlowEditorProvider implements CustomTextEditorProvider {
               labels: EditorLabelText,
             });
             break;
+          case "stepCode": {
+            const code = await generatedCode();
+            void post({
+              type: "stepCode",
+              nodeId: message.nodeId,
+              code:
+                code === undefined
+                  ? undefined
+                  : stepCodeOf(code, message.nodeId),
+            });
+            break;
+          }
           case "run":
             await commands.executeCommand(
               "SAS.backgroundJob.submitFlow",

@@ -18,15 +18,21 @@ export interface FlowEditorLabels {
   dataNode: string;
   outputNode: string;
   unknownStep: string;
+  generateStepCode: string;
+  generatingStepCode: string;
+  generatedCode: string;
+  noGeneratedCode: string;
 }
 
 export type ToFlowEditor =
   | { type: "init"; text: string; fileName: string; labels: FlowEditorLabels }
-  | { type: "text"; text: string };
+  | { type: "text"; text: string }
+  | { type: "stepCode"; nodeId: string; code?: string };
 
 export type FromFlowEditor =
   | { type: "ready" }
   | { type: "run" }
   | { type: "showCode" }
   | { type: "formattedJson" }
-  | { type: "openText" };
+  | { type: "openText" }
+  | { type: "stepCode"; nodeId: string };
