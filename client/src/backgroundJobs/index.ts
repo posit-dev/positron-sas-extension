@@ -29,7 +29,13 @@ import { SasJobs } from "./SasJobs";
 import { ScheduleCommands } from "./ScheduleCommands";
 import { SchedulesModel } from "./SchedulesModel";
 import { ActiveJobsBackend, type JobsBackend } from "./backend";
-import { codeFor, documentFor, keepResultsFor, selectionsOf } from "./code";
+import {
+  codeFor,
+  documentFor,
+  keepResultsFor,
+  resourceUriOf,
+  selectionsOf,
+} from "./code";
 import { ComputeContextResolver } from "./computeContext";
 import {
   API_MEDIA_TYPE,
@@ -196,8 +202,8 @@ export class BackgroundJobs implements Disposable {
       this.jobsAvailability,
       this.definitionsAvailability,
       this.schedulingAvailability,
-      commands.registerCommand("SAS.backgroundJob.submit", (uri?: Uri) =>
-        this.submit(uri),
+      commands.registerCommand("SAS.backgroundJob.submit", (resource?: unknown) =>
+        this.submit(resourceUriOf(resource)),
       ),
       commands.registerCommand(
         "SAS.backgroundJob.cancel",

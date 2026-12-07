@@ -2750,6 +2750,11 @@
           "group": "actionsgroup@0"
         },
         {
+          "command": "SAS.backgroundJob.submit",
+          "when": "view =~ /^(contentdataprovider|serverdataprovider)$/ && resourceExtname == .sas && !listMultiSelection && ((SAS.connectionType == rest && SAS.backgroundJobsAvailable) || SAS.connectionType =~ /^(stdio|ssh|com|iom)$/)",
+          "group": "actionsgroup@1"
+        },
+        {
           "command": "SAS.content.restoreResource",
           "when": "viewItem =~ /restore/ && view == contentdataprovider",
           "group": "restoregroup@0"
