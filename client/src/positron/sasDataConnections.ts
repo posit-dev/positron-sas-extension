@@ -1,6 +1,6 @@
 // Copyright © 2026, Posit Software, PBC. All Rights Reserved.
 // SPDX-License-Identifier: Apache-2.0
-import { Disposable, EventEmitter } from "vscode";
+import { Disposable, type Event, EventEmitter } from "vscode";
 
 import type {
   DataConnection,
@@ -91,6 +91,17 @@ export function isDataConnectionsPaneActive(
   );
 }
 
+/** How long to wait for Positron to ask what it can discover. */
+const DISCOVERY_WAIT_MS = 2000;
+/** Time for Positron to disconnect a connection that was left out. */
+const DISCONNECT_GRACE_MS = 300;
+
+const delay = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+const sameNames = (a: string[], b: string[]) =>
+  a.length === b.length && a.every((name, index) => name === b[index]);
+
 const formatType = (column: ColumnInfo) =>
   column.type === "char" && column.length
     ? `char(${column.length})`
@@ -144,6 +155,20 @@ export class SasDataConnectionsDriver
   private readonly sources = new Map<string, SasDataConnectionSource>();
   private readonly changeEmitter = new EventEmitter<void>();
   readonly onDidChange = this.changeEmitter.event;
+  /** Libraries each profile's pane node last listed, to spot new librefs. */
+  private readonly listedLibraries = new Map<string, string[]>();
+  /**
+   * Per profile, the library connection's onDidChangeChildren emitter and how
+   * many listeners Positron holds on it. Positron subscribes when it opens the
+   * connection if it can refresh it in place.
+   */
+  private readonly childrenEvents = new Map<
+    string,
+    { emitter: EventEmitter<void>; listeners: number }
+  >();
+  /** Profiles whose library connection is left out of discovery for a cycle. */
+  private readonly hiddenForRefresh = new Set<string>();
+  private discoveryWaiters: Array<() => void> = [];
 
   /** Register a running session. Dispose the result when the session ends. */
   addSource(source: SasDataConnectionSource): Disposable {
@@ -152,26 +177,107 @@ export class SasDataConnectionsDriver
     return new Disposable(() => {
       if (this.sources.get(source.profileName) === source) {
         this.sources.delete(source.profileName);
+        this.listedLibraries.delete(source.profileName);
         this.changeEmitter.fire();
       }
     });
   }
 
+  /**
+   * Positron lists a connection's libraries once. Ask it to list again when the
+   * session's libraries differ from what the pane last showed (a LIBNAME ran).
+   * Does nothing when the pane never listed them.
+   *
+   * A Positron that subscribed to the connection's onDidChangeChildren
+   * (posit-dev/positron#17720) re-fetches in place and keeps expanded rows
+   * open. Older ones have no such event, but disconnect a discovered connection
+   * that stops being reported: leaving it out of one discovery cycle and then
+   * reporting it again makes the node reconnect and list afresh. That collapses
+   * the node, which is why this runs only when the libraries changed.
+   */
+  async refreshLibrariesIfChanged(profileName: string): Promise<void> {
+    const source = this.sources.get(profileName);
+    const listed = this.listedLibraries.get(profileName);
+    if (!source || !listed || this.hiddenForRefresh.has(profileName)) {
+      return;
+    }
+    const current = await source.client.getLibraryList("background");
+    // The session may have ended, or the pane may have listed again meanwhile.
+    const latest = this.listedLibraries.get(profileName);
+    if (
+      this.sources.get(profileName) === source &&
+      latest &&
+      !sameNames(current, latest)
+    ) {
+      const children = this.childrenEvents.get(profileName);
+      if (children && children.listeners > 0) {
+        children.emitter.fire();
+      } else {
+        await this.reconnectLibraries(profileName);
+      }
+    }
+  }
+
+  /**
+   * The library connection's onDidChangeChildren for a profile, counting
+   * Positron's listeners so refreshLibrariesIfChanged knows whether it can
+   * refresh in place. A reconnect replaces the profile's emitter.
+   */
+  private childrenEvent(profileName: string): Event<void> {
+    this.childrenEvents.get(profileName)?.emitter.dispose();
+    const entry = { emitter: new EventEmitter<void>(), listeners: 0 };
+    this.childrenEvents.set(profileName, entry);
+    return (listener, thisArgs, disposables) => {
+      entry.listeners++;
+      const subscription = entry.emitter.event(listener, thisArgs);
+      // Disposable runs this once, however often it is disposed.
+      const result = new Disposable(() => {
+        entry.listeners--;
+        subscription.dispose();
+      });
+      disposables?.push(result);
+      return result;
+    };
+  }
+
+  private async reconnectLibraries(profileName: string): Promise<void> {
+    this.hiddenForRefresh.add(profileName);
+    // Wait until Positron has asked what is discoverable without the node.
+    const asked = new Promise<void>((resolve) =>
+      this.discoveryWaiters.push(resolve),
+    );
+    this.changeEmitter.fire();
+    await Promise.race([asked, delay(DISCOVERY_WAIT_MS)]);
+    // Positron disconnects the vanished connection after it handled the
+    // result. Report it again once that is done.
+    await delay(DISCONNECT_GRACE_MS);
+    this.listedLibraries.delete(profileName);
+    this.hiddenForRefresh.delete(profileName);
+    this.changeEmitter.fire();
+  }
+
   async discoverConnections(): Promise<DiscoveredDataConnection[]> {
+    const waiters = this.discoveryWaiters;
+    this.discoveryWaiters = [];
+    waiters.forEach((resolve) => resolve());
     return [...this.sources.values()].flatMap((source) => {
       const description = source.host || undefined;
-      const connections: DiscoveredDataConnection[] = [
-        {
-          id: source.profileName,
-          name: `SAS (${source.profileName})`,
-          description,
-          mechanismId: MECHANISM_ID,
-          parameters: {
-            profile: source.profileName,
-            content: CONTENT_LIBRARIES,
-          },
-        },
-      ];
+      const connections: DiscoveredDataConnection[] = this.hiddenForRefresh.has(
+        source.profileName,
+      )
+        ? []
+        : [
+            {
+              id: source.profileName,
+              name: `SAS (${source.profileName})`,
+              description,
+              mechanismId: MECHANISM_ID,
+              parameters: {
+                profile: source.profileName,
+                content: CONTENT_LIBRARIES,
+              },
+            },
+          ];
       if (source.serverFiles) {
         connections.push({
           id: `${source.profileName}/files`,
@@ -225,8 +331,10 @@ export class SasDataConnectionsDriver
       isReadOnly: async () => true,
       isConnected: async () => this.sources.has(profileName),
       disconnect: async () => {},
+      onDidChangeChildren: this.childrenEvent(profileName),
       getChildren: async () => {
         const libraries = await getSource().client.getLibraryList();
+        this.listedLibraries.set(profileName, libraries);
         return libraries.map((lib) => this.libraryNode(getSource, lib));
       },
     };
@@ -379,6 +487,8 @@ export class SasDataConnectionsDriver
   }
 
   dispose(): void {
+    this.childrenEvents.forEach(({ emitter }) => emitter.dispose());
+    this.childrenEvents.clear();
     this.sources.clear();
     this.changeEmitter.dispose();
   }

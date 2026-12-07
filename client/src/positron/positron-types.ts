@@ -407,6 +407,11 @@ export interface DataConnection {
   getChildren(): Thenable<DataConnectionNode[]>;
   disconnect(): Thenable<void>;
   isConnected(): Thenable<boolean>;
+  /**
+   * Asks the pane to re-fetch what it has loaded, keeping expanded rows open.
+   * Positron subscribes to it only from posit-dev/positron#17720 on.
+   */
+  onDidChangeChildren?: vscode.Event<void>;
 }
 
 export interface DataConnectionDriver {

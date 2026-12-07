@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Bug Fixes
+
+- A library that code assigns after the **Data Connections** pane has listed the libraries of a SAS session (`libname sdtm "...";`) now appears in the pane after the run, and a library that code clears disappears. It showed only the libraries that existed when the pane first listed them, until you reloaded the pane. The pane re-lists when a run has changed the set of libraries. In current Positron versions this collapses that connection's tree. Positron versions that let an extension refresh a connection in place ([posit-dev/positron#17720](https://github.com/posit-dev/positron/pull/17720), not yet released) keep it open, as the pane's **Refresh** does. Datasets added to a library that was already listed still need a refresh of the pane ([#247](https://github.com/posit-dev/positron-sas-extension/issues/247))
+
 ## 1.6.0 - 2026-12-07
 
 Still based on SAS Extension for VS Code 1.21.0 (tag v1.21.0).
