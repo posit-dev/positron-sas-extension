@@ -19,7 +19,7 @@ import {
 
 import { profileConfig } from "../commands/profile";
 import { editorCodeToRun } from "./consoleDiagnostics";
-import { getPositronApi } from "./index";
+import { getPositronApi, startSasConsole } from "./index";
 import {
   SasChunk,
   chunkIndexAtLine,
@@ -115,6 +115,8 @@ async function runInSasConsole(
     if (profileConfig.getActiveProfile() === "") {
       return;
     }
+    // Switching starts the profile's console; run in it, not in a second one.
+    await startSasConsole();
   }
   for (const code of codes) {
     if (code.trim() === "") {

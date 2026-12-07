@@ -1,6 +1,6 @@
 // Copyright © 2022, SAS Institute Inc., Cary, NC, USA.  All Rights Reserved.
 // SPDX-License-Identifier: Apache-2.0
-import { l10n, window } from "vscode";
+import { EventEmitter, l10n, window } from "vscode";
 
 import {
   ProfileConfig,
@@ -9,6 +9,10 @@ import {
 } from "../components/profile";
 
 export const profileConfig = new ProfileConfig();
+
+const profileSwitched = new EventEmitter<string>();
+/** Fires with the profile name when the user picks one in switchProfile. */
+export const onDidSwitchProfile = profileSwitched.event;
 /**
  * Add profile command prompts the user to create a profile by a given name
  * and then proceeds to prompt the user for profile values to be initialied.
@@ -58,7 +62,8 @@ export async function switchProfile(): Promise<void> {
     placeHolder: l10n.t("Select a SAS connection profile"),
   });
   if (selected) {
-    profileConfig.updateActiveProfileSetting(selected);
+    await profileConfig.updateActiveProfileSetting(selected);
+    profileSwitched.fire(selected);
   }
 }
 

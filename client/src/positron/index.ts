@@ -29,6 +29,8 @@ import { PositronPlotsProvider } from "./PositronPlotsProvider";
 import { registerAssistantIntegration } from "./sasAssistant";
 import { registerAgentCommands } from "./agentCommands";
 import { registerQuartoSasCells } from "./quartoSasCells";
+import { showConsoleForProfile } from "./profileConsole";
+import { onDidSwitchProfile } from "../commands/profile";
 import type { SasWorkspaceContextProvider } from "./sasAssistant";
 import { PositronDataViewerProvider } from "./PositronDataViewerProvider";
 import {
@@ -166,6 +168,17 @@ export async function initializePositronIntegration(
     }
   });
   context.subscriptions.push(configWatcher);
+
+  // Switching the connection profile shows that profile's console, starting
+  // one when none runs. Only on the user's pick: the profiles setting is
+  // global, so watching it would start consoles in every open window.
+  context.subscriptions.push(
+    onDidSwitchProfile((profile) => {
+      startConsoleForProfile(profile).catch((error) => {
+        console.warn(`SAS: could not start a console for ${profile}`, error);
+      });
+    }),
+  );
 
   // Log filter button in the Console title bar, shown for SAS consoles.
   context.subscriptions.push(
@@ -360,10 +373,41 @@ let consoleStart: Promise<boolean> | undefined;
  * False when there is no SAS runtime to start (no connection profile).
  */
 export function startSasConsole(): Promise<boolean> {
-  consoleStart ??= doStartSasConsole().finally(() => {
-    consoleStart = undefined;
-  });
+  if (!consoleStart) {
+    const start: Promise<boolean> = doStartSasConsole().finally(() => {
+      if (consoleStart === start) {
+        consoleStart = undefined;
+      }
+    });
+    consoleStart = start;
+  }
   return consoleStart;
+}
+
+/**
+ * Show the console of a profile the user switched to, starting one if none
+ * runs. Shares the start in progress with startSasConsole, so code run right
+ * after the switch (a Quarto cell) waits for this console instead of starting
+ * another.
+ */
+function startConsoleForProfile(profile: string): Promise<boolean> {
+  const api = getPositronApi();
+  if (!api) {
+    return Promise.resolve(false);
+  }
+  const start: Promise<boolean> = (consoleStart ?? Promise.resolve(true))
+    .catch(() => true)
+    .then(async () => {
+      await restoresSettled();
+      return (await showConsoleForProfile(api.runtime, profile)) !== "none";
+    })
+    .finally(() => {
+      if (consoleStart === start) {
+        consoleStart = undefined;
+      }
+    });
+  consoleStart = start;
+  return start;
 }
 
 async function doStartSasConsole(): Promise<boolean> {

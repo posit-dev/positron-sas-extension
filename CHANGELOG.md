@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Features
+
+- Switching the connection profile (**SAS: Switch Current Connection Profile**, or the profile in the status bar) now shows that profile's SAS console: it starts one when none runs, and brings the running one to the front otherwise. Consoles of other profiles keep running. Starting works as when you start the console yourself: for SAS Viya you may have to sign in, and for SSH you may have to enter a password
+
 ## 1.6.0 - 2026-12-07
 
 Still based on SAS Extension for VS Code 1.21.0 (tag v1.21.0).
