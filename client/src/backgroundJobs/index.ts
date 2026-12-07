@@ -35,6 +35,7 @@ import {
   documentFor,
   htmlResults,
   keepResultsFor,
+  resourceUriOf,
   selectionsOf,
 } from "./code";
 import { ComputeContextResolver } from "./computeContext";
@@ -203,8 +204,9 @@ export class BackgroundJobs implements Disposable {
       this.jobsAvailability,
       this.definitionsAvailability,
       this.schedulingAvailability,
-      commands.registerCommand("SAS.backgroundJob.submit", (uri?: Uri) =>
-        this.submit(uri),
+      commands.registerCommand(
+        "SAS.backgroundJob.submit",
+        (resource?: unknown) => this.submit(resourceUriOf(resource)),
       ),
       commands.registerCommand(
         "SAS.backgroundJob.cancel",

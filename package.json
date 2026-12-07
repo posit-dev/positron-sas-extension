@@ -2563,6 +2563,11 @@
           "group": "6_sas@10"
         },
         {
+          "command": "SAS.backgroundJob.submit",
+          "when": "resourceExtname == .sas && !listMultiSelection && ((SAS.connectionType == rest && SAS.backgroundJobsAvailable) || SAS.connectionType =~ /^(stdio|ssh|com|iom)$/)",
+          "group": "6_sas@20"
+        },
+        {
           "command": "SAS.content.convertNotebookToFlow",
           "when": "resourceExtname == .sasnb && SAS.connectionType == rest && !SAS.connection.direct",
           "group": "actionsgroup@0"
@@ -2743,6 +2748,11 @@
           "command": "SAS.content.convertNotebookToFlow",
           "when": "viewItem =~ /convertNotebookToFlow/ && view == contentdataprovider && !listMultiSelection",
           "group": "actionsgroup@0"
+        },
+        {
+          "command": "SAS.backgroundJob.submit",
+          "when": "(view == contentdataprovider && viewItem =~ /submitAsBackgroundJob/ || view == serverdataprovider && resourceExtname == .sas) && !listMultiSelection && ((SAS.connectionType == rest && SAS.backgroundJobsAvailable) || SAS.connectionType =~ /^(stdio|ssh|com|iom)$/)",
+          "group": "actionsgroup@1"
         },
         {
           "command": "SAS.content.restoreResource",
