@@ -1769,6 +1769,11 @@
         "icon": "$(code)"
       },
       {
+        "command": "SAS.flow.openStepCode",
+        "title": "%commands.SAS.flow.openStepCode%",
+        "category": "SAS"
+      },
+      {
         "command": "SAS.flow.openViewer",
         "title": "%commands.SAS.flow.openViewer%",
         "category": "SAS",
@@ -3560,6 +3565,10 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "SAS.flow.openStepCode",
+          "when": "false"
+        },
         {
           "when": "SAS.connectionType == rest && SAS.jobSchedulingAvailable && SAS.jobDefinitionsAvailable",
           "command": "SAS.sasJobSchedules.new"

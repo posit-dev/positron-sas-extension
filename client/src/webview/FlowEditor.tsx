@@ -81,6 +81,10 @@ function NoteNode({ data }: NodeProps<NoteNodeType>) {
   return <div className="flow-note">{data.text}</div>;
 }
 
+/** Tables have no code; every other step has some, its own or generated. */
+const hasEditorCode = (data: StepData) =>
+  data.kind !== "table" && data.kind !== "outputTable";
+
 function isStepData(data: unknown): data is StepData {
   return typeof data === "object" && data !== null && "hasCode" in data;
 }
@@ -358,12 +362,18 @@ function App() {
               nodeTypes={nodeTypes}
               nodesDraggable={false}
               nodesConnectable={false}
+              zoomOnDoubleClick={false}
               fitView
               minZoom={0.1}
               proOptions={{ hideAttribution: true }}
               onNodeClick={(_, node) =>
                 select(isStepData(node.data) ? node.data : undefined)
               }
+              onNodeDoubleClick={(_, node) => {
+                if (isStepData(node.data) && hasEditorCode(node.data)) {
+                  send({ type: "openStepCode", nodeId: node.data.nodeId });
+                }
+              }}
               onPaneClick={() => setSelected(undefined)}
             >
               <Background />
@@ -375,6 +385,16 @@ function App() {
               <>
                 <h3>{selected.name}</h3>
                 <div className="flow-panel-kind">{selected.title}</div>
+                {hasEditorCode(selected) && (
+                  <button
+                    className="flow-panel-button flow-panel-open"
+                    onClick={() =>
+                      send({ type: "openStepCode", nodeId: selected.nodeId })
+                    }
+                  >
+                    {labels.openInEditor}
+                  </button>
+                )}
                 {selected.hasCode ? (
                   <>
                     <h4>{labels.programCode}</h4>

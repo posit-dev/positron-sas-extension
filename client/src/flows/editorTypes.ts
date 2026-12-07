@@ -23,6 +23,7 @@ export interface FlowEditorLabels {
   generatingStepCode: string;
   generatedCode: string;
   noGeneratedCode: string;
+  openInEditor: string;
 }
 
 export type ToFlowEditor =
@@ -42,6 +43,7 @@ export type FromFlowEditor =
   | { type: "showCode" }
   | { type: "formattedJson" }
   | { type: "openText" }
+  | { type: "openStepCode"; nodeId: string }
   | {
       type: "stepCode";
       nodeId: string;

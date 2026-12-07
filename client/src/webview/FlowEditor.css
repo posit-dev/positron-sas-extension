@@ -258,3 +258,7 @@ body {
 .flow-panel .hljs-operator {
   color: var(--vscode-terminal-ansiCyan, #4fc1ff);
 }
+
+.flow-panel-open {
+  margin: 8px 0;
+}

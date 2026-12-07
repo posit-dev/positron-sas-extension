@@ -111,6 +111,13 @@ export class FlowEditorProvider implements CustomTextEditorProvider {
             });
             break;
           }
+          case "openStepCode":
+            await commands.executeCommand(
+              "SAS.flow.openStepCode",
+              document.uri,
+              message.nodeId,
+            );
+            break;
           case "run":
             await commands.executeCommand(
               "SAS.backgroundJob.submitFlow",

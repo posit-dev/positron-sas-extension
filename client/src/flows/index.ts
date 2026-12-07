@@ -22,6 +22,7 @@ import {
   FlowEditorProvider,
 } from "./FlowEditorProvider";
 import { FlowMessages } from "./messages";
+import { StepDocuments } from "./stepDocuments";
 
 export const FLOW_JSON_SCHEME = "sasFlowJson";
 
@@ -96,8 +97,31 @@ export class FlowJsonDocuments
 
 export function registerFlowViewer(context: ExtensionContext): void {
   const documents = new FlowJsonDocuments();
+  const steps = new StepDocuments();
   context.subscriptions.push(
     documents,
+    steps,
+    commands.registerCommand(
+      "SAS.flow.openStepCode",
+      async (flow?: unknown, nodeId?: string) => {
+        const source = resourceUriOf(flow);
+        if (!source || !nodeId) {
+          return;
+        }
+        const uri = await steps.uriFor(source, nodeId);
+        if (!uri) {
+          window.showInformationMessage(FlowMessages.NoStepCode);
+          return;
+        }
+        // A preview editor, so each step replaces the last one, and the focus
+        // stays on the diagram.
+        await window.showTextDocument(await workspace.openTextDocument(uri), {
+          viewColumn: ViewColumn.Beside,
+          preview: true,
+          preserveFocus: true,
+        });
+      },
+    ),
     FlowEditorProvider.register(context),
     commands.registerCommand("SAS.flow.openViewer", async (flow?: unknown) => {
       const source =

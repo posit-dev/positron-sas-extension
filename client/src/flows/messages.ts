@@ -6,6 +6,13 @@ import type { FlowEditorLabels } from "./editorTypes";
 
 export const FlowMessages = {
   FormattedJsonUnavailable: l10n.t("Could not read the flow to format it."),
+  StepNeedsViya: l10n.t(
+    "/* Connect to SAS Viya to generate the SAS code of this step. */",
+  ),
+  StepNoGeneratedCode: l10n.t(
+    "/* SAS Studio's generated code has nothing for this step. */",
+  ),
+  NoStepCode: l10n.t("This step has no code to open."),
   NoFlowSelected: l10n.t("Open a SAS Studio flow (.flw) first."),
 };
 
@@ -29,6 +36,7 @@ export const EditorLabelText: FlowEditorLabels = {
   generateStepCode: l10n.t("Show generated SAS"),
   generatingStepCode: l10n.t("Generating SAS..."),
   generatedCode: l10n.t("Generated SAS code"),
+  openInEditor: l10n.t("Open in editor"),
   noGeneratedCode: l10n.t(
     "The generated code has nothing for this step, or it could not be generated.",
   ),
