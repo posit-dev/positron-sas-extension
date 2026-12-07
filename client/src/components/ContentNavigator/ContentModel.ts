@@ -56,8 +56,9 @@ export class ContentModel {
   public async getContentByUri(uri: Uri): Promise<Uint8Array> {
     try {
       return await this.contentAdapter.getContentOfUri(uri);
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
     } catch (e) {
+      // The message the user sees is generic; keep the cause for the log.
+      console.error(`Unable to read ${uri.toString()}:`, e);
       throw new Error(Messages.FileOpenError);
     }
   }

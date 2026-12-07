@@ -1,6 +1,6 @@
 // Copyright © 2024, SAS Institute Inc., Cary, NC, USA.  All Rights Reserved.
 // SPDX-License-Identifier: Apache-2.0
-import { FileType, Uri } from "vscode";
+import { FilePermission, FileType, Uri } from "vscode";
 
 import axios, {
   AxiosError,
@@ -46,6 +46,7 @@ import {
   getResourceId,
   getResourceIdFromItem,
   getSasContentUri,
+  isStudioFlowId,
 } from "./util";
 
 class RestContentAdapter implements ContentAdapter {
@@ -368,6 +369,14 @@ class RestContentAdapter implements ContentAdapter {
 
   public async getContentOfUri(uri: Uri): Promise<Uint8Array> {
     const resourceId = getResourceId(uri);
+    if (isStudioFlowId(resourceId)) {
+      // The flow is the resource itself, not a file with content.
+      const response = await this.connection.get(resourceId, {
+        responseType: "arraybuffer",
+        headers: { Accept: "application/json" },
+      });
+      return response.data;
+    }
     const { data } = await this.connection.get(resourceId + "/content", {
       responseType: "arraybuffer",
     });
@@ -418,6 +427,10 @@ class RestContentAdapter implements ContentAdapter {
         mtime: item.modifiedTimeStamp,
         size: 0,
         type: getIsContainer(item) ? FileType.Directory : FileType.File,
+        // Reading a Studio flow works; saving one back is not supported yet.
+        ...(isStudioFlowId(getResourceIdFromItem(item))
+          ? { permissions: FilePermission.Readonly }
+          : {}),
       },
       isReference: isReference(item),
       resourceId: getResourceIdFromItem(item),

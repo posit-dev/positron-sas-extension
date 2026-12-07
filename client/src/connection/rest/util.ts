@@ -89,3 +89,10 @@ export const getItemContentType = (item: ContentItem): string | undefined => {
 };
 
 export const getResourceId = (uri: Uri): string => uri.query.substring(3); // ?id=...
+
+/**
+ * A flow saved by SAS Studio lives in the Data Flows service: the resource is
+ * the flow's JSON itself and has no `/content` (the Files service does).
+ */
+export const isStudioFlowId = (id: string | null | undefined): boolean =>
+  !!id?.startsWith("/dataFlows/dataFlows/");

@@ -10,6 +10,7 @@ import {
   EventEmitter,
   FileChangeEvent,
   FileStat,
+  FileSystemError,
   FileSystemProvider,
   FileType,
   Position,
@@ -36,7 +37,7 @@ import { basename, join } from "path";
 import { promisify } from "util";
 
 import { profileConfig } from "../../commands/profile";
-import { getResourceId } from "../../connection/rest/util";
+import { getResourceId, isStudioFlowId } from "../../connection/rest/util";
 import { SubscriptionProvider } from "../SubscriptionProvider";
 import { ViyaProfile } from "../profile";
 import { ContentModel } from "./ContentModel";
@@ -393,6 +394,10 @@ class ContentDataProvider
   }
 
   public async writeFile(uri: Uri, content: Uint8Array): Promise<void> {
+    if (isStudioFlowId(getResourceId(uri))) {
+      // A Studio flow can be read, but saving it back is not supported yet.
+      throw FileSystemError.NoPermissions(uri);
+    }
     await this.ensureConnected();
     return this.model.saveContentToUri(uri, content);
   }
