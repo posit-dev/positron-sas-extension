@@ -1,6 +1,7 @@
 import {
   DataTransfer,
   DataTransferItem,
+  FilePermission,
   FileStat,
   FileType,
   TreeItem,
@@ -383,6 +384,65 @@ describe("ContentDataProvider", async function () {
     const fileData: Uint8Array = await dataProvider.readFile(getUri(childItem));
 
     expect(new TextDecoder().decode(fileData)).to.equal("/* file content */");
+  });
+
+  describe("a flow saved by SAS Studio", () => {
+    const flowId = "/dataFlows/dataFlows/9bed4743-43ab-43c8-b27e-354afde734cb";
+    const flowItem = () =>
+      mockContentItem({
+        id: "9bed4743-43ab-43c8-b27e-354afde734cb",
+        name: "my_flow.flw",
+        uri: flowId,
+        contentType: "dataFlow",
+      });
+
+    it("readFile - reads the flow resource itself, which has no /content", async function () {
+      const dataProvider = createDataProvider();
+      axiosInstance.get.withArgs(flowId).resolves({
+        data: new TextEncoder().encode('{"nodes":{}}'),
+        headers: {},
+      });
+      axiosInstance.get
+        .withArgs(`${flowId}/content`)
+        .rejects(new Error("404 Not Found"));
+
+      await dataProvider.connect("http://test.io");
+      const data = await dataProvider.readFile(getUri(flowItem()));
+
+      expect(new TextDecoder().decode(data)).to.equal('{"nodes":{}}');
+      expect(axiosInstance.get.calledWith(`${flowId}/content`)).to.be.false;
+    });
+
+    it("stat - marks the flow read-only, since saving it is not supported yet", async function () {
+      const dataProvider = createDataProvider();
+      axiosInstance.get.withArgs(flowId).resolves({
+        data: flowItem(),
+        headers: { etag: "1234", "last-modified": "5678" },
+      });
+
+      await dataProvider.connect("http://test.io");
+      const stat = await dataProvider.stat(getUri(flowItem()));
+
+      expect(stat.permissions).to.equal(FilePermission.Readonly);
+    });
+
+    it("writeFile - refuses to save", async function () {
+      const dataProvider = createDataProvider();
+      await dataProvider.connect("http://test.io");
+
+      let error: unknown;
+      try {
+        await dataProvider.writeFile(
+          getUri(flowItem()),
+          new TextEncoder().encode("{}"),
+        );
+      } catch (e) {
+        error = e;
+      }
+
+      expect(error).to.have.property("code", "NoPermissions");
+      expect(axiosInstance.put.called).to.be.false;
+    });
   });
 
   it("stat and readFile - connect first when the tree has not been shown yet", async function () {

@@ -11,6 +11,7 @@ import {
   CustomTextEditorProvider,
   Disposable,
   ExtensionContext,
+  FilePermission,
   TextDocument,
   Uri,
   WebviewPanel,
@@ -83,9 +84,14 @@ export class FlowEditorProvider implements CustomTextEditorProvider {
       }
       return generated.code;
     };
-    // A flow on a read-only file system can be looked at, not changed.
+    // A flow on a read-only file system, or one the file system marks
+    // read-only (a Studio flow in SAS Content), can be looked at, not changed.
     const readOnly =
-      workspace.fs.isWritableFileSystem(document.uri.scheme) === false;
+      workspace.fs.isWritableFileSystem(document.uri.scheme) === false ||
+      (await workspace.fs.stat(document.uri).then(
+        (stat) => stat.permissions === FilePermission.Readonly,
+        () => false,
+      ));
     const edit = async (operation: FlowOperation) => {
       const result = performEdit(document.getText(), operation);
       if (result.ok === false) {
