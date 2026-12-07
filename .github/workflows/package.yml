@@ -16,21 +16,27 @@ jobs:
       version: ${{ steps.package-json.outputs.version }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: ".nvmrc"
-          cache: "npm"
-      - run: npm ci
-      - run: npx @vscode/vsce package
-      - uses: actions/upload-artifact@v7
-        with:
-          path: ./*.vsix
-          retention-days: 5
-
       - uses: johnnybenson/package-json-versioned-action@v1.0.9
         id: package-json
         with:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Build only a release (or a manual run): every other push to main gets
+      # its development build from prerelease.yml, so a build here would be
+      # a second one of the same commit.
+      - uses: actions/setup-node@v7
+        if: steps.package-json.outputs.has-updated == 'true' || github.event_name == 'workflow_dispatch'
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+      - run: npm ci
+        if: steps.package-json.outputs.has-updated == 'true' || github.event_name == 'workflow_dispatch'
+      - run: npx @vscode/vsce package
+        if: steps.package-json.outputs.has-updated == 'true' || github.event_name == 'workflow_dispatch'
+      - uses: actions/upload-artifact@v7
+        if: steps.package-json.outputs.has-updated == 'true' || github.event_name == 'workflow_dispatch'
+        with:
+          path: ./*.vsix
+          retention-days: 5
       - run: echo "vsixPath=positron-sas-${{ steps.package-json.outputs.version }}.vsix" >> "$GITHUB_OUTPUT"
         id: vsixPath
         if: steps.package-json.outputs.has-updated == 'true'
