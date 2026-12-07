@@ -203,6 +203,7 @@ export enum ContextMenuAction {
   ConvertNotebookToFlow = "convertNotebookToFlow", // Allows sasnb files to be converted to flows
   AllowDownload = "allowDownload", // Allows downloading files / folders
   SubmitAsBackgroundJob = "submitAsBackgroundJob", // A .sas program can be submitted as a background job
+  SubmitFlowAsBackgroundJob = "submitFlowAsBackgroundJob", // A .flw flow can be run as a background job
 }
 export class ContextMenuProvider {
   constructor(
@@ -241,6 +242,8 @@ export class ContextMenuProvider {
         item?.name?.endsWith(".sasnb"),
       [ContextMenuAction.SubmitAsBackgroundJob]: () =>
         !isRecycled && !!item?.name?.toLowerCase().endsWith(".sas"),
+      [ContextMenuAction.SubmitFlowAsBackgroundJob]: () =>
+        !isRecycled && !!item?.name?.toLowerCase().endsWith(".flw"),
       [ContextMenuAction.AllowDownload]: () => !isRootFolder(item),
       ...(this.enablementOverrides || {}),
     };

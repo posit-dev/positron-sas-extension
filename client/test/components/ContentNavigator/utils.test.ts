@@ -61,4 +61,35 @@ describe("utils", async function () {
       expect(provider.availableActions(fileItem("old.sas", true))).to.equal("");
     });
   });
+
+  describe("submitFlowAsBackgroundJob", () => {
+    const provider = new ContextMenuProvider([
+      ContextMenuAction.SubmitAsBackgroundJob,
+      ContextMenuAction.SubmitFlowAsBackgroundJob,
+    ]);
+    const fileItem = (name: string, recycled = false): ContentItem => ({
+      id: "1",
+      name,
+      type: "file",
+      uri: "/files/files/1",
+      links: [],
+      creationTimeStamp: 0,
+      modifiedTimeStamp: 0,
+      permission: { write: true, delete: true, addMember: false },
+      flags: { isInRecycleBin: recycled },
+    });
+
+    it("is offered for a .flw flow and not for a program", () => {
+      expect(provider.availableActions(fileItem("Count.flw"))).to.equal(
+        "submitFlowAsBackgroundJob",
+      );
+      expect(provider.availableActions(fileItem("test.sas"))).to.equal(
+        "submitAsBackgroundJob",
+      );
+    });
+
+    it("is not offered for the recycle bin", () => {
+      expect(provider.availableActions(fileItem("old.flw", true))).to.equal("");
+    });
+  });
 });

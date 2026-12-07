@@ -12,6 +12,7 @@ import {
   ProgressLocation,
   TextDocument,
   Uri,
+  ViewColumn,
   commands,
   env,
   l10n,
@@ -24,7 +25,12 @@ import { getActiveViyaEndpoint } from "../viya/endpoint";
 import { ServiceAvailability, probeService } from "../viya/probe";
 import { DefinitionStore } from "./DefinitionStore";
 import { JobNode, JobsDataProvider } from "./JobsDataProvider";
-import { AlreadyFinishedError, JobNotFoundError, JobsModel } from "./JobsModel";
+import {
+  AlreadyFinishedError,
+  JobNotFoundError,
+  JobsModel,
+  StudioServiceMissingError,
+} from "./JobsModel";
 import { SasJobs } from "./SasJobs";
 import { ScheduleCommands } from "./ScheduleCommands";
 import { SchedulesModel } from "./SchedulesModel";
@@ -205,6 +211,13 @@ export class BackgroundJobs implements Disposable {
       this.jobsAvailability,
       this.definitionsAvailability,
       this.schedulingAvailability,
+      commands.registerCommand("SAS.flow.showCode", (flow?: unknown) =>
+        this.showFlowCode(flow),
+      ),
+      commands.registerCommand(
+        "SAS.backgroundJob.submitFlow",
+        (flow?: unknown) => this.submitFlow(flow),
+      ),
       commands.registerCommand(
         "SAS.backgroundJob.submit",
         (resource?: unknown) => this.submit(resourceUriOf(resource)),
@@ -363,6 +376,131 @@ export class BackgroundJobs implements Disposable {
     } catch (error) {
       window.showErrorMessage(
         l10n.t(BackgroundJobMessages.SubmitError, {
+          name,
+          message: backgroundJobErrorMessage(error),
+        }),
+      );
+    }
+  }
+
+  /**
+   * Run a SAS Studio flow (.flw) as a background job: the Studio Development
+   * service turns the flow into SAS code, which runs as any program does.
+   * `flow` is what the command gets from a SAS Content item, a SAS Server
+   * item or the Explorer: a content item with a `vscUri`, or a Uri.
+   */
+  private async submitFlow(flow: unknown): Promise<void> {
+    const uri = resourceUriOf(flow) ?? window.activeTextEditor?.document.uri;
+    if (!uri) {
+      return;
+    }
+    const endpoint = getActiveViyaEndpoint();
+    if (!endpoint || this.processJobs.get()) {
+      window.showWarningMessage(BackgroundJobMessages.FlowNeedsViya);
+      return;
+    }
+    if (!this.jobsAvailability.isAvailable) {
+      window.showWarningMessage(BackgroundJobMessages.NotAvailable);
+      return;
+    }
+    const name = jobNameFor({ fileName: uri.path });
+    const contextName = await this.contexts.resolve(endpoint);
+    if (!contextName) {
+      return;
+    }
+    const html = htmlResults();
+    try {
+      const job = await window.withProgress(
+        {
+          location: ProgressLocation.Window,
+          title: l10n.t(BackgroundJobMessages.Submitting, { name }),
+        },
+        async () => {
+          const generated = await this.flowCode(uri, name);
+          // Wrapped like any program: ODS HTML5 and the SAS language setup.
+          const code = codeFor(
+            await workspace.openTextDocument({
+              language: "sas",
+              content: generated,
+            }),
+            [],
+            html,
+          );
+          return this.model.submit({
+            name,
+            description: l10n.t("Submitted from Positron: {path}", {
+              path: uri.path,
+            }),
+            definition: { name, type: "Compute", code },
+            contextName,
+            extraArguments: html ? HTML_RESULT_ARGUMENTS : undefined,
+            expiresAfter: keepResultsFor(),
+          });
+        },
+      );
+      await this.track(job);
+    } catch (error) {
+      window.showErrorMessage(
+        l10n.t(BackgroundJobMessages.SubmitError, {
+          name,
+          message: backgroundJobErrorMessage(error),
+        }),
+      );
+    }
+  }
+
+  /**
+   * The SAS code the Studio Development service generates for the flow at
+   * `uri`. An open editor's text counts, saved or not, so what you see is
+   * what runs.
+   */
+  private async flowCode(uri: Uri, name: string): Promise<string> {
+    const open = workspace.textDocuments.find(
+      (d) => d.uri.toString() === uri.toString(),
+    );
+    const flowJson =
+      open?.getText() ??
+      new TextDecoder().decode(await workspace.fs.readFile(uri));
+    let generated: string;
+    try {
+      generated = await this.model.generateFlowCode(flowJson);
+    } catch (error) {
+      throw error instanceof StudioServiceMissingError
+        ? new Error(BackgroundJobMessages.FlowServiceMissing)
+        : error;
+    }
+    if (!generated.trim()) {
+      throw new Error(l10n.t(BackgroundJobMessages.FlowNoCode, { name }));
+    }
+    return generated;
+  }
+
+  /** Open the SAS code of a flow, as SAS Studio's Generated Code tab shows it. */
+  private async showFlowCode(flow: unknown): Promise<void> {
+    const uri = resourceUriOf(flow) ?? window.activeTextEditor?.document.uri;
+    if (!uri) {
+      return;
+    }
+    if (!getActiveViyaEndpoint() || this.processJobs.get()) {
+      window.showWarningMessage(BackgroundJobMessages.FlowCodeNeedsViya);
+      return;
+    }
+    const name = jobNameFor({ fileName: uri.path });
+    try {
+      const code = await window.withProgress(
+        {
+          location: ProgressLocation.Window,
+          title: l10n.t(BackgroundJobMessages.GeneratingFlowCode, { name }),
+        },
+        () => this.flowCode(uri, name),
+      );
+      await window.showTextDocument(
+        await workspace.openTextDocument({ language: "sas", content: code }),
+        { viewColumn: ViewColumn.Beside, preview: false },
+      );
+    } catch (error) {
+      window.showErrorMessage(
+        l10n.t(BackgroundJobMessages.FlowCodeError, {
           name,
           message: backgroundJobErrorMessage(error),
         }),

@@ -215,6 +215,8 @@
   "views.SAS.unsupportedConnection": "Your connection does not support SAS content navigation within the SAS Extension for Positron. You can access files only using the Explorer view.",
   "views.SAS.welcome": "To use the SAS Extension for Positron, you must sign in to SAS.\n[Sign In](command:SAS.authorize)",
   "commands.SAS.backgroundJob.submit": "Submit as Background Job",
+  "commands.SAS.backgroundJob.submitFlow": "Run Flow as Background Job",
+  "commands.SAS.flow.showCode": "Show Generated SAS Code",
   "commands.SAS.backgroundJob.cancel": "Cancel Background Job",
   "commands.SAS.backgroundJob.openLog": "Open Log",
   "commands.SAS.backgroundJob.openResults": "Open Results",

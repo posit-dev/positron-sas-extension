@@ -1757,6 +1757,18 @@
         "icon": "$(cloud-upload)"
       },
       {
+        "command": "SAS.backgroundJob.submitFlow",
+        "title": "%commands.SAS.backgroundJob.submitFlow%",
+        "category": "SAS",
+        "icon": "$(cloud-upload)"
+      },
+      {
+        "command": "SAS.flow.showCode",
+        "title": "%commands.SAS.flow.showCode%",
+        "category": "SAS",
+        "icon": "$(code)"
+      },
+      {
         "command": "SAS.backgroundJob.cancel",
         "title": "%commands.SAS.backgroundJob.cancel%",
         "category": "SAS",
@@ -2571,6 +2583,11 @@
           "command": "SAS.content.convertNotebookToFlow",
           "when": "resourceExtname == .sasnb && SAS.connectionType == rest && !SAS.connection.direct",
           "group": "actionsgroup@0"
+        },
+        {
+          "command": "SAS.backgroundJob.submitFlow",
+          "when": "resourceExtname == .flw && !listMultiSelection && SAS.connectionType == rest && SAS.backgroundJobsAvailable",
+          "group": "6_sas@21"
         }
       ],
       "view/item/context": [
@@ -2752,6 +2769,11 @@
         {
           "command": "SAS.backgroundJob.submit",
           "when": "(view == contentdataprovider && viewItem =~ /submitAsBackgroundJob/ || view == serverdataprovider && resourceExtname == .sas) && !listMultiSelection && ((SAS.connectionType == rest && SAS.backgroundJobsAvailable) || SAS.connectionType =~ /^(stdio|ssh|com|iom)$/)",
+          "group": "actionsgroup@1"
+        },
+        {
+          "command": "SAS.backgroundJob.submitFlow",
+          "when": "(view == contentdataprovider && viewItem =~ /submitFlowAsBackgroundJob/ || view == serverdataprovider && resourceExtname == .flw) && !listMultiSelection && SAS.connectionType == rest && SAS.backgroundJobsAvailable",
           "group": "actionsgroup@1"
         },
         {
@@ -3387,6 +3409,14 @@
       ],
       "editor/title/run": [
         {
+          "when": "resourceExtname == .flw && SAS.connectionType == rest && SAS.backgroundJobsAvailable",
+          "command": "SAS.backgroundJob.submitFlow"
+        },
+        {
+          "when": "resourceExtname == .flw && SAS.connectionType == rest",
+          "command": "SAS.flow.showCode"
+        },
+        {
           "when": "resourceExtname == .sas && resourceScheme == sasClinicalWorkspace && SAS.clinical.jobsAvailable",
           "command": "SAS.clinical.job.runProgram"
         },
@@ -3408,6 +3438,11 @@
         }
       ],
       "editor/context": [
+        {
+          "when": "resourceExtname == .flw && SAS.connectionType == rest",
+          "command": "SAS.flow.showCode",
+          "group": "navigation@6"
+        },
         {
           "when": "resourceExtname == .sas && resourceScheme == sasClinicalWorkspace && SAS.clinical.jobsAvailable",
           "command": "SAS.clinical.job.runProgram",
@@ -3555,6 +3590,14 @@
         {
           "when": "((SAS.connectionType == rest && SAS.backgroundJobsAvailable) || SAS.connectionType =~ /^(stdio|ssh|com|iom)$/) && editorLangId =~ /^(sas|python|r|sql)$/",
           "command": "SAS.backgroundJob.submit"
+        },
+        {
+          "when": "resourceExtname == .flw && SAS.connectionType == rest && SAS.backgroundJobsAvailable",
+          "command": "SAS.backgroundJob.submitFlow"
+        },
+        {
+          "when": "resourceExtname == .flw && SAS.connectionType == rest",
+          "command": "SAS.flow.showCode"
         },
         {
           "when": "SAS.connectionType == rest && SAS.backgroundJobsAvailable",
@@ -4337,7 +4380,8 @@
         "id": "json",
         "extensions": [
           ".cjob",
-          ".cmnf"
+          ".cmnf",
+          ".flw"
         ]
       }
     ],

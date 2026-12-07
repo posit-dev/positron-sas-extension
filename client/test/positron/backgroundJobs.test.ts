@@ -19,6 +19,7 @@ import {
   JobNotFoundError,
   JobsModel,
   PreconditionFailedError,
+  StudioServiceMissingError,
 } from "../../src/backgroundJobs/JobsModel";
 import {
   asJobState,
@@ -422,6 +423,35 @@ describe("background JobsModel", () => {
     expect(body)
       .to.have.property("arguments")
       .that.deep.equals({ _contextName: "ctx", _queue: "batch" });
+  });
+
+  it("asks the Studio Development service for the code of a flow", async () => {
+    fake.route([
+      "POST",
+      "/studioDevelopment/code",
+      { data: { code: "data one; run;" } },
+    ]);
+    expect(await model.generateFlowCode('{"nodes":{}}')).to.equal(
+      "data one; run;",
+    );
+    const [call] = fake.calls;
+    // The flow travels in the request, so it works wherever the file is.
+    expect(call.data).to.deep.equal({
+      object: {
+        value: '{"nodes":{}}',
+        mediaType: "application/vnd.sas.dataflow",
+      },
+      initCode: true,
+      wrapperCode: false,
+    });
+    expect(call.headers?.["Content-Type"]).to.equal("application/json");
+  });
+
+  it("reports a server without the Studio Development service", async () => {
+    fake.route(["POST", "/studioDevelopment/code", { status: 404 }]);
+    expect(await rejection(model.generateFlowCode("{}"))).to.be.instanceOf(
+      StudioServiceMissingError,
+    );
   });
 
   it("reads the state as text, which is all the endpoint serves", async () => {

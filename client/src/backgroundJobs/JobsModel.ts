@@ -39,6 +39,8 @@ export class AlreadyFinishedError extends Error {}
 export class JobNotFoundError extends Error {}
 /** The definition changed under us; re-read the ETag and try again (412). */
 export class PreconditionFailedError extends Error {}
+/** The server has no Studio Development service (404). */
+export class StudioServiceMissingError extends Error {}
 
 interface Backend {
   getConnection(): Promise<RestConnection>;
@@ -268,6 +270,41 @@ export class JobsModel {
       },
     );
     return response.data;
+  }
+
+  /**
+   * The SAS code SAS Studio would run for a flow: the Studio Development
+   * service generates it from the flow's JSON, with the session setup of
+   * SAS Studio (`initCode`) so that the flow sees the same macros and
+   * autoexec as in SAS Studio. A server without the service answers 404.
+   */
+  async generateFlowCode(flowJson: string): Promise<string> {
+    const connection = await this.backend.getConnection();
+    try {
+      const response = await connection.post<{ code?: string }>(
+        "/studioDevelopment/code",
+        {
+          object: {
+            value: flowJson,
+            mediaType: "application/vnd.sas.dataflow",
+          },
+          initCode: true,
+          wrapperCode: false,
+        },
+        {
+          headers: this.headers({
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          }),
+        },
+      );
+      return response.data?.code ?? "";
+    } catch (error) {
+      if (statusOf(error) === 404) {
+        throw new StudioServiceMissingError();
+      }
+      throw error;
+    }
   }
 
   /** The job's state. This endpoint is text/plain only; JSON gives 406. */
