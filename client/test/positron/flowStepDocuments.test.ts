@@ -53,10 +53,14 @@ class FakeUri {
   }
 }
 
-describe("StepDocuments", () => {
+// These files also run inside a real VS Code (test-client), where `vscode` is
+// the real module and there is nothing to add to: the suite is for the mocked
+// run (test-positron) only.
+const mock = require.cache.__vscode_mock__?.exports;
+
+(mock ? describe : describe.skip)("StepDocuments", () => {
   // The shared vscode mock has only what most tests need; this test adds what
   // the provider uses, and takes it away again.
-  const mock = require.cache.__vscode_mock__.exports;
   const added = ["Uri", "l10n", "workspace", "commands"];
   const flow = FakeUri.parse("file:/home/me/Prepare.flw");
   let changeListeners: ((event: unknown) => void)[];
