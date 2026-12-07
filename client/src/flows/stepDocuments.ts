@@ -14,6 +14,7 @@ import {
   workspace,
 } from "vscode";
 
+import { flowText } from "./documentEdit";
 import { FlowMessages } from "./messages";
 import { stepCodeOf } from "./stepCode";
 import {
@@ -25,21 +26,6 @@ import {
 } from "./stepSource";
 
 export const STEP_SCHEME = "sasFlowStep";
-
-/** The text of a flow: the open document's, saved or not, else the file's. */
-async function flowText(flow: Uri): Promise<string | undefined> {
-  const open = workspace.textDocuments.find(
-    (d) => d.uri.toString() === flow.toString(),
-  );
-  if (open) {
-    return open.getText();
-  }
-  try {
-    return new TextDecoder().decode(await workspace.fs.readFile(flow));
-  } catch {
-    return undefined;
-  }
-}
 
 export class StepDocuments implements TextDocumentContentProvider, Disposable {
   private readonly changed = new EventEmitter<Uri>();
@@ -100,7 +86,13 @@ export class StepDocuments implements TextDocumentContentProvider, Disposable {
         : "sas";
     return Uri.from({
       scheme: STEP_SCHEME,
-      path: `/${stepFileName(source.node.name, language)}`,
+      // The tab says what the file is: only a program step's code is yours.
+      path: `/${stepFileName(
+        source.type === "program"
+          ? source.node.name
+          : `${source.node.name} ${FlowMessages.GeneratedSuffix}`,
+        language,
+      )}`,
       query: stepQuery(flow.toString(), nodeId),
     });
   }
@@ -124,7 +116,10 @@ export class StepDocuments implements TextDocumentContentProvider, Disposable {
     if (code === undefined) {
       return FlowMessages.StepNeedsViya;
     }
-    return stepCodeOf(code, target.nodeId) ?? FlowMessages.StepNoGeneratedCode;
+    const step = stepCodeOf(code, target.nodeId);
+    return step === undefined
+      ? FlowMessages.StepNoGeneratedCode
+      : `${FlowMessages.GeneratedBanner}\n\n${step}`;
   }
 
   private generatedCode(flow: Uri, text: string): Promise<string | undefined> {

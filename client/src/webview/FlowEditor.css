@@ -119,7 +119,6 @@ body {
     --vscode-editorWidget-background,
     var(--vscode-editor-background)
   );
-  overflow: hidden;
   cursor: pointer;
 }
 
@@ -261,4 +260,37 @@ body {
 
 .flow-panel-open {
   margin: 8px 0;
+}
+
+.flow-panel-buttons {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.flow-panel-buttons .flow-panel-open {
+  margin: 0;
+}
+
+.flow-panel-name {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0;
+}
+
+.flow-panel-name input {
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, transparent);
+  padding: 4px 6px;
+  font: inherit;
+}
+
+.flow-panel-name input:focus {
+  outline: 1px solid var(--vscode-focusBorder);
+}
+
+.flow-panel-hint {
+  opacity: 0.75;
 }

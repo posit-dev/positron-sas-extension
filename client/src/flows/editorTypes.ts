@@ -3,6 +3,7 @@
 //
 // Messages between the flow viewer (FlowEditorProvider.ts) and its webview
 // (webview/FlowEditor.tsx). No vscode import: the webview bundles this file.
+import type { FlowOperation } from "./operations";
 
 export interface FlowEditorLabels {
   run: string;
@@ -24,11 +25,27 @@ export interface FlowEditorLabels {
   generatedCode: string;
   noGeneratedCode: string;
   openInEditor: string;
+  addSas: string;
+  addPython: string;
+  stepName: string;
+  deleteStep: string;
+  deleteConnection: string;
+  editHint: string;
+  readOnlyHint: string;
 }
 
 export type ToFlowEditor =
-  | { type: "init"; text: string; fileName: string; labels: FlowEditorLabels }
+  | {
+      type: "init";
+      text: string;
+      fileName: string;
+      labels: FlowEditorLabels;
+      /** The flow cannot be saved (a read-only file system): view only. */
+      readOnly: boolean;
+    }
   | { type: "text"; text: string }
+  /** Select a step, such as the one just added. */
+  | { type: "select"; laneId: string; nodeId: string }
   | {
       type: "stepCode";
       nodeId: string;
@@ -43,6 +60,7 @@ export type FromFlowEditor =
   | { type: "showCode" }
   | { type: "formattedJson" }
   | { type: "openText" }
+  | { type: "edit"; operation: FlowOperation }
   | { type: "openStepCode"; nodeId: string }
   | {
       type: "stepCode";

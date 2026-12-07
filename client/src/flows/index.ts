@@ -22,6 +22,7 @@ import {
   FlowEditorProvider,
 } from "./FlowEditorProvider";
 import { FlowMessages } from "./messages";
+import { ProgramDocuments } from "./programDocuments";
 import { StepDocuments } from "./stepDocuments";
 
 export const FLOW_JSON_SCHEME = "sasFlowJson";
@@ -98,9 +99,11 @@ export class FlowJsonDocuments
 export function registerFlowViewer(context: ExtensionContext): void {
   const documents = new FlowJsonDocuments();
   const steps = new StepDocuments();
+  const programs = new ProgramDocuments();
   context.subscriptions.push(
     documents,
     steps,
+    programs,
     commands.registerCommand(
       "SAS.flow.openStepCode",
       async (flow?: unknown, nodeId?: string) => {
@@ -108,7 +111,13 @@ export function registerFlowViewer(context: ExtensionContext): void {
         if (!source || !nodeId) {
           return;
         }
-        const uri = await steps.uriFor(source, nodeId);
+        // A program step is a file whose saving writes the code back into the
+        // flow, where the flow can be changed; any other step is read-only.
+        const writable =
+          workspace.fs.isWritableFileSystem(source.scheme) !== false;
+        const uri =
+          (writable ? await programs.uriFor(source, nodeId) : undefined) ??
+          (await steps.uriFor(source, nodeId));
         if (!uri) {
           window.showInformationMessage(FlowMessages.NoStepCode);
           return;

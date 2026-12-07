@@ -1,6 +1,7 @@
 import concurrently from "concurrently";
 import esbuild from "esbuild";
 import fs from "fs";
+import path from "path";
 
 const dev = process.argv[2];
 
@@ -16,6 +17,25 @@ const plugins = [
     },
   },
 ];
+
+// jsonc-parser's "main" is a UMD file that loads its parts through a `require`
+// handed to a factory function, which esbuild can't follow: the bundle then
+// fails at run time with "Cannot find module './impl/format'". Its ES module
+// build bundles. The server's own copy (pyright) is left as it is.
+const jsoncParserEsm = {
+  name: "jsonc-parser-esm",
+  setup(build) {
+    build.onResolve({ filter: /^jsonc-parser$/ }, (args) =>
+      args.importer.includes(`${path.sep}client${path.sep}src${path.sep}`)
+        ? {
+            path: path.resolve(
+              "client/node_modules/jsonc-parser/lib/esm/main.js",
+            ),
+          }
+        : undefined,
+    );
+  },
+};
 
 const commonBuildOptions = {
   bundle: true,
@@ -47,6 +67,7 @@ const nodeBuildOptions = {
     "./server/dist/node/server": "./server/src/node/server.ts",
   },
   platform: "node",
+  plugins: [...(dev ? plugins : []), jsoncParserEsm],
 };
 
 const browserBuildOptions = {

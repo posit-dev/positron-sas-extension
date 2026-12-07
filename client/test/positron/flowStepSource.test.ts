@@ -4,6 +4,7 @@ import { expect } from "chai";
 import { existsSync, readFileSync } from "fs";
 import { join } from "path";
 
+import type { FlowNode } from "../../src/flows/model";
 import {
   parseStepQuery,
   programLanguage,
@@ -43,8 +44,24 @@ describe("stepSource", () => {
 });
 
 describe("programLanguage", () => {
-  const python = { id: "a", kind: "python", name: "p", x: 0, y: 0 } as const;
-  const sas = { id: "b", kind: "sas", name: "s", x: 0, y: 0 } as const;
+  const python: FlowNode = {
+    id: "a",
+    path: ["nodes", "a"],
+    locationStyle: "location",
+    kind: "python",
+    name: "p",
+    x: 0,
+    y: 0,
+  };
+  const sas: FlowNode = {
+    id: "b",
+    path: ["nodes", "b"],
+    locationStyle: "location",
+    kind: "sas",
+    name: "s",
+    x: 0,
+    y: 0,
+  };
 
   it("is SAS for SAS steps and for anything that is not the Python step", () => {
     expect(programLanguage(sas, "import os")).to.equal("sas");

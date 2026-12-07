@@ -4687,7 +4687,7 @@
             "filenamePattern": "*.flw"
           }
         ],
-        "priority": "option"
+        "priority": "default"
       },
       {
         "viewType": "SAS.clinical.jobEditor",
