@@ -220,6 +220,31 @@ class ContentDataProvider
     this.refresh();
   }
 
+  private connecting?: Promise<void>;
+
+  /**
+   * The tree connects when it is first shown. A file can be opened before
+   * that, such as a tab restored after a reload while this view is hidden, so
+   * reading or saving one connects first rather than failing on a missing
+   * connection.
+   */
+  private async ensureConnected(): Promise<void> {
+    if (this.model.connected()) {
+      return;
+    }
+    const profile: ViyaProfile | undefined = profileConfig.getProfileByName(
+      profileConfig.getActiveProfile(),
+    );
+    const endpoint = profile?.endpoint;
+    if (!endpoint) {
+      return;
+    }
+    this.connecting ??= this.connect(endpoint).finally(() => {
+      this.connecting = undefined;
+    });
+    await this.connecting;
+  }
+
   public async getTreeItem(item: ContentItem): Promise<TreeItem> {
     const isContainer = getIsContainer(item);
     const uri = await this.model.getUri(item, false);
@@ -253,6 +278,7 @@ class ContentDataProvider
 
   public async provideTextDocumentContent(uri: Uri): Promise<string> {
     // use text document content provider to display the readonly editor for the files in the recycle bin
+    await this.ensureConnected();
     return (await this.model.getContentByUri(uri)).toString();
   }
 
@@ -266,12 +292,14 @@ class ContentDataProvider
   }
 
   public async stat(uri: Uri): Promise<FileStat> {
+    await this.ensureConnected();
     return await this.model
       .getResourceByUri(uri)
       .then((resource): FileStat => resource.fileStat);
   }
 
   public async readFile(uri: Uri): Promise<Uint8Array> {
+    await this.ensureConnected();
     return await this.model.getContentByUri(uri);
   }
 
@@ -364,7 +392,8 @@ class ContentDataProvider
     }
   }
 
-  public writeFile(uri: Uri, content: Uint8Array): void | Promise<void> {
+  public async writeFile(uri: Uri, content: Uint8Array): Promise<void> {
+    await this.ensureConnected();
     return this.model.saveContentToUri(uri, content);
   }
 
