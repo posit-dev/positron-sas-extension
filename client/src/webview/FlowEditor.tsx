@@ -24,6 +24,7 @@ import type {
   FromFlowEditor,
   ToFlowEditor,
 } from "../flows/editorTypes";
+import { highlightCode } from "../flows/highlight";
 import { FlowLane, FlowNode, parseFlow } from "../flows/model";
 
 import "./FlowEditor.css";
@@ -201,6 +202,20 @@ function layout(
 /** Generated SAS of a step: asked for, then arrived (without code if none). */
 type StepCodeState = { loading: boolean; code?: string };
 
+/** Code in the panel, coloured by the editor's theme colours (see the CSS). */
+function Code(props: { code: string; language: "sas" | "python-or-r" }) {
+  const html = useMemo(
+    () => highlightCode(props.code, props.language),
+    [props.code, props.language],
+  );
+  // The HTML is highlight.js output, in which all of the code is escaped.
+  return (
+    <pre>
+      <code dangerouslySetInnerHTML={{ __html: html }} />
+    </pre>
+  );
+}
+
 function GeneratedCode(props: {
   labels: FlowEditorLabels;
   state?: StepCodeState;
@@ -226,7 +241,7 @@ function GeneratedCode(props: {
   return (
     <>
       <h4>{labels.generatedCode}</h4>
-      <pre>{state.code}</pre>
+      <Code code={state.code} language="sas" />
     </>
   );
 }
@@ -363,7 +378,12 @@ function App() {
                 {selected.hasCode ? (
                   <>
                     <h4>{labels.programCode}</h4>
-                    <pre>{selected.code}</pre>
+                    <Code
+                      code={selected.code}
+                      language={
+                        selected.kind === "python" ? "python-or-r" : "sas"
+                      }
+                    />
                   </>
                 ) : selected.kind === "table" ||
                   selected.kind === "outputTable" ? (

@@ -198,3 +198,56 @@ body {
 .flow-panel-button:hover {
   background: var(--vscode-button-hoverBackground);
 }
+
+/*
+ * Code colours. A webview gets no token colours of the theme, so these use the
+ * theme's own colours for the same kinds of thing, and follow a light or dark
+ * theme.
+ */
+.flow-panel .hljs-comment,
+.flow-panel .hljs-quote {
+  color: var(--vscode-descriptionForeground, #6a9955);
+  font-style: italic;
+}
+
+.flow-panel .hljs-keyword,
+.flow-panel .hljs-selector-tag,
+.flow-panel .hljs-doctag {
+  color: var(--vscode-symbolIcon-keywordForeground, #569cd6);
+}
+
+.flow-panel .hljs-string,
+.flow-panel .hljs-regexp,
+.flow-panel .hljs-template-variable {
+  color: var(--vscode-debugTokenExpression-string, #ce9178);
+}
+
+.flow-panel .hljs-number,
+.flow-panel .hljs-literal {
+  color: var(--vscode-debugTokenExpression-number, #b5cea8);
+}
+
+.flow-panel .hljs-built_in,
+.flow-panel .hljs-title,
+.flow-panel .hljs-title.function_,
+.flow-panel .hljs-function {
+  color: var(--vscode-symbolIcon-functionForeground, #dcdcaa);
+}
+
+.flow-panel .hljs-title.class_,
+.flow-panel .hljs-type {
+  color: var(--vscode-symbolIcon-classForeground, #4ec9b0);
+}
+
+.flow-panel .hljs-variable,
+.flow-panel .hljs-params,
+.flow-panel .hljs-attr,
+.flow-panel .hljs-attribute {
+  color: var(--vscode-symbolIcon-variableForeground, #9cdcfe);
+}
+
+.flow-panel .hljs-meta,
+.flow-panel .hljs-symbol,
+.flow-panel .hljs-operator {
+  color: var(--vscode-symbolIcon-constantForeground, #4fc1ff);
+}
