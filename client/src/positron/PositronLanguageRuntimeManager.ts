@@ -18,8 +18,10 @@ import type { Profile } from "../components/profile";
 import { SASLanguageRuntimeSession } from "./PositronLanguageRuntimeSession";
 import {
   forgetConsole,
+  isPersistentProfile,
   isRestorableProfile,
   recordedConsole,
+  recordedSessionState,
   restoreSettled,
   restoreValidated,
   takePendingAttach,
@@ -254,6 +256,19 @@ export class SASLanguageRuntimeManager implements LanguageRuntimeManager {
       return false;
     }
     if (!isRestorableProfile(this._profileConfig.getProfileByName(record.profile))) {
+      await forgetConsole(sessionId);
+      restoreSettled(sessionId);
+      return false;
+    }
+    // A persistent SSH session that is gone (the server ended it, or this is
+    // a new Workbench session): drop the console instead of restoring it
+    // just to say so. When that can't be told without a prompt, restore it:
+    // the console then finds out when it attaches.
+    const profile = this._profileConfig.getProfileByName(record.profile);
+    if (
+      isPersistentProfile(profile) &&
+      (await recordedSessionState(profile, record.remoteId)) === "gone"
+    ) {
       await forgetConsole(sessionId);
       restoreSettled(sessionId);
       return false;

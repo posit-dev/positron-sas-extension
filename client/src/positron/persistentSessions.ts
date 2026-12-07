@@ -19,6 +19,7 @@ import { Client } from "ssh2";
 import { profileConfig } from "../commands/profile";
 import { ConnectionType, Profile, SSHProfile } from "../components/profile";
 import { Session } from "../connection/session";
+import { AuthHandler, AuthPresenter } from "../connection/ssh/auth";
 import { sshConnectConfig } from "../connection/ssh/connect";
 import { execText } from "../connection/ssh/persistent/channel";
 import {
@@ -26,12 +27,14 @@ import {
   closeCommand,
   listCommand,
   parseList,
+  statusCommand,
 } from "../connection/ssh/persistent/scripts";
 import {
   isPersistentSSH,
   isWindowsSSHProfile,
 } from "../connection/ssh/platform";
 import { consoleSessionIds, getPositronApi } from "./index";
+import { RemoteSessionState, remoteSessionState } from "./restoreCheck";
 import { RestoreGate } from "./restoreGate";
 
 const STATE_KEY = "SAS.persistentSessions";
@@ -184,6 +187,44 @@ async function withConnection<T>(
   } finally {
     conn.end();
   }
+}
+
+/** How long a restored console waits to learn whether its session is there. */
+const STATUS_TIMEOUT_MS = 8_000;
+
+/**
+ * Presents no prompts: a check at startup must not ask for a password, or a
+ * passphrase, that the console would ask for again when it attaches.
+ */
+const noPrompts: AuthPresenter = {
+  presentPasswordPrompt: () => Promise.reject(new Error("no prompts")),
+  presentPassphrasePrompt: () => Promise.reject(new Error("no prompts")),
+  // Never answered: the timeout ends the connection.
+  presentMultiplePrompts: () => new Promise<string[]>(() => {}),
+};
+
+/**
+ * Whether the SAS session a restored console of an SSH profile ran is still
+ * on the server, asked over a connection that can't prompt: with a key or
+ * an SSH agent that works without a prompt. Otherwise "unknown".
+ */
+export function recordedSessionState(
+  profile: SSHProfile,
+  id: string,
+): Promise<RemoteSessionState> {
+  let conn: Client | undefined;
+  return remoteSessionState(async () => {
+    conn = new Client();
+    const connecting = conn;
+    await new Promise<void>((resolve, reject) => {
+      connecting
+        .on("ready", () => resolve())
+        .on("error", reject)
+        .on("close", () => reject(new Error("closed")))
+        .connect(sshConnectConfig(profile, reject, new AuthHandler(noPrompts)));
+    });
+    return (await execText(connecting, statusCommand(id))).stdout;
+  }, STATUS_TIMEOUT_MS).finally(() => conn?.end());
 }
 
 export function listRemoteSessions(
