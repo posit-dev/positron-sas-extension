@@ -214,6 +214,13 @@ export class BackgroundJobs implements Disposable {
       commands.registerCommand("SAS.flow.showCode", (flow?: unknown) =>
         this.showFlowCode(flow),
       ),
+      // For the flow viewer, which shows the part of this code of one step.
+      // Quiet: no message when there is no code, the viewer shows a button.
+      commands.registerCommand(
+        "SAS.flow.generatedCode",
+        (flow?: unknown, quiet?: boolean) =>
+          this.generatedFlowCode(flow, quiet === true),
+      ),
       commands.registerCommand(
         "SAS.backgroundJob.submitFlow",
         (flow?: unknown) => this.submitFlow(flow),
@@ -476,34 +483,52 @@ export class BackgroundJobs implements Disposable {
   }
 
   /** Open the SAS code of a flow, as SAS Studio's Generated Code tab shows it. */
-  private async showFlowCode(flow: unknown): Promise<void> {
+  /**
+   * The SAS code SAS Studio would generate for a flow, or undefined after
+   * telling the user why there is none. Also used by the flow viewer.
+   */
+  private async generatedFlowCode(
+    flow: unknown,
+    quiet = false,
+  ): Promise<string | undefined> {
     const uri = resourceUriOf(flow) ?? window.activeTextEditor?.document.uri;
     if (!uri) {
-      return;
+      return undefined;
     }
     if (!getActiveViyaEndpoint() || this.processJobs.get()) {
-      window.showWarningMessage(BackgroundJobMessages.FlowCodeNeedsViya);
-      return;
+      if (!quiet) {
+        window.showWarningMessage(BackgroundJobMessages.FlowCodeNeedsViya);
+      }
+      return undefined;
     }
     const name = jobNameFor({ fileName: uri.path });
     try {
-      const code = await window.withProgress(
+      return await window.withProgress(
         {
           location: ProgressLocation.Window,
           title: l10n.t(BackgroundJobMessages.GeneratingFlowCode, { name }),
         },
         () => this.flowCode(uri, name),
       );
+    } catch (error) {
+      if (!quiet) {
+        window.showErrorMessage(
+          l10n.t(BackgroundJobMessages.FlowCodeError, {
+            name,
+            message: backgroundJobErrorMessage(error),
+          }),
+        );
+      }
+      return undefined;
+    }
+  }
+
+  private async showFlowCode(flow: unknown): Promise<void> {
+    const code = await this.generatedFlowCode(flow);
+    if (code !== undefined) {
       await window.showTextDocument(
         await workspace.openTextDocument({ language: "sas", content: code }),
         { viewColumn: ViewColumn.Beside, preview: false },
-      );
-    } catch (error) {
-      window.showErrorMessage(
-        l10n.t(BackgroundJobMessages.FlowCodeError, {
-          name,
-          message: backgroundJobErrorMessage(error),
-        }),
       );
     }
   }

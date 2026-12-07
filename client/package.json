@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@vscode/debugadapter": "^1.68.0",
+    "@xyflow/react": "^13.0.3",
     "ag-grid-community": "^36.3.0",
     "ag-grid-react": "^36.3.0",
     "axios": "^1.21.1",
