@@ -345,4 +345,178 @@ describe("SasDataConnectionsDriver dataset details", () => {
       title: "Columns",
     });
   });
+
+  describe("refreshLibrariesIfChanged", () => {
+    let clock: sinon.SinonFakeTimers;
+    beforeEach(() => {
+      clock = sinon.useFakeTimers();
+    });
+    afterEach(() => clock.restore());
+
+    // Plays Positron: asks what is discoverable whenever the driver changes.
+    function watch(driver: SasDataConnectionsDriver) {
+      const seen: string[][] = [];
+      driver.onDidChange(() => {
+        void driver
+          .discoverConnections()
+          .then((found) => seen.push(found.map(({ id }) => id)));
+      });
+      return seen;
+    }
+
+    async function refresh(driver: SasDataConnectionsDriver) {
+      const done = driver.refreshLibrariesIfChanged("Viya");
+      await clock.tickAsync(5000);
+      await done;
+    }
+
+    async function listed(driver: SasDataConnectionsDriver) {
+      await (
+        await driver.connect("session", { profile: "Viya" })
+      ).getChildren();
+    }
+
+    it("leaves the connection out for one cycle when a libref appeared", async () => {
+      const driver = new SasDataConnectionsDriver();
+      const source = makeSource();
+      driver.addSource(source);
+      await listed(driver);
+      const seen = watch(driver);
+
+      const getLibraryList = sinon.stub().resolves(["SASHELP", "SDTM", "WORK"]);
+      source.client.getLibraryList = getLibraryList;
+      await refresh(driver);
+
+      expect(seen).to.deep.equal([[], ["Viya"]]);
+      expect(getLibraryList.lastCall.args).to.deep.equal(["background"]);
+    });
+
+    it("refreshes in place when Positron listens to onDidChangeChildren", async () => {
+      const driver = new SasDataConnectionsDriver();
+      const source = makeSource();
+      driver.addSource(source);
+      const connection = await driver.connect("session", { profile: "Viya" });
+      // What Positron does from posit-dev/positron#17720 on, when it connects.
+      const refreshed = sinon.spy();
+      connection.onDidChangeChildren!(refreshed);
+      await connection.getChildren();
+      const seen = watch(driver);
+
+      source.client.getLibraryList = sinon
+        .stub()
+        .resolves(["SASHELP", "SDTM", "WORK"]);
+      await refresh(driver);
+
+      expect({ refreshed: refreshed.callCount, seen }).to.deep.equal({
+        refreshed: 1,
+        seen: [],
+      });
+    });
+
+    it("falls back to reconnecting once Positron stopped listening", async () => {
+      const driver = new SasDataConnectionsDriver();
+      const source = makeSource();
+      driver.addSource(source);
+      const connection = await driver.connect("session", { profile: "Viya" });
+      const subscription = connection.onDidChangeChildren!(() => {});
+      subscription.dispose();
+      subscription.dispose();
+      await connection.getChildren();
+      const seen = watch(driver);
+
+      source.client.getLibraryList = sinon
+        .stub()
+        .resolves(["SASHELP", "SDTM", "WORK"]);
+      await refresh(driver);
+
+      expect(seen).to.deep.equal([[], ["Viya"]]);
+    });
+
+    describe("when a console starts or reconnects", () => {
+      // Lets the timers of a reconnect run out.
+      const settle = () => clock.tickAsync(5000);
+
+      it("refreshes in place, without comparing libraries", async () => {
+        const driver = new SasDataConnectionsDriver();
+        const first = makeSource();
+        driver.addSource(first);
+        const connection = await driver.connect("session", { profile: "Viya" });
+        const refreshed = sinon.spy();
+        connection.onDidChangeChildren!(refreshed);
+        await connection.getChildren();
+
+        const restarted = makeSource();
+        driver.addSource(restarted);
+        await settle();
+
+        expect(refreshed.callCount).to.equal(1);
+        expect(restarted.client.getLibraryList).to.have.property(
+          "callCount",
+          0,
+        );
+      });
+
+      it("reconnects on Positron without the event, also after the old console ended", async () => {
+        const driver = new SasDataConnectionsDriver();
+        const registration = driver.addSource(makeSource());
+        await listed(driver);
+        const seen = watch(driver);
+
+        registration.dispose();
+        driver.addSource(makeSource());
+        await settle();
+
+        // The ended console, the new one, then the cycle without it.
+        expect(seen).to.deep.equal([[], ["Viya"], [], ["Viya"]]);
+      });
+
+      it("does nothing when the pane never listed the profile's libraries", async () => {
+        const driver = new SasDataConnectionsDriver();
+        driver.addSource(makeSource());
+        const seen = watch(driver);
+
+        driver.addSource(makeSource());
+        await settle();
+
+        expect(seen).to.deep.equal([["Viya"]]);
+      });
+
+      it("does nothing once Positron closed the connection", async () => {
+        const driver = new SasDataConnectionsDriver();
+        driver.addSource(makeSource());
+        const connection = await driver.connect("session", { profile: "Viya" });
+        await connection.getChildren();
+        await connection.disconnect();
+        const seen = watch(driver);
+
+        driver.addSource(makeSource());
+        await settle();
+
+        expect(seen).to.deep.equal([["Viya"]]);
+      });
+    });
+
+    it("does nothing when the libraries are the same", async () => {
+      const driver = new SasDataConnectionsDriver();
+      driver.addSource(makeSource());
+      await listed(driver);
+      const seen = watch(driver);
+
+      await refresh(driver);
+
+      expect(seen).to.deep.equal([]);
+    });
+
+    it("does nothing when the pane never listed the libraries", async () => {
+      const driver = new SasDataConnectionsDriver();
+      const source = makeSource();
+      driver.addSource(source);
+      const seen = watch(driver);
+
+      await refresh(driver);
+
+      expect(seen).to.deep.equal([]);
+      expect(source.client.getLibraryList).to.have.property("callCount", 0);
+    });
+  });
 });

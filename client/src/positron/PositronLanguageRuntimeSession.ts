@@ -1219,6 +1219,11 @@ export class SASLanguageRuntimeSession implements LanguageRuntimeSession {
         // Refresh the Data Explorers whose datasets the run changed. After
         // idle, so it runs after anything queued while the code ran.
         this.refreshDataExplorers().catch(() => {});
+
+        // Show librefs the run assigned (or cleared) in the Data Connections pane.
+        getDataConnectionsDriver()
+          ?.refreshLibrariesIfChanged(this._profileName)
+          .catch(() => {});
       })
       .catch((error) => {
         console.error(`Execution error:`, error);
