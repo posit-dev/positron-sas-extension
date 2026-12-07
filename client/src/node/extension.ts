@@ -72,6 +72,7 @@ import {
 } from "../positron";
 import { BackgroundJobs } from "../backgroundJobs";
 import { ClinicalRepository } from "../clinical";
+import { registerFlowViewer } from "../flows";
 import { registerLsaf } from "../lsaf";
 import { Sas7bdatEditorProvider } from "../positron/Sas7bdatEditorProvider";
 import {
@@ -251,6 +252,8 @@ export async function activate(context: ExtensionContext) {
   ClinicalRepository.register(context);
   // Submit programs as SAS Viya background jobs (#150).
   BackgroundJobs.register(context);
+  // View SAS Studio flows (.flw) as a canvas and as formatted JSON.
+  registerFlowViewer(context);
   // Run SAS programs as Posit Workbench Jobs, with sasjob.
   registerWorkbenchJobs(context);
   // SAS Life Science Analytics Framework, when an LSAF server is configured.

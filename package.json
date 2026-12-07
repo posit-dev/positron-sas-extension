@@ -1769,6 +1769,12 @@
         "icon": "$(code)"
       },
       {
+        "command": "SAS.flow.openFormattedJson",
+        "title": "%commands.SAS.flow.openFormattedJson%",
+        "category": "SAS",
+        "icon": "$(json)"
+      },
+      {
         "command": "SAS.backgroundJob.cancel",
         "title": "%commands.SAS.backgroundJob.cancel%",
         "category": "SAS",
@@ -3417,6 +3423,10 @@
           "command": "SAS.flow.showCode"
         },
         {
+          "when": "resourceExtname == .flw",
+          "command": "SAS.flow.openFormattedJson"
+        },
+        {
           "when": "resourceExtname == .sas && resourceScheme == sasClinicalWorkspace && SAS.clinical.jobsAvailable",
           "command": "SAS.clinical.job.runProgram"
         },
@@ -3442,6 +3452,11 @@
           "when": "resourceExtname == .flw && SAS.connectionType == rest",
           "command": "SAS.flow.showCode",
           "group": "navigation@6"
+        },
+        {
+          "when": "resourceExtname == .flw",
+          "command": "SAS.flow.openFormattedJson",
+          "group": "navigation@7"
         },
         {
           "when": "resourceExtname == .sas && resourceScheme == sasClinicalWorkspace && SAS.clinical.jobsAvailable",
@@ -3598,6 +3613,10 @@
         {
           "when": "resourceExtname == .flw && SAS.connectionType == rest",
           "command": "SAS.flow.showCode"
+        },
+        {
+          "when": "resourceExtname == .flw",
+          "command": "SAS.flow.openFormattedJson"
         },
         {
           "when": "SAS.connectionType == rest && SAS.backgroundJobsAvailable",
@@ -4617,6 +4636,16 @@
           },
           {
             "filenamePattern": "*.XPT"
+          }
+        ],
+        "priority": "option"
+      },
+      {
+        "viewType": "SAS.flow.editor",
+        "displayName": "%flow.editor%",
+        "selector": [
+          {
+            "filenamePattern": "*.flw"
           }
         ],
         "priority": "option"

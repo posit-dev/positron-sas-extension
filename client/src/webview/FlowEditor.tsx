@@ -1,0 +1,312 @@
+// Copyright © 2026, Posit Software, PBC. All Rights Reserved.
+// SPDX-License-Identifier: Apache-2.0
+//
+// The read-only canvas of a SAS Studio flow (client/src/flows/
+// FlowEditorProvider.ts). Swimlanes are groups; steps sit where SAS Studio
+// stored them. Selecting a step shows its program code.
+import { useEffect, useMemo, useState } from "react";
+import { createRoot } from "react-dom/client";
+
+import {
+  Background,
+  Controls,
+  Edge,
+  Handle,
+  Node,
+  NodeProps,
+  Position,
+  ReactFlow,
+} from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+
+import type {
+  FlowEditorLabels,
+  FromFlowEditor,
+  ToFlowEditor,
+} from "../flows/editorTypes";
+import { FlowLane, FlowNode, parseFlow } from "../flows/model";
+
+import "./FlowEditor.css";
+
+declare function acquireVsCodeApi(): { postMessage(message: unknown): void };
+const vscode = acquireVsCodeApi();
+const send = (message: FromFlowEditor) => vscode.postMessage(message);
+
+const NODE_WIDTH = 170;
+const NODE_HEIGHT = 46;
+const PADDING = 30;
+const LANE_HEADER = 34;
+const LANE_GAP = 40;
+// SAS Studio draws a step as a small icon about 127 px from the next; a card
+// with a name needs more room, so positions are spread by these factors.
+const SPREAD_X = 1.6;
+const SPREAD_Y = 1.3;
+
+type StepData = {
+  title: string;
+  kind: string;
+  name: string;
+  code?: string;
+  hasCode: boolean;
+};
+type LaneData = { title: string };
+type NoteData = { text: string };
+type StepNodeType = Node<StepData, "step">;
+type LaneNodeType = Node<LaneData, "lane">;
+type NoteNodeType = Node<NoteData, "note">;
+type CanvasNode = StepNodeType | LaneNodeType | NoteNodeType;
+
+function StepNode({ data, selected }: NodeProps<StepNodeType>) {
+  return (
+    <div
+      className={`flow-step flow-${data.kind}${selected ? " selected" : ""}`}
+    >
+      <Handle type="target" position={Position.Left} isConnectable={false} />
+      <div className="flow-step-kind">{data.title}</div>
+      <div className="flow-step-name" title={data.name}>
+        {data.name}
+      </div>
+      <Handle type="source" position={Position.Right} isConnectable={false} />
+    </div>
+  );
+}
+
+function LaneNode({ data }: NodeProps<LaneNodeType>) {
+  return <div className="flow-lane-title">{data.title}</div>;
+}
+
+function NoteNode({ data }: NodeProps<NoteNodeType>) {
+  return <div className="flow-note">{data.text}</div>;
+}
+
+function isStepData(data: unknown): data is StepData {
+  return typeof data === "object" && data !== null && "hasCode" in data;
+}
+
+const nodeTypes = { step: StepNode, lane: LaneNode, note: NoteNode };
+
+function stepTitle(node: FlowNode, labels: FlowEditorLabels): string {
+  switch (node.kind) {
+    case "table":
+      return labels.dataNode;
+    case "outputTable":
+      return labels.outputNode;
+    default:
+      return node.stepLabel ?? labels.unknownStep;
+  }
+}
+
+function spread(lane: FlowLane): FlowLane {
+  const move = <T extends { x: number; y: number }>(item: T): T => ({
+    ...item,
+    x: item.x * SPREAD_X,
+    y: item.y * SPREAD_Y,
+  });
+  return { ...lane, nodes: lane.nodes.map(move), notes: lane.notes.map(move) };
+}
+
+/** Where a lane's contents start, so everything sits inside its group. */
+function bounds(lane: FlowLane) {
+  const xs = [...lane.nodes.map((n) => n.x), ...lane.notes.map((n) => n.x)];
+  const ys = [...lane.nodes.map((n) => n.y), ...lane.notes.map((n) => n.y)];
+  const minX = xs.length ? Math.min(...xs) : 0;
+  const minY = ys.length ? Math.min(...ys) : 0;
+  const maxX = Math.max(
+    minX,
+    ...lane.nodes.map((n) => n.x + NODE_WIDTH),
+    ...lane.notes.map((n) => n.x + n.width),
+  );
+  const maxY = Math.max(
+    minY,
+    ...lane.nodes.map((n) => n.y + NODE_HEIGHT),
+    ...lane.notes.map((n) => n.y + n.height),
+  );
+  return { minX, minY, maxX, maxY };
+}
+
+function layout(
+  lanes: FlowLane[],
+  showLaneTitles: boolean,
+  labels: FlowEditorLabels,
+): { nodes: CanvasNode[]; edges: Edge[] } {
+  const nodes: CanvasNode[] = [];
+  const edges: Edge[] = [];
+  const header = showLaneTitles ? LANE_HEADER : 0;
+  let top = 0;
+  lanes.forEach((stored, laneIndex) => {
+    const lane = spread(stored);
+    const { minX, minY, maxX, maxY } = bounds(lane);
+    const width = maxX - minX + PADDING * 2;
+    const height = maxY - minY + PADDING * 2 + header;
+    const laneId = `lane:${laneIndex}`;
+    if (showLaneTitles) {
+      nodes.push({
+        id: laneId,
+        type: "lane",
+        position: { x: 0, y: top },
+        data: { title: lane.name || labels.swimlane },
+        style: { width, height },
+        draggable: false,
+        selectable: false,
+        className: "flow-lane",
+      });
+    }
+    const place = (x: number, y: number) => ({
+      x: x - minX + PADDING,
+      y: y - minY + PADDING + header + (showLaneTitles ? 0 : top),
+    });
+    const parent = showLaneTitles ? { parentId: laneId } : {};
+    for (const note of lane.notes) {
+      nodes.push({
+        id: `${laneIndex}:${note.id}`,
+        type: "note",
+        position: place(note.x, note.y),
+        data: { text: note.text },
+        style: { width: note.width, height: note.height },
+        draggable: false,
+        selectable: false,
+        ...parent,
+      });
+    }
+    for (const node of lane.nodes) {
+      nodes.push({
+        id: `${laneIndex}:${node.id}`,
+        type: "step",
+        position: place(node.x, node.y),
+        data: {
+          title: stepTitle(node, labels),
+          kind: node.kind,
+          name: node.name,
+          code: node.code,
+          hasCode: node.code !== undefined,
+        },
+        draggable: false,
+        ...parent,
+      });
+    }
+    for (const edge of lane.edges) {
+      edges.push({
+        id: `${laneIndex}:${edge.id}`,
+        source: `${laneIndex}:${edge.source}`,
+        target: `${laneIndex}:${edge.target}`,
+      });
+    }
+    top += height + LANE_GAP;
+  });
+  return { nodes, edges };
+}
+
+function App() {
+  const [text, setText] = useState<string>();
+  const [fileName, setFileName] = useState("");
+  const [labels, setLabels] = useState<FlowEditorLabels>();
+  const [selected, setSelected] = useState<StepData>();
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent<ToFlowEditor>) => {
+      const message = event.data;
+      if (message.type === "init") {
+        setText(message.text);
+        setFileName(message.fileName);
+        setLabels(message.labels);
+      } else if (message.type === "text") {
+        setText(message.text);
+        setSelected(undefined);
+      }
+    };
+    window.addEventListener("message", onMessage);
+    send({ type: "ready" });
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
+
+  const result = useMemo(
+    () => (text === undefined ? undefined : parseFlow(text)),
+    [text],
+  );
+  const canvas = useMemo(
+    () =>
+      result?.ok && labels
+        ? layout(result.flow.lanes, result.flow.swimlanes, labels)
+        : undefined,
+    [result, labels],
+  );
+
+  if (!labels || !result) {
+    return <div className="flow-message" />;
+  }
+  const empty =
+    result.ok === true && result.flow.lanes.every((l) => !l.nodes.length);
+
+  return (
+    <div className="flow-editor">
+      <div className="flow-toolbar">
+        <span className="flow-file">{fileName}</span>
+        <button onClick={() => send({ type: "run" })} disabled={!result.ok}>
+          {labels.run}
+        </button>
+        <button
+          onClick={() => send({ type: "showCode" })}
+          disabled={!result.ok}
+        >
+          {labels.showCode}
+        </button>
+        <button onClick={() => send({ type: "formattedJson" })}>
+          {labels.formattedJson}
+        </button>
+        <button onClick={() => send({ type: "openText" })}>
+          {labels.openText}
+        </button>
+      </div>
+      {result.ok === false ? (
+        <div className="flow-message">
+          <p>{labels.invalidFlow}</p>
+          <pre>{result.error}</pre>
+        </div>
+      ) : empty ? (
+        <div className="flow-message">{labels.emptyFlow}</div>
+      ) : (
+        <div className="flow-main">
+          <div className="flow-canvas">
+            <ReactFlow
+              nodes={canvas?.nodes ?? []}
+              edges={canvas?.edges ?? []}
+              nodeTypes={nodeTypes}
+              nodesDraggable={false}
+              nodesConnectable={false}
+              fitView
+              minZoom={0.1}
+              proOptions={{ hideAttribution: true }}
+              onNodeClick={(_, node) =>
+                setSelected(isStepData(node.data) ? node.data : undefined)
+              }
+              onPaneClick={() => setSelected(undefined)}
+            >
+              <Background />
+              <Controls showInteractive={false} />
+            </ReactFlow>
+          </div>
+          <aside className="flow-panel">
+            {selected ? (
+              <>
+                <h3>{selected.name}</h3>
+                <div className="flow-panel-kind">{selected.title}</div>
+                {selected.hasCode ? (
+                  <>
+                    <h4>{labels.programCode}</h4>
+                    <pre>{selected.code}</pre>
+                  </>
+                ) : (
+                  <p>{labels.noCode}</p>
+                )}
+              </>
+            ) : (
+              <p>{labels.noSelection}</p>
+            )}
+          </aside>
+        </div>
+      )}
+    </div>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(<App />);

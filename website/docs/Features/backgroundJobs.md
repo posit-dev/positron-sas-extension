@@ -38,6 +38,15 @@ The extension asks the server's Studio Development service for the SAS code that
 
 When a flow is open in the editor (it opens as JSON, with syntax highlighting), the arrow next to the run icon in the upper right corner also offers **Run Flow as Background Job** and **Show Generated SAS Code**. The second opens the SAS code that SAS Studio's **Generated Code** tab would show, in a SAS editor beside the flow, so you can read it, copy it, or run it in the console. Both use the text of the open editor, saved or not. The extension doesn't edit flows: to change a flow, use SAS Studio.
 
+### View a flow
+
+SAS Studio saves a flow as one long line of JSON, which is hard to read in a text editor. Two views help, and neither changes the flow's file:
+
+- **SAS Flow Viewer** shows the flow as a diagram, read-only. Right-click the flow's tab, or use the **Reopen Editor With...** command, and select **SAS Flow Viewer**. Each swimlane is a box, and the steps sit where SAS Studio placed them, joined by their connections. Select a step to see its program code, if it has any (a SAS or Python program step). The buttons at the top run the flow as a background job, show its generated SAS code, open the formatted JSON, or return to the text. The view follows changes made in the text editor. It works without a connection; running the flow and showing its code need SAS Viya.
+- **SAS: Open Flow as Formatted JSON** (in the arrow menu next to the run icon, or in the Command Palette) opens an indented copy of the flow's JSON beside it, read-only, with folding. It follows the flow as you change it.
+
+The viewer shows what SAS Studio stores for a flow: step names, positions, connections, notes and the code of program steps. It doesn't show the settings of the other steps, such as a Query step's columns and filters. Steps it doesn't know are drawn as plain boxes. To change a flow, use SAS Studio.
+
 ### How a background job differs from a run in the console
 
 A background job runs in a separate SAS session, not in the session of the SAS console:
