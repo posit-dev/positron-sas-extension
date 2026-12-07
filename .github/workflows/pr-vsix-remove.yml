@@ -1,0 +1,40 @@
+# Deletes the VSIX pre-release of a pull request when it is merged or closed
+# (see pr-vsix.yml, which builds it). It is a workflow of its own, so that
+# it shows up only on the closing of a pull request: as a job of
+# pr-vsix.yml it showed as a skipped check on every other push.
+name: Pull request VSIX removal
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  remove:
+    name: Remove the VSIX
+    # Not for forks: they get no VSIX.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    # The same group as the pull request's build: closing it cancels a
+    # build still running, which would publish after the removal.
+    concurrency:
+      group: pr-vsix-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh release delete "pr-$NUMBER" -R "$GITHUB_REPOSITORY" --cleanup-tag --yes ||
+            echo "No pre-release pr-$NUMBER."
+          # Say so in the comment that linked to it.
+          id="$(gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" --paginate \
+            --jq '.[] | select(.body | startswith("<!-- pr-vsix -->")) | .id' | head -n 1)"
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" \
+              -f body="<!-- pr-vsix -->
+          The VSIX of this pull request was deleted when it was closed."
+          fi

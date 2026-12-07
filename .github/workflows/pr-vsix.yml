@@ -5,7 +5,8 @@
 # pushes:
 #   https://github.com/<repo>/releases/download/pr-<number>/positron-sas-pr<number>.vsix
 # A comment on the pull request links to it. When the pull request is
-# merged or closed, the pre-release and its tag are deleted.
+# merged or closed, the pre-release and its tag are deleted (by
+# pr-vsix-remove.yml).
 #
 # Stacks: the VSIX is main with the pull request merged in, and with every
 # open pull request it builds on merged in first (see tools/pr-stack.mjs):
@@ -83,33 +84,6 @@ jobs:
           done | jq -sc '.')"
           echo "Build: $matrix"
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
-
-  remove:
-    name: Remove the VSIX
-    if: >-
-      github.event.action == 'closed' &&
-      github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    # The same group as the pull request's build: closing it cancels a
-    # build still running, which would publish after the removal.
-    concurrency:
-      group: pr-vsix-${{ github.event.pull_request.number }}
-      cancel-in-progress: true
-    steps:
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          gh release delete "pr-$NUMBER" -R "$GITHUB_REPOSITORY" --cleanup-tag --yes ||
-            echo "No pre-release pr-$NUMBER."
-          # Say so in the comment that linked to it.
-          id="$(gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" --paginate \
-            --jq '.[] | select(.body | startswith("<!-- pr-vsix -->")) | .id' | head -n 1)"
-          if [ -n "$id" ]; then
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" \
-              -f body="<!-- pr-vsix -->
-          The VSIX of this pull request was deleted when it was closed."
-          fi
 
   build:
     name: "VSIX for #${{ matrix.pr }}"
