@@ -16,6 +16,7 @@ import { basename, join } from "path";
 import * as sinon from "sinon";
 import { StubbedInstance, stubInterface } from "ts-sinon";
 
+import { profileConfig } from "../../../src/commands/profile";
 import ContentDataProvider from "../../../src/components/ContentNavigator/ContentDataProvider";
 import { ContentModel } from "../../../src/components/ContentNavigator/ContentModel";
 import {
@@ -31,6 +32,7 @@ import {
   ContentItem,
   ContentSourceType,
 } from "../../../src/components/ContentNavigator/types";
+import { ConnectionType } from "../../../src/components/profile";
 import RestContentAdapter from "../../../src/connection/rest/RestContentAdapter";
 import { getSasContentUri as getUri } from "../../../src/connection/rest/util";
 import { getUri as getTestUri } from "../../utils";
@@ -381,6 +383,45 @@ describe("ContentDataProvider", async function () {
     const fileData: Uint8Array = await dataProvider.readFile(getUri(childItem));
 
     expect(new TextDecoder().decode(fileData)).to.equal("/* file content */");
+  });
+
+  it("stat and readFile - connect first when the tree has not been shown yet", async function () {
+    // A tab restored after a reload reads its file before the view connects.
+    const childItem = mockContentItem();
+    const dataProvider = createDataProvider();
+    const getActiveProfile = sinon
+      .stub(profileConfig, "getActiveProfile")
+      .returns("test");
+    const getProfileByName = sinon
+      .stub(profileConfig, "getProfileByName")
+      .returns({
+        connectionType: ConnectionType.Rest,
+        endpoint: "http://test.io",
+      });
+
+    try {
+      axiosInstance.get.withArgs("uri://test").resolves({
+        data: childItem,
+        headers: { etag: "1234", "last-modified": "5678" },
+      });
+      axiosInstance.get.withArgs("uri://test/content").resolves({
+        data: new TextEncoder().encode("/* file content */"),
+        headers: { etag: "1234", "last-modified": "5678" },
+      });
+
+      const [fileData, content] = await Promise.all([
+        dataProvider.stat(getUri(childItem)),
+        dataProvider.readFile(getUri(childItem)),
+      ]);
+
+      expect(fileData.type).to.equal(FileType.File);
+      expect(new TextDecoder().decode(content)).to.equal("/* file content */");
+      // The two reads share one connection.
+      expect(stub.calledOnce).to.be.true;
+    } finally {
+      getActiveProfile.restore();
+      getProfileByName.restore();
+    }
   });
 
   it("createFolder - creates a folder", async function () {
