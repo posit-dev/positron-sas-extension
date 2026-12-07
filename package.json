@@ -1769,6 +1769,23 @@
         "icon": "$(code)"
       },
       {
+        "command": "SAS.flow.openStepCode",
+        "title": "%commands.SAS.flow.openStepCode%",
+        "category": "SAS"
+      },
+      {
+        "command": "SAS.flow.openViewer",
+        "title": "%commands.SAS.flow.openViewer%",
+        "category": "SAS",
+        "icon": "$(type-hierarchy)"
+      },
+      {
+        "command": "SAS.flow.openFormattedJson",
+        "title": "%commands.SAS.flow.openFormattedJson%",
+        "category": "SAS",
+        "icon": "$(json)"
+      },
+      {
         "command": "SAS.backgroundJob.cancel",
         "title": "%commands.SAS.backgroundJob.cancel%",
         "category": "SAS",
@@ -2280,6 +2297,11 @@
     "menus": {
       "editor/title": [
         {
+          "command": "SAS.flow.openViewer",
+          "when": "resourceExtname == .flw && activeCustomEditorId != SAS.flow.editor",
+          "group": "navigation@1"
+        },
+        {
           "command": "SAS.compareDatasets.active",
           "when": "activeEditor == 'workbench.editor.positronDataExplorer' && SAS.consoleForeground",
           "group": "navigation@10"
@@ -2585,6 +2607,11 @@
           "group": "actionsgroup@0"
         },
         {
+          "command": "SAS.flow.openViewer",
+          "when": "resourceExtname == .flw && !listMultiSelection",
+          "group": "6_sas@20"
+        },
+        {
           "command": "SAS.backgroundJob.submitFlow",
           "when": "resourceExtname == .flw && !listMultiSelection && SAS.connectionType == rest && SAS.backgroundJobsAvailable",
           "group": "6_sas@21"
@@ -2769,6 +2796,11 @@
         {
           "command": "SAS.backgroundJob.submit",
           "when": "(view == contentdataprovider && viewItem =~ /submitAsBackgroundJob/ || view == serverdataprovider && resourceExtname == .sas) && !listMultiSelection && ((SAS.connectionType == rest && SAS.backgroundJobsAvailable) || SAS.connectionType =~ /^(stdio|ssh|com|iom)$/)",
+          "group": "actionsgroup@1"
+        },
+        {
+          "command": "SAS.flow.openViewer",
+          "when": "(view == contentdataprovider && viewItem =~ /submitFlowAsBackgroundJob/ || view == serverdataprovider && resourceExtname == .flw) && !listMultiSelection && SAS.connectionType == rest",
           "group": "actionsgroup@1"
         },
         {
@@ -3417,6 +3449,10 @@
           "command": "SAS.flow.showCode"
         },
         {
+          "when": "resourceExtname == .flw",
+          "command": "SAS.flow.openFormattedJson"
+        },
+        {
           "when": "resourceExtname == .sas && resourceScheme == sasClinicalWorkspace && SAS.clinical.jobsAvailable",
           "command": "SAS.clinical.job.runProgram"
         },
@@ -3442,6 +3478,16 @@
           "when": "resourceExtname == .flw && SAS.connectionType == rest",
           "command": "SAS.flow.showCode",
           "group": "navigation@6"
+        },
+        {
+          "when": "resourceExtname == .flw && activeCustomEditorId != SAS.flow.editor",
+          "command": "SAS.flow.openViewer",
+          "group": "navigation@5"
+        },
+        {
+          "when": "resourceExtname == .flw",
+          "command": "SAS.flow.openFormattedJson",
+          "group": "navigation@7"
         },
         {
           "when": "resourceExtname == .sas && resourceScheme == sasClinicalWorkspace && SAS.clinical.jobsAvailable",
@@ -3519,6 +3565,10 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "SAS.flow.openStepCode",
+          "when": "false"
+        },
         {
           "when": "SAS.connectionType == rest && SAS.jobSchedulingAvailable && SAS.jobDefinitionsAvailable",
           "command": "SAS.sasJobSchedules.new"
@@ -3598,6 +3648,14 @@
         {
           "when": "resourceExtname == .flw && SAS.connectionType == rest",
           "command": "SAS.flow.showCode"
+        },
+        {
+          "when": "resourceExtname == .flw",
+          "command": "SAS.flow.openViewer"
+        },
+        {
+          "when": "resourceExtname == .flw",
+          "command": "SAS.flow.openFormattedJson"
         },
         {
           "when": "SAS.connectionType == rest && SAS.backgroundJobsAvailable",
@@ -4617,6 +4675,16 @@
           },
           {
             "filenamePattern": "*.XPT"
+          }
+        ],
+        "priority": "option"
+      },
+      {
+        "viewType": "SAS.flow.editor",
+        "displayName": "%flow.editor%",
+        "selector": [
+          {
+            "filenamePattern": "*.flw"
           }
         ],
         "priority": "option"
