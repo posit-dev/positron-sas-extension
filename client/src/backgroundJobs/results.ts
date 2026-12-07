@@ -4,9 +4,11 @@
 // Opening what a finished background job left in the Files service: the log,
 // the ODS HTML report when the job produced one (the job asks the Compute
 // provider to save results, see HTML_RESULT_ARGUMENTS), and the SAS listing.
-import { QuickPickItem, l10n, window } from "vscode";
+import { Disposable, QuickPickItem, l10n, window } from "vscode";
 
 import { showResult } from "../components/ResultPanel/ResultPanel";
+import { OutputFiles } from "../positron/outputFiles";
+import { showHtmlInViewer } from "../positron/viewer";
 import type { JobsBackend } from "./backend";
 import type { JobLogDocuments } from "./jobLog";
 import { BackgroundJobMessages, backgroundJobErrorMessage } from "./messages";
@@ -16,7 +18,10 @@ import { jobFiles, logFileOf, logJsonFileOf, resultFileOf } from "./utils";
 const jobTitle = (job: ExecutionJob) =>
   job.jobRequest?.name || job.jobRequest?.jobDefinition?.name || job.id;
 
-export class JobResults {
+export class JobResults implements Disposable {
+  /** HTML reports written for the Viewer; the newest few are kept. */
+  private readonly files = new OutputFiles(10);
+
   constructor(
     private readonly model: JobsBackend,
     private readonly documents: JobLogDocuments,
@@ -94,11 +99,17 @@ export class JobResults {
       }
       const text = await this.model.getFileText(file.id);
       if (/\.html?$/i.test(file.key) || /^\s*<(!doctype|html)/i.test(text)) {
-        showResult(
-          text,
-          undefined,
-          l10n.t(BackgroundJobMessages.ResultsTitle, { name }),
-        );
+        const title = l10n.t(BackgroundJobMessages.ResultsTitle, { name });
+        // The Viewer in Positron, a result panel elsewhere.
+        const inViewer = await showHtmlInViewer(text, this.files, {
+          viewType: "sas.backgroundJob",
+          title,
+          preserveFocus: false,
+          fileName: name,
+        });
+        if (!inViewer) {
+          showResult(text, undefined, title);
+        }
         return;
       }
       const fileName =
@@ -109,6 +120,10 @@ export class JobResults {
     } catch (error) {
       this.report(file.key, error);
     }
+  }
+
+  dispose(): void {
+    void this.files.dispose();
   }
 
   private report(name: string, error: unknown): void {
