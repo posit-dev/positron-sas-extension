@@ -86,7 +86,13 @@ export class StepDocuments implements TextDocumentContentProvider, Disposable {
         : "sas";
     return Uri.from({
       scheme: STEP_SCHEME,
-      path: `/${stepFileName(source.node.name, language)}`,
+      // The tab says what the file is: only a program step's code is yours.
+      path: `/${stepFileName(
+        source.type === "program"
+          ? source.node.name
+          : `${source.node.name} ${FlowMessages.GeneratedSuffix}`,
+        language,
+      )}`,
       query: stepQuery(flow.toString(), nodeId),
     });
   }
@@ -110,7 +116,10 @@ export class StepDocuments implements TextDocumentContentProvider, Disposable {
     if (code === undefined) {
       return FlowMessages.StepNeedsViya;
     }
-    return stepCodeOf(code, target.nodeId) ?? FlowMessages.StepNoGeneratedCode;
+    const step = stepCodeOf(code, target.nodeId);
+    return step === undefined
+      ? FlowMessages.StepNoGeneratedCode
+      : `${FlowMessages.GeneratedBanner}\n\n${step}`;
   }
 
   private generatedCode(flow: Uri, text: string): Promise<string | undefined> {
