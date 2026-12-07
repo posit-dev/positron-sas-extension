@@ -24,7 +24,12 @@ import { getActiveViyaEndpoint } from "../viya/endpoint";
 import { ServiceAvailability, probeService } from "../viya/probe";
 import { DefinitionStore } from "./DefinitionStore";
 import { JobNode, JobsDataProvider } from "./JobsDataProvider";
-import { AlreadyFinishedError, JobNotFoundError, JobsModel } from "./JobsModel";
+import {
+  AlreadyFinishedError,
+  JobNotFoundError,
+  JobsModel,
+  StudioServiceMissingError,
+} from "./JobsModel";
 import { SasJobs } from "./SasJobs";
 import { ScheduleCommands } from "./ScheduleCommands";
 import { SchedulesModel } from "./SchedulesModel";
@@ -203,6 +208,9 @@ export class BackgroundJobs implements Disposable {
       this.jobsAvailability,
       this.definitionsAvailability,
       this.schedulingAvailability,
+      commands.registerCommand("SAS.backgroundJob.submitFlow", (flow?: unknown) =>
+        this.submitFlow(flow),
+      ),
       commands.registerCommand("SAS.backgroundJob.submit", (uri?: Uri) =>
         this.submit(uri),
       ),
@@ -350,6 +358,85 @@ export class BackgroundJobs implements Disposable {
             description,
             definitionUri,
             definition: definitionUri ? undefined : inline,
+            contextName,
+            extraArguments: html ? HTML_RESULT_ARGUMENTS : undefined,
+            expiresAfter: keepResultsFor(),
+          });
+        },
+      );
+      await this.track(job);
+    } catch (error) {
+      window.showErrorMessage(
+        l10n.t(BackgroundJobMessages.SubmitError, {
+          name,
+          message: backgroundJobErrorMessage(error),
+        }),
+      );
+    }
+  }
+
+  /**
+   * Run a SAS Studio flow (.flw) as a background job: the Studio Development
+   * service turns the flow into SAS code, which runs as any program does.
+   * `flow` is what the command gets from a SAS Content item, a SAS Server
+   * item or the Explorer: a content item with a `vscUri`, or a Uri.
+   */
+  private async submitFlow(flow: unknown): Promise<void> {
+    const uri = flowUriOf(flow);
+    if (!uri) {
+      return;
+    }
+    const endpoint = getActiveViyaEndpoint();
+    if (!endpoint || this.processJobs.get()) {
+      window.showWarningMessage(BackgroundJobMessages.FlowNeedsViya);
+      return;
+    }
+    if (!this.jobsAvailability.isAvailable) {
+      window.showWarningMessage(BackgroundJobMessages.NotAvailable);
+      return;
+    }
+    const name = jobNameFor({ fileName: uri.path });
+    const contextName = await this.contexts.resolve(endpoint);
+    if (!contextName) {
+      return;
+    }
+    const html = htmlResults();
+    try {
+      const job = await window.withProgress(
+        {
+          location: ProgressLocation.Window,
+          title: l10n.t(BackgroundJobMessages.Submitting, { name }),
+        },
+        async () => {
+          const flowJson = new TextDecoder().decode(
+            await workspace.fs.readFile(uri),
+          );
+          let generated: string;
+          try {
+            generated = await this.model.generateFlowCode(flowJson);
+          } catch (error) {
+            throw error instanceof StudioServiceMissingError
+              ? new Error(BackgroundJobMessages.FlowServiceMissing)
+              : error;
+          }
+          if (!generated.trim()) {
+            throw new Error(l10n.t(BackgroundJobMessages.FlowNoCode, { name }));
+          }
+          // Wrapped like any program: ODS HTML5 and the SAS language setup.
+          const code = codeFor(
+            await workspace.openTextDocument({
+              language: "sas",
+              content: generated,
+            }),
+            [],
+            html,
+          );
+          return this.model.submit({
+            name,
+            description: l10n.t("Submitted from Positron: {path}", {
+              path: uri.path,
+            }),
+            definition: { name, type: "Compute", code },
             contextName,
             extraArguments: html ? HTML_RESULT_ARGUMENTS : undefined,
             expiresAfter: keepResultsFor(),
@@ -706,6 +793,20 @@ export class BackgroundJobs implements Disposable {
 // ---------------------------------------------------------------- helpers
 
 /** The commands' targets: the selection when the node is part of it. */
+/**
+ * The file a flow command acts on: a Uri from the Explorer, or a SAS Content
+ * or SAS Server item with the Uri of its file.
+ */
+function flowUriOf(flow: unknown): Uri | undefined {
+  if (flow instanceof Uri) {
+    return flow;
+  }
+  if (flow && typeof flow === "object" && "vscUri" in flow) {
+    return flow.vscUri instanceof Uri ? flow.vscUri : undefined;
+  }
+  return undefined;
+}
+
 function selected(node?: JobNode, nodes?: JobNode[]): ExecutionJob[] {
   const all = nodes?.length ? nodes : node ? [node] : [];
   return all.flatMap((n) => (n.kind === "job" ? [n.job] : []));

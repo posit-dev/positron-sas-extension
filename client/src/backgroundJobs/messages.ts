@@ -13,6 +13,13 @@ export const BackgroundJobMessages = {
   ShowJobs: l10n.t("Show Background Jobs"),
   SubmitError: l10n.t("Could not submit {name} as a background job. {message}"),
   NothingToSubmit: l10n.t("There is no SAS code to submit."),
+  FlowNeedsViya: l10n.t(
+    "Running a SAS Studio flow as a background job needs a SAS Viya connection.",
+  ),
+  FlowServiceMissing: l10n.t(
+    "This SAS Viya server does not offer the Studio Development service, so a flow can't be turned into SAS code.",
+  ),
+  FlowNoCode: l10n.t("The flow {name} generated no SAS code to run."),
   NotViya: l10n.t(
     "Background jobs need a SAS Viya connection. Switch to a SAS Viya profile to submit one.",
   ),

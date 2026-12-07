@@ -1757,6 +1757,12 @@
         "icon": "$(cloud-upload)"
       },
       {
+        "command": "SAS.backgroundJob.submitFlow",
+        "title": "%commands.SAS.backgroundJob.submitFlow%",
+        "category": "SAS",
+        "icon": "$(cloud-upload)"
+      },
+      {
         "command": "SAS.backgroundJob.cancel",
         "title": "%commands.SAS.backgroundJob.cancel%",
         "category": "SAS",
@@ -2566,6 +2572,11 @@
           "command": "SAS.content.convertNotebookToFlow",
           "when": "resourceExtname == .sasnb && SAS.connectionType == rest && !SAS.connection.direct",
           "group": "actionsgroup@0"
+        },
+        {
+          "command": "SAS.backgroundJob.submitFlow",
+          "when": "resourceExtname == .flw && !listMultiSelection && SAS.connectionType == rest && SAS.backgroundJobsAvailable",
+          "group": "6_sas@21"
         }
       ],
       "view/item/context": [
@@ -2743,6 +2754,11 @@
           "command": "SAS.content.convertNotebookToFlow",
           "when": "viewItem =~ /convertNotebookToFlow/ && view == contentdataprovider && !listMultiSelection",
           "group": "actionsgroup@0"
+        },
+        {
+          "command": "SAS.backgroundJob.submitFlow",
+          "when": "view =~ /^(contentdataprovider|serverdataprovider)$/ && resourceExtname == .flw && !listMultiSelection && SAS.connectionType == rest && SAS.backgroundJobsAvailable",
+          "group": "actionsgroup@1"
         },
         {
           "command": "SAS.content.restoreResource",
@@ -3545,6 +3561,10 @@
         {
           "when": "((SAS.connectionType == rest && SAS.backgroundJobsAvailable) || SAS.connectionType =~ /^(stdio|ssh|com|iom)$/) && editorLangId =~ /^(sas|python|r|sql)$/",
           "command": "SAS.backgroundJob.submit"
+        },
+        {
+          "when": "false",
+          "command": "SAS.backgroundJob.submitFlow"
         },
         {
           "when": "SAS.connectionType == rest && SAS.backgroundJobsAvailable",
