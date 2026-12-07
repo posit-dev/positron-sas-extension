@@ -28,6 +28,8 @@ When the job ends, a message says how it ended, with buttons to open the log and
 
 Unsaved changes in the editor are submitted as they are; you don't need to save the file first.
 
+You can also submit a program without opening it: right-click a `.sas` file in the **Explorer** and select **Submit as Background Job**. The whole file is submitted, with any unsaved changes if it is open in an editor.
+
 ### How a background job differs from a run in the console
 
 A background job runs in a separate SAS session, not in the session of the SAS console:
