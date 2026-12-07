@@ -40,6 +40,7 @@ import {
   documentFor,
   htmlResults,
   keepResultsFor,
+  resourceUriOf,
   selectionsOf,
 } from "./code";
 import { ComputeContextResolver } from "./computeContext";
@@ -208,11 +209,13 @@ export class BackgroundJobs implements Disposable {
       this.jobsAvailability,
       this.definitionsAvailability,
       this.schedulingAvailability,
-      commands.registerCommand("SAS.backgroundJob.submitFlow", (flow?: unknown) =>
-        this.submitFlow(flow),
+      commands.registerCommand(
+        "SAS.backgroundJob.submitFlow",
+        (flow?: unknown) => this.submitFlow(flow),
       ),
-      commands.registerCommand("SAS.backgroundJob.submit", (uri?: Uri) =>
-        this.submit(uri),
+      commands.registerCommand(
+        "SAS.backgroundJob.submit",
+        (resource?: unknown) => this.submit(resourceUriOf(resource)),
       ),
       commands.registerCommand(
         "SAS.backgroundJob.cancel",
@@ -382,7 +385,7 @@ export class BackgroundJobs implements Disposable {
    * item or the Explorer: a content item with a `vscUri`, or a Uri.
    */
   private async submitFlow(flow: unknown): Promise<void> {
-    const uri = flowUriOf(flow);
+    const uri = resourceUriOf(flow);
     if (!uri) {
       return;
     }
@@ -793,20 +796,6 @@ export class BackgroundJobs implements Disposable {
 // ---------------------------------------------------------------- helpers
 
 /** The commands' targets: the selection when the node is part of it. */
-/**
- * The file a flow command acts on: a Uri from the Explorer, or a SAS Content
- * or SAS Server item with the Uri of its file.
- */
-function flowUriOf(flow: unknown): Uri | undefined {
-  if (flow instanceof Uri) {
-    return flow;
-  }
-  if (flow && typeof flow === "object" && "vscUri" in flow) {
-    return flow.vscUri instanceof Uri ? flow.vscUri : undefined;
-  }
-  return undefined;
-}
-
 function selected(node?: JobNode, nodes?: JobNode[]): ExecutionJob[] {
   const all = nodes?.length ? nodes : node ? [node] : [];
   return all.flatMap((n) => (n.kind === "job" ? [n.job] : []));

@@ -12,6 +12,22 @@ import { isDuration } from "./utils";
 const LOG_START_INDICATOR = /^\/\*\* LOG_START_INDICATOR \*\*\/\r?\n/;
 const DEFAULT_KEEP_RESULTS_FOR = "P7D";
 
+/**
+ * The file a command was invoked on: a Uri (the Explorer, an editor title),
+ * or an item of the SAS Content or SAS Server view, which carries its Uri as
+ * `vscUri`. Anything else, such as a command from the Command Palette, is
+ * undefined.
+ */
+export function resourceUriOf(arg: unknown): Uri | undefined {
+  if (arg instanceof Uri) {
+    return arg;
+  }
+  if (arg && typeof arg === "object" && "vscUri" in arg) {
+    return arg.vscUri instanceof Uri ? arg.vscUri : undefined;
+  }
+  return undefined;
+}
+
 /** The document a command acts on: the one it was invoked on, or the active one. */
 export async function documentFor(
   uri?: Uri,

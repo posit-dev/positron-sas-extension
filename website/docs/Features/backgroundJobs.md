@@ -28,6 +28,8 @@ When the job ends, a message says how it ended, with buttons to open the log and
 
 Unsaved changes in the editor are submitted as they are; you don't need to save the file first.
 
+You can also submit a program without opening it: right-click a `.sas` file in **SAS Content** or **SAS Server**, or in the **Explorer**, and select **Submit as Background Job**. The whole file is submitted, with any unsaved changes if it is open in an editor.
+
 ### Run a SAS Studio flow as a background job
 
 With SAS Viya you can run a SAS Studio flow (a `.flw` file) as a background job. Right-click the flow in **SAS Content** or **SAS Server**, or a `.flw` file in the **Explorer**, and select **Run Flow as Background Job**.
