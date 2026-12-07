@@ -30,6 +30,12 @@ Unsaved changes in the editor are submitted as they are; you don't need to save 
 
 You can also submit a program without opening it: right-click a `.sas` file in **SAS Content** or **SAS Server**, or in the **Explorer**, and select **Submit as Background Job**. The whole file is submitted, with any unsaved changes if it is open in an editor.
 
+### Run a SAS Studio flow as a background job
+
+With SAS Viya you can run a SAS Studio flow (a `.flw` file) as a background job. Right-click the flow in **SAS Content** or **SAS Server**, or a `.flw` file in the **Explorer**, and select **Run Flow as Background Job**.
+
+The extension asks the server's Studio Development service for the SAS code that SAS Studio would run for the flow, including SAS Studio's own session setup, and runs that code as a background job named after the flow. The job's log and results work as for a program. The flow isn't run by SAS Studio, so the run doesn't appear in SAS Studio's own history, and a flow with prompts or parameters runs with their defaults. If the server doesn't offer the Studio Development service, a message says so.
+
 ### How a background job differs from a run in the console
 
 A background job runs in a separate SAS session, not in the session of the SAS console:
