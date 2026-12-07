@@ -28,15 +28,17 @@ When the job ends, a message says how it ended, with buttons to open the log and
 
 Unsaved changes in the editor are submitted as they are; you don't need to save the file first.
 
+You can also submit a program without opening it: right-click a `.sas` file in **SAS Content** or **SAS Server**, or in the **Explorer**, and select **Submit as Background Job**. The whole file is submitted, with any unsaved changes if it is open in an editor.
+
 ### How a background job differs from a run in the console
 
 A background job runs in a separate SAS session, not in the session of the SAS console:
 
 - **It does not share WORK or librefs with the console.** Datasets in your console's WORK library, and librefs and macro variables you set there, are not available to the job. Assign any libraries the program needs in the program itself, and write results you want to keep to a permanent library.
-- **Its results are the SAS listing, not HTML.** The job's output is the plain-text listing, which you open with **Open Results**. To get the HTML report in the **Viewer**, run the program in the console instead.
+- **Its results are an HTML report, like a run in the console.** **Open Results** shows the report, with plots, in the **Viewer** (in a result panel outside Positron). It follows the **SAS: Results HTML Enabled** setting (`SAS.results.html.enabled`): with the setting off, the job's output is the plain-text listing. Jobs submitted by earlier versions keep their listing.
 - **It starts a new compute server.** This takes a few seconds, so a short program finishes sooner in the console.
 
-Without SAS Viya, a background job does produce an HTML report; see [Background jobs without SAS Viya](#background-jobs-without-sas-viya).
+With SAS 9.4 and local SAS, a background job also produces an HTML report; see [Background jobs without SAS Viya](#background-jobs-without-sas-viya).
 
 ## The Background Jobs view
 
@@ -49,7 +51,7 @@ The list comes from the server, so it also shows jobs you submitted before resta
 Expand a finished job to see its **Log** and its **Listing**, and click one to open it. Right-click a job for more actions:
 
 - **Open Log**: open the SAS log. Notes, warnings, and errors are colored as in the SAS log of the console, with a SAS color theme.
-- **Open Results**: open the listing.
+- **Open Results**: open the HTML report, or the listing if the job made no HTML.
 - **Open Result File...**: choose any file the job produced, such as the log as text.
 - **Show Submitted Code**: open the code the job ran.
 - **Run Again**: submit the same job again, with the same parameter values and in the same compute context. Without SAS Viya, the same code runs again.
@@ -162,7 +164,7 @@ Each job has a folder, `.positron-sas/jobs/<job id>` in your home folder on that
 
 Compared with SAS Viya:
 
-- **Results include HTML.** **Open Results** opens the job's ODS HTML5 report, as the console shows it, when the program wrote one, and the listing otherwise. Both are in the job's expanded list.
+- **Results include HTML.** **Open Results** opens the job's ODS HTML5 report in the **Viewer**, as the console shows it, when the program wrote one, and the listing otherwise. Both are in the job's expanded list.
 - **The SAS exit code gives the state.** A job that ended with warnings is **Completed with warnings**, and one that ended with errors is **Failed**, as SAS reports them in batch mode. A job whose SAS process was stopped outside Positron, for example by a restart of the machine, shows as **Failed** with a note that it ended without an exit code.
 - **Cancel stops SAS.** In batch mode, SAS gets a signal to end, and is stopped after 10 seconds if it hasn't. On Windows, the runner cancels the run in its SAS session and then ends the session.
 - **There are no SAS jobs or schedules.** **Save as SAS Job...**, the **SAS Jobs** view and schedules need SAS Viya.

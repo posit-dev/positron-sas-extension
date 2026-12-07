@@ -29,7 +29,15 @@ import { SasJobs } from "./SasJobs";
 import { ScheduleCommands } from "./ScheduleCommands";
 import { SchedulesModel } from "./SchedulesModel";
 import { ActiveJobsBackend, type JobsBackend } from "./backend";
-import { codeFor, documentFor, keepResultsFor, selectionsOf } from "./code";
+import {
+  HTML_RESULT_ARGUMENTS,
+  codeFor,
+  documentFor,
+  htmlResults,
+  keepResultsFor,
+  resourceUriOf,
+  selectionsOf,
+} from "./code";
 import { ComputeContextResolver } from "./computeContext";
 import {
   API_MEDIA_TYPE,
@@ -190,14 +198,16 @@ export class BackgroundJobs implements Disposable {
       output,
       { dispose: () => this.processJobs.dispose() },
       this.documents,
+      this.results,
       this.provider,
       this.sasJobs,
       this.scheduleCommands,
       this.jobsAvailability,
       this.definitionsAvailability,
       this.schedulingAvailability,
-      commands.registerCommand("SAS.backgroundJob.submit", (uri?: Uri) =>
-        this.submit(uri),
+      commands.registerCommand(
+        "SAS.backgroundJob.submit",
+        (resource?: unknown) => this.submit(resourceUriOf(resource)),
       ),
       commands.registerCommand(
         "SAS.backgroundJob.cancel",
@@ -287,7 +297,8 @@ export class BackgroundJobs implements Disposable {
     }
 
     const selections = selectionsOf(document);
-    const code = codeFor(document, selections);
+    const html = htmlResults();
+    const code = codeFor(document, selections, html);
     if (!code.trim()) {
       window.showInformationMessage(BackgroundJobMessages.NothingToSubmit);
       return;
@@ -343,6 +354,7 @@ export class BackgroundJobs implements Disposable {
             definitionUri,
             definition: definitionUri ? undefined : inline,
             contextName,
+            extraArguments: html ? HTML_RESULT_ARGUMENTS : undefined,
             expiresAfter: keepResultsFor(),
           });
         },

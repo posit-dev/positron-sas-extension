@@ -185,11 +185,11 @@ describe("background job results", () => {
     expect(logFileOf(job)).to.equal(undefined);
   });
 
-  it("opens the listing as the results, since jobs give no ODS HTML", () => {
+  it("opens the listing as the results when the job produced no HTML", () => {
     expect(resultFileOf(completedJob())?.kind).to.equal("listing");
   });
 
-  it("prefers an HTML result if a deployment ever produces one", () => {
+  it("prefers the HTML result over the listing", () => {
     const job: ExecutionJob = {
       id: "j",
       state: "completed",

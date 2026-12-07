@@ -74,6 +74,7 @@ class RestContentAdapter implements ContentAdapter {
       ContextMenuAction.RemoveFromFavorites,
       ContextMenuAction.ConvertNotebookToFlow,
       ContextMenuAction.AllowDownload,
+      ContextMenuAction.SubmitAsBackgroundJob,
     ]);
   }
 

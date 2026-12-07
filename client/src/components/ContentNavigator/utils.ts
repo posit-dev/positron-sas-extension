@@ -202,6 +202,7 @@ export enum ContextMenuAction {
   RemoveFromFavorites = "removeFromFavorites", // Item can be removed from favorites
   ConvertNotebookToFlow = "convertNotebookToFlow", // Allows sasnb files to be converted to flows
   AllowDownload = "allowDownload", // Allows downloading files / folders
+  SubmitAsBackgroundJob = "submitAsBackgroundJob", // A .sas program can be submitted as a background job
 }
 export class ContextMenuProvider {
   constructor(
@@ -238,6 +239,8 @@ export class ContextMenuProvider {
         item.flags?.isInMyFavorites,
       [ContextMenuAction.ConvertNotebookToFlow]: () =>
         item?.name?.endsWith(".sasnb"),
+      [ContextMenuAction.SubmitAsBackgroundJob]: () =>
+        !isRecycled && !!item?.name?.toLowerCase().endsWith(".sas"),
       [ContextMenuAction.AllowDownload]: () => !isRootFolder(item),
       ...(this.enablementOverrides || {}),
     };
