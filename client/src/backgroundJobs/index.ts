@@ -30,8 +30,10 @@ import { ScheduleCommands } from "./ScheduleCommands";
 import { SchedulesModel } from "./SchedulesModel";
 import { ActiveJobsBackend, type JobsBackend } from "./backend";
 import {
+  HTML_RESULT_ARGUMENTS,
   codeFor,
   documentFor,
+  htmlResults,
   keepResultsFor,
   resourceUriOf,
   selectionsOf,
@@ -294,7 +296,8 @@ export class BackgroundJobs implements Disposable {
     }
 
     const selections = selectionsOf(document);
-    const code = codeFor(document, selections);
+    const html = htmlResults();
+    const code = codeFor(document, selections, html);
     if (!code.trim()) {
       window.showInformationMessage(BackgroundJobMessages.NothingToSubmit);
       return;
@@ -350,6 +353,7 @@ export class BackgroundJobs implements Disposable {
             definitionUri,
             definition: definitionUri ? undefined : inline,
             contextName,
+            extraArguments: html ? HTML_RESULT_ARGUMENTS : undefined,
             expiresAfter: keepResultsFor(),
           });
         },
