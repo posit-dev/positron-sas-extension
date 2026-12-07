@@ -49,8 +49,8 @@ jobs:
         continue-on-error: true
       - run: xvfb-run -a npm run test-client
         if: runner.os == 'Linux'
+      # Pull requests from this repository get their VSIX from pr-vsix.yml,
+      # which builds it once for testing. Only a fork's pull request, which
+      # gets none, has its packaging checked here.
       - run: npx @vscode/vsce package
-      - uses: actions/upload-artifact@v7
-        with:
-          path: ./*.vsix
-          retention-days: 5
+        if: github.event.pull_request.head.repo.full_name != github.repository
