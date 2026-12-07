@@ -22,8 +22,15 @@ export type NodeKind =
   | "outputTable"
   | "unknown";
 
+/** A place in the flow's JSON: object keys and array indexes from the root. */
+export type JsonPath = (string | number)[];
+
 export interface FlowNode {
   id: string;
+  /** Where the node's object is in the flow's JSON. */
+  path: JsonPath;
+  /** How the file stores the position: "x y" in one string, or x and y apart. */
+  locationStyle: "location" | "xy";
   kind: NodeKind;
   /** The step's own name in SAS Studio, e.g. "Python Program". */
   stepLabel?: string;
@@ -37,10 +44,19 @@ export interface FlowNode {
   nodeType?: string;
 }
 
+export interface FlowPort {
+  name: string;
+  index: number;
+}
+
 export interface FlowEdge {
   id: string;
+  /** The place in the lane's connections array. */
+  index: number;
   source: string;
   target: string;
+  sourcePort: FlowPort;
+  targetPort: FlowPort;
 }
 
 export interface FlowNote {
@@ -54,6 +70,8 @@ export interface FlowNote {
 
 export interface FlowLane {
   id: string;
+  /** The flow object that holds this lane's nodes and connections. */
+  path: JsonPath;
   name: string;
   nodes: FlowNode[];
   edges: FlowEdge[];
@@ -112,12 +130,24 @@ function num(value: unknown): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
+interface Entry {
+  node: Dict;
+  /** The key in an object of nodes, or the index in an array of them. */
+  key: string | number;
+}
+
 /** The nodes of a flow: an object keyed by id (an array is read too). */
-function nodeList(nodes: unknown): Dict[] {
+function nodeEntries(nodes: unknown): Entry[] {
   if (Array.isArray(nodes)) {
-    return nodes.filter(isRecord);
+    return nodes.flatMap((node, key) =>
+      isRecord(node) ? [{ node, key }] : [],
+    );
   }
-  return isRecord(nodes) ? Object.values(nodes).filter(isRecord) : [];
+  return isRecord(nodes)
+    ? Object.entries(nodes).flatMap(([key, node]) =>
+        isRecord(node) ? [{ node, key }] : [],
+      )
+    : [];
 }
 
 /** "x y" in SAS Studio flows; separate x and y in converter flows. */
@@ -154,19 +184,32 @@ function codeOf(node: Dict): string | undefined {
     : undefined;
 }
 
-function toNode(node: Dict, index: number): FlowNode {
+function toNode(
+  { node, key }: Entry,
+  index: number,
+  nodesPath: JsonPath,
+): FlowNode {
   const id = str(node.id) ?? `node-${index}`;
   const name = str(node.name) ?? "";
   const nodeType = str(node.nodeType);
   const { x, y } = position(node.properties, index);
+  const path = [...nodesPath, key];
+  const props = isRecord(node.properties) ? node.properties : {};
+  const locationStyle =
+    props.UI_PROP_LOCATION === undefined &&
+    (props.UI_PROP_XPOS !== undefined || props.UI_PROP_YPOS !== undefined)
+      ? "xy"
+      : "location";
   if (nodeType === "table" || nodeType === "outputTable") {
-    return { id, kind: nodeType, name, x, y };
+    return { id, path, locationStyle, kind: nodeType, name, x, y };
   }
   if (nodeType === "step") {
     const known = KNOWN_STEPS[stepIdOf(node) ?? ""];
     const code = codeOf(node);
     return {
       id,
+      path,
+      locationStyle,
       kind: known?.kind ?? "unknown",
       stepLabel: known?.label,
       name,
@@ -175,7 +218,16 @@ function toNode(node: Dict, index: number): FlowNode {
       ...(code === undefined ? {} : { code }),
     };
   }
-  return { id, kind: "unknown", name, x, y, nodeType: nodeType ?? "?" };
+  return {
+    id,
+    path,
+    locationStyle,
+    kind: "unknown",
+    name,
+    x,
+    y,
+    nodeType: nodeType ?? "?",
+  };
 }
 
 function toEdges(connections: unknown, ids: Set<string>): FlowEdge[] {
@@ -192,7 +244,20 @@ function toEdges(connections: unknown, ids: Set<string>): FlowEdge[] {
     const source = str(from.node);
     const target = str(to.node);
     if (source && target && ids.has(source) && ids.has(target)) {
-      edges.push({ id: `edge-${index}`, source, target });
+      edges.push({
+        id: `edge-${index}`,
+        index,
+        source,
+        target,
+        sourcePort: {
+          name: str(from.portName) ?? "",
+          index: typeof from.index === "number" ? from.index : 0,
+        },
+        targetPort: {
+          name: str(to.portName) ?? "",
+          index: typeof to.index === "number" ? to.index : 0,
+        },
+      });
     }
   });
   return edges;
@@ -215,10 +280,19 @@ function toNotes(notes: unknown): FlowNote[] {
   });
 }
 
-function toLane(flow: Dict, id: string, name: string, nodes: Dict[]): FlowLane {
-  const flowNodes = nodes.map(toNode);
+function toLane(
+  flow: Dict,
+  id: string,
+  name: string,
+  entries: Entry[],
+  path: JsonPath,
+): FlowLane {
+  const flowNodes = entries.map((entry, index) =>
+    toNode(entry, index, [...path, "nodes"]),
+  );
   return {
     id,
+    path,
     name,
     nodes: flowNodes,
     edges: toEdges(flow.connections, new Set(flowNodes.map((n) => n.id))),
@@ -248,10 +322,11 @@ export function parseFlow(text: string): ParseResult {
     return { ok: false, error: "Not a SAS Studio flow: it has no nodes." };
   }
 
-  const top = nodeList(root.nodes);
+  const top = nodeEntries(root.nodes);
   const lanes: FlowLane[] = [];
-  const loose: Dict[] = [];
-  top.forEach((node, index) => {
+  const loose: Entry[] = [];
+  top.forEach((entry, index) => {
+    const { node, key } = entry;
     const nested = nestedFlow(node);
     if (nested) {
       lanes.push(
@@ -259,11 +334,12 @@ export function parseFlow(text: string): ParseResult {
           nested,
           str(node.id) ?? `lane-${index}`,
           str(node.name) ?? "",
-          nodeList(nested.nodes),
+          nodeEntries(nested.nodes),
+          ["nodes", key, "dataFlowAndBindings", "dataFlow"],
         ),
       );
     } else {
-      loose.push(node);
+      loose.push(entry);
     }
   });
 
@@ -271,7 +347,7 @@ export function parseFlow(text: string): ParseResult {
   const swimlanes = lanes.length > 0;
   if (loose.length > 0 || lanes.length === 0) {
     // Steps directly in the flow: a flat flow, or steps beside swimlanes.
-    lanes.unshift(toLane(root, "flow", name, loose));
+    lanes.unshift(toLane(root, "flow", name, loose, []));
   }
   return {
     ok: true,
