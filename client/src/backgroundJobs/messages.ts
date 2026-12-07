@@ -19,6 +19,11 @@ export const BackgroundJobMessages = {
   FlowServiceMissing: l10n.t(
     "This SAS Viya server does not offer the Studio Development service, so a flow can't be turned into SAS code.",
   ),
+  FlowCodeNeedsViya: l10n.t(
+    "Generating the SAS code of a SAS Studio flow needs a SAS Viya connection.",
+  ),
+  GeneratingFlowCode: l10n.t("Generating the SAS code of {name}..."),
+  FlowCodeError: l10n.t("Could not generate the SAS code of {name}. {message}"),
   FlowNoCode: l10n.t("The flow {name} generated no SAS code to run."),
   NotViya: l10n.t(
     "Background jobs need a SAS Viya connection. Switch to a SAS Viya profile to submit one.",

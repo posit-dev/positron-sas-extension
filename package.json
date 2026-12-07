@@ -1763,6 +1763,12 @@
         "icon": "$(cloud-upload)"
       },
       {
+        "command": "SAS.flow.showCode",
+        "title": "%commands.SAS.flow.showCode%",
+        "category": "SAS",
+        "icon": "$(code)"
+      },
+      {
         "command": "SAS.backgroundJob.cancel",
         "title": "%commands.SAS.backgroundJob.cancel%",
         "category": "SAS",
@@ -3403,6 +3409,14 @@
       ],
       "editor/title/run": [
         {
+          "when": "resourceExtname == .flw && SAS.connectionType == rest && SAS.backgroundJobsAvailable",
+          "command": "SAS.backgroundJob.submitFlow"
+        },
+        {
+          "when": "resourceExtname == .flw && SAS.connectionType == rest",
+          "command": "SAS.flow.showCode"
+        },
+        {
           "when": "resourceExtname == .sas && resourceScheme == sasClinicalWorkspace && SAS.clinical.jobsAvailable",
           "command": "SAS.clinical.job.runProgram"
         },
@@ -3424,6 +3438,11 @@
         }
       ],
       "editor/context": [
+        {
+          "when": "resourceExtname == .flw && SAS.connectionType == rest",
+          "command": "SAS.flow.showCode",
+          "group": "navigation@6"
+        },
         {
           "when": "resourceExtname == .sas && resourceScheme == sasClinicalWorkspace && SAS.clinical.jobsAvailable",
           "command": "SAS.clinical.job.runProgram",
@@ -3573,8 +3592,12 @@
           "command": "SAS.backgroundJob.submit"
         },
         {
-          "when": "false",
+          "when": "resourceExtname == .flw && SAS.connectionType == rest && SAS.backgroundJobsAvailable",
           "command": "SAS.backgroundJob.submitFlow"
+        },
+        {
+          "when": "resourceExtname == .flw && SAS.connectionType == rest",
+          "command": "SAS.flow.showCode"
         },
         {
           "when": "SAS.connectionType == rest && SAS.backgroundJobsAvailable",
@@ -4357,7 +4380,8 @@
         "id": "json",
         "extensions": [
           ".cjob",
-          ".cmnf"
+          ".cmnf",
+          ".flw"
         ]
       }
     ],

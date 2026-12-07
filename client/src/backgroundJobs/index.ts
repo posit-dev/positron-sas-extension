@@ -12,6 +12,7 @@ import {
   ProgressLocation,
   TextDocument,
   Uri,
+  ViewColumn,
   commands,
   env,
   l10n,
@@ -209,6 +210,9 @@ export class BackgroundJobs implements Disposable {
       this.jobsAvailability,
       this.definitionsAvailability,
       this.schedulingAvailability,
+      commands.registerCommand("SAS.flow.showCode", (flow?: unknown) =>
+        this.showFlowCode(flow),
+      ),
       commands.registerCommand(
         "SAS.backgroundJob.submitFlow",
         (flow?: unknown) => this.submitFlow(flow),
@@ -385,7 +389,7 @@ export class BackgroundJobs implements Disposable {
    * item or the Explorer: a content item with a `vscUri`, or a Uri.
    */
   private async submitFlow(flow: unknown): Promise<void> {
-    const uri = resourceUriOf(flow);
+    const uri = resourceUriOf(flow) ?? window.activeTextEditor?.document.uri;
     if (!uri) {
       return;
     }
@@ -411,20 +415,7 @@ export class BackgroundJobs implements Disposable {
           title: l10n.t(BackgroundJobMessages.Submitting, { name }),
         },
         async () => {
-          const flowJson = new TextDecoder().decode(
-            await workspace.fs.readFile(uri),
-          );
-          let generated: string;
-          try {
-            generated = await this.model.generateFlowCode(flowJson);
-          } catch (error) {
-            throw error instanceof StudioServiceMissingError
-              ? new Error(BackgroundJobMessages.FlowServiceMissing)
-              : error;
-          }
-          if (!generated.trim()) {
-            throw new Error(l10n.t(BackgroundJobMessages.FlowNoCode, { name }));
-          }
+          const generated = await this.flowCode(uri, name);
           // Wrapped like any program: ODS HTML5 and the SAS language setup.
           const code = codeFor(
             await workspace.openTextDocument({
@@ -450,6 +441,65 @@ export class BackgroundJobs implements Disposable {
     } catch (error) {
       window.showErrorMessage(
         l10n.t(BackgroundJobMessages.SubmitError, {
+          name,
+          message: backgroundJobErrorMessage(error),
+        }),
+      );
+    }
+  }
+
+  /**
+   * The SAS code the Studio Development service generates for the flow at
+   * `uri`. An open editor's text counts, saved or not, so what you see is
+   * what runs.
+   */
+  private async flowCode(uri: Uri, name: string): Promise<string> {
+    const open = workspace.textDocuments.find(
+      (d) => d.uri.toString() === uri.toString(),
+    );
+    const flowJson =
+      open?.getText() ??
+      new TextDecoder().decode(await workspace.fs.readFile(uri));
+    let generated: string;
+    try {
+      generated = await this.model.generateFlowCode(flowJson);
+    } catch (error) {
+      throw error instanceof StudioServiceMissingError
+        ? new Error(BackgroundJobMessages.FlowServiceMissing)
+        : error;
+    }
+    if (!generated.trim()) {
+      throw new Error(l10n.t(BackgroundJobMessages.FlowNoCode, { name }));
+    }
+    return generated;
+  }
+
+  /** Open the SAS code of a flow, as SAS Studio's Generated Code tab shows it. */
+  private async showFlowCode(flow: unknown): Promise<void> {
+    const uri = resourceUriOf(flow) ?? window.activeTextEditor?.document.uri;
+    if (!uri) {
+      return;
+    }
+    if (!getActiveViyaEndpoint() || this.processJobs.get()) {
+      window.showWarningMessage(BackgroundJobMessages.FlowCodeNeedsViya);
+      return;
+    }
+    const name = jobNameFor({ fileName: uri.path });
+    try {
+      const code = await window.withProgress(
+        {
+          location: ProgressLocation.Window,
+          title: l10n.t(BackgroundJobMessages.GeneratingFlowCode, { name }),
+        },
+        () => this.flowCode(uri, name),
+      );
+      await window.showTextDocument(
+        await workspace.openTextDocument({ language: "sas", content: code }),
+        { viewColumn: ViewColumn.Beside, preview: false },
+      );
+    } catch (error) {
+      window.showErrorMessage(
+        l10n.t(BackgroundJobMessages.FlowCodeError, {
           name,
           message: backgroundJobErrorMessage(error),
         }),
