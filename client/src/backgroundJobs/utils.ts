@@ -95,9 +95,8 @@ export function logJsonFileOf(
 }
 
 /**
- * What "Open Results" shows. A background job produces the SAS listing, not
- * ODS HTML, so prefer the plain-text listing; an HTML result is used if a
- * deployment ever produces one.
+ * What "Open Results" shows: the HTML report if the job produced one (see
+ * HTML_RESULT_ARGUMENTS), otherwise the SAS listing.
  */
 export function resultFileOf(
   job: ExecutionJob | undefined,
