@@ -2751,7 +2751,7 @@
         },
         {
           "command": "SAS.backgroundJob.submit",
-          "when": "view =~ /^(contentdataprovider|serverdataprovider)$/ && resourceExtname == .sas && !listMultiSelection && ((SAS.connectionType == rest && SAS.backgroundJobsAvailable) || SAS.connectionType =~ /^(stdio|ssh|com|iom)$/)",
+          "when": "(view == contentdataprovider && viewItem =~ /submitAsBackgroundJob/ || view == serverdataprovider && resourceExtname == .sas) && !listMultiSelection && ((SAS.connectionType == rest && SAS.backgroundJobsAvailable) || SAS.connectionType =~ /^(stdio|ssh|com|iom)$/)",
           "group": "actionsgroup@1"
         },
         {
