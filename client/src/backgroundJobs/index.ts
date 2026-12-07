@@ -198,6 +198,7 @@ export class BackgroundJobs implements Disposable {
       output,
       { dispose: () => this.processJobs.dispose() },
       this.documents,
+      this.results,
       this.provider,
       this.sasJobs,
       this.scheduleCommands,

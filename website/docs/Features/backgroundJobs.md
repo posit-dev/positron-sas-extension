@@ -35,7 +35,7 @@ You can also submit a program without opening it: right-click a `.sas` file in *
 A background job runs in a separate SAS session, not in the session of the SAS console:
 
 - **It does not share WORK or librefs with the console.** Datasets in your console's WORK library, and librefs and macro variables you set there, are not available to the job. Assign any libraries the program needs in the program itself, and write results you want to keep to a permanent library.
-- **Its results are an HTML report, like a run in the console.** **Open Results** shows the report, with plots, in a result panel. It follows the **SAS: Results HTML Enabled** setting (`SAS.results.html.enabled`): with the setting off, the job's output is the plain-text listing. Jobs submitted by earlier versions keep their listing.
+- **Its results are an HTML report, like a run in the console.** **Open Results** shows the report, with plots, in the **Viewer** (in a result panel outside Positron). It follows the **SAS: Results HTML Enabled** setting (`SAS.results.html.enabled`): with the setting off, the job's output is the plain-text listing. Jobs submitted by earlier versions keep their listing.
 - **It starts a new compute server.** This takes a few seconds, so a short program finishes sooner in the console.
 
 With SAS 9.4 and local SAS, a background job also produces an HTML report; see [Background jobs without SAS Viya](#background-jobs-without-sas-viya).
@@ -164,7 +164,7 @@ Each job has a folder, `.positron-sas/jobs/<job id>` in your home folder on that
 
 Compared with SAS Viya:
 
-- **Results include HTML.** **Open Results** opens the job's ODS HTML5 report, as the console shows it, when the program wrote one, and the listing otherwise. Both are in the job's expanded list.
+- **Results include HTML.** **Open Results** opens the job's ODS HTML5 report in the **Viewer**, as the console shows it, when the program wrote one, and the listing otherwise. Both are in the job's expanded list.
 - **The SAS exit code gives the state.** A job that ended with warnings is **Completed with warnings**, and one that ended with errors is **Failed**, as SAS reports them in batch mode. A job whose SAS process was stopped outside Positron, for example by a restart of the machine, shows as **Failed** with a note that it ended without an exit code.
 - **Cancel stops SAS.** In batch mode, SAS gets a signal to end, and is stopped after 10 seconds if it hasn't. On Windows, the runner cancels the run in its SAS session and then ends the session.
 - **There are no SAS jobs or schedules.** **Save as SAS Job...**, the **SAS Jobs** view and schedules need SAS Viya.
