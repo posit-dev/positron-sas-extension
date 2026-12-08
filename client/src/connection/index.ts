@@ -50,6 +50,8 @@ export type OnLogFn = (logs: LogLine[]) => void;
 export interface RunResult {
   html5?: string;
   title?: string;
+  /** The SAS listing, when the run was asked for it (#255). */
+  listing?: string;
 }
 
 export interface BaseConfig {

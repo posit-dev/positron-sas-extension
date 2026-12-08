@@ -102,17 +102,28 @@ export function resultFileOf(
   job: ExecutionJob | undefined,
 ): JobFile | undefined {
   const files = jobFiles(job);
-  const html = files.find(
+  return (
+    htmlFileOf(job) ??
+    files.find((f) => f.kind === "listing") ??
+    files.find((f) => f.kind === "listingJson")
+  );
+}
+
+/** The ODS HTML report of a job, if it produced one. */
+export function htmlFileOf(job: ExecutionJob | undefined): JobFile | undefined {
+  return jobFiles(job).find(
     (f) =>
       /\.html?$/i.test(f.key) ||
       /html/i.test(f.contentType ?? "") ||
       /\.html?$/i.test(f.name ?? ""),
   );
-  return (
-    html ??
-    files.find((f) => f.kind === "listing") ??
-    files.find((f) => f.kind === "listingJson")
-  );
+}
+
+/** The plain-text SAS listing of a job, if it produced one. */
+export function listingFileOf(
+  job: ExecutionJob | undefined,
+): JobFile | undefined {
+  return jobFiles(job).find((f) => f.kind === "listing");
 }
 
 /** Find a link by its relation. */

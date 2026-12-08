@@ -21,10 +21,15 @@ import {
   setFileName,
 } from "../components/logViewer";
 import { sasDiagnostic } from "../components/logViewer/sasDiagnostics";
+import {
+  isSaveNextToProgramEnabled,
+  logText,
+  saveProgramOutput,
+} from "../components/programOutput";
 import { SASCodeDocument } from "../components/utils/SASCodeDocument";
 import { getCodeDocumentConstructionParameters } from "../components/utils/SASCodeDocumentHelper";
 import { isOutputHtmlEnabled } from "../components/utils/settings";
-import { ErrorRepresentation, getSession } from "../connection";
+import { ErrorRepresentation, LogLine, getSession } from "../connection";
 import { isPositron } from "../positron";
 import { runEditorInConsole } from "../positron/runInConsole";
 import { useRunStore } from "../store";
@@ -104,8 +109,13 @@ async function runCode(selected?: boolean, uri?: Uri) {
     : window.activeTextEditor;
 
   const selections = selected ? editor.selections : undefined;
+  // Only a run of the whole program writes files, so a selection never
+  // replaces them (SAS.output.saveNextToProgram, #255).
+  const program =
+    !selected && !editor.document.isUntitled ? editor.document.uri : undefined;
   const parameters = getCodeDocumentConstructionParameters(editor.document, {
     selections,
+    saveListing: !!program && isSaveNextToProgramEnabled(),
   });
   const codeDoc = new SASCodeDocument(parameters);
   const onExecutionLogFn = sasDiagnostic.generateLogFn(
@@ -113,8 +123,14 @@ async function runCode(selected?: boolean, uri?: Uri) {
     appendExecutionLogFn,
   );
 
+  // The log of the run, for SAS.output.saveNextToProgram (#255).
+  const runLog: LogLine[] = [];
+
   const session = getSession();
-  session.onExecutionLogFn = onExecutionLogFn;
+  session.onExecutionLogFn = (logs) => {
+    runLog.push(...logs);
+    onExecutionLogFn(logs);
+  };
   session.onSessionLogFn = appendSessionLogFn;
 
   const fullPath = codeDoc.getFileName();
@@ -141,6 +157,11 @@ async function runCode(selected?: boolean, uri?: Uri) {
           if (outputHtml && results.html5) {
             showResult(results.html5, uri);
           }
+          return saveProgramOutput(program, {
+            log: logText(runLog),
+            listing: results.listing,
+            html: results.html5,
+          });
         });
     },
   );

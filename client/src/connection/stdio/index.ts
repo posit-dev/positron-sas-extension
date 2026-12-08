@@ -17,6 +17,7 @@ import {
   decodeHtml,
   parseSessionEncoding,
 } from "../encoding";
+import { extractListingFileName } from "../listing";
 import { Session } from "../session";
 import { StdinDebugger } from "../stdinDebugger";
 import { extractOutputHtmlFileName } from "../util";
@@ -56,6 +57,7 @@ export class StdioSession extends Session {
   private _resolve: ((value?) => void) | undefined;
   private _reject: ((reason?) => void) | undefined;
   private _html5FileName = "";
+  private _listingFileName = "";
   private _sessionReady: boolean;
   private _workDirectory: string;
   // The session encoding (#182). Until SAS reports it, right after it
@@ -158,6 +160,7 @@ export class StdioSession extends Session {
 
   protected _run = (code: string): Promise<RunResult> => {
     this._html5FileName = "";
+    this._listingFileName = "";
 
     // Parse code to extract HTML5 filename if present
     const codeLines = code.split(/\n|\r\n/);
@@ -165,6 +168,10 @@ export class StdioSession extends Session {
       this._html5FileName = extractOutputHtmlFileName(
         line,
         this._html5FileName,
+      );
+      this._listingFileName = extractListingFileName(
+        line,
+        this._listingFileName,
       );
     }
 
@@ -246,6 +253,7 @@ export class StdioSession extends Session {
     this._resolve = undefined;
     this._reject = undefined;
     this._html5FileName = "";
+    this._listingFileName = "";
     this._workDirectory = undefined;
     this._sessionReady = false;
     this._connected = false;
@@ -263,8 +271,31 @@ export class StdioSession extends Session {
     this._reject?.(err);
   };
 
+  /**
+   * The listing the run sent to a file in WORK, when it was asked to
+   * (SAS.output.saveNextToProgram, #255); undefined when there is none.
+   */
+  private readListing = (): Promise<string | undefined> => {
+    if (!this._listingFileName || !this._workDirectory) {
+      return Promise.resolve(undefined);
+    }
+    const filePath = join(this._workDirectory, `${this._listingFileName}.lst`);
+    return new Promise((resolve) => {
+      readFile(filePath, (err: Error, listing: Buffer) => {
+        resolve(err ? undefined : this._encoding.decode(listing));
+      });
+    });
+  };
+
   private getResult = (): void => {
+    void this.readListing().then((listing) => this.getHtmlResult(listing));
+  };
+
+  private getHtmlResult = (listing: string | undefined): void => {
     const runResult: RunResult = {};
+    if (listing !== undefined) {
+      runResult.listing = listing;
+    }
 
     // No HTML output is a valid completion state
     if (!this._html5FileName || !this._workDirectory) {

@@ -199,3 +199,59 @@ export function folderPath(
   }
   return `/${chain.map((a) => a.name).join("/")}`;
 }
+
+/**
+ * The Folders service URI of a program that was opened from SAS Content, as
+ * the Folders service takes it in `childUri` (`/files/files/{id}`), or
+ * undefined for any other document (a local file, an unsaved editor, a file
+ * on a SAS server). The Explorer opens SAS Content items as
+ * `sasContent:/name.sas?id=/files/files/{id}`.
+ */
+export function contentUriOf(uri: {
+  scheme: string;
+  query: string;
+}): string | undefined {
+  if (!/^sasContent(ReadOnly)?$/i.test(uri.scheme)) {
+    return undefined;
+  }
+  const match = /(?:^|&)id=(\/(?:files|folders)\/[a-z]+\/[^&]+)/i.exec(
+    uri.query,
+  );
+  return match?.[1];
+}
+
+/**
+ * The folder a SAS Content item is in, from the Folders service ancestors of
+ * the item (nearest first), with its path for showing.
+ */
+export function parentFolder(
+  ancestors: readonly { id?: string; name: string; type?: string }[],
+): { id: string; label: string } | undefined {
+  const nearest = ancestors[0];
+  return nearest?.id
+    ? { id: nearest.id, label: folderPath(ancestors) }
+    : undefined;
+}
+
+/** A SAS Content folder, as remembered for a program. */
+export interface RememberedFolder {
+  id: string;
+  label: string;
+}
+
+/** How many programs' folders are remembered; the least recent go first. */
+export const MAX_REMEMBERED_FOLDERS = 100;
+
+/**
+ * The folders chosen in Save as SAS Job, by the URI of the program, with
+ * `uri` now the most recent. Returns a new object, oldest entries dropped.
+ */
+export function rememberFolder(
+  remembered: Readonly<Record<string, RememberedFolder>>,
+  uri: string,
+  folder: RememberedFolder,
+  max = MAX_REMEMBERED_FOLDERS,
+): Record<string, RememberedFolder> {
+  const rest = Object.entries(remembered).filter(([key]) => key !== uri);
+  return Object.fromEntries([...rest, [uri, folder]].slice(-max));
+}

@@ -4,6 +4,7 @@ import { Uri } from "vscode";
 
 import { dirname } from "path";
 
+import { LISTING_CLOSE, listingOpenCode } from "../../connection/listing";
 import {
   ProblemLocation,
   decomposeCodeLogLine,
@@ -24,6 +25,8 @@ export interface SASCodeDocumentParameters {
   outputHtml?: boolean;
   htmlStyle?: string;
   uuid?: string;
+  /** Send the listing to <uuid>.lst, to save it next to the program (#255). */
+  saveListing?: boolean;
   checkKeyword: (LineNumber: number, ...keywords: string[]) => Promise<boolean>;
 }
 
@@ -176,11 +179,17 @@ export class SASCodeDocument {
         ? ` body="${this.parameters.uuid}.htm"`
         : "";
 
+      const listing =
+        this.parameters.saveListing && this.parameters.uuid
+          ? `${listingOpenCode(this.parameters.uuid)}\n`
+          : "";
+      const listingClose = listing ? ` ${LISTING_CLOSE}` : "";
+
       return `title;footnote;ods _all_ close;
 ods graphics on;
 ods html5(id=vscode)${htmlStyleOption} options(bitmap_mode='inline' svg_mode='inline')${outputDestination};
-${code}
-;*';*";*/;run;quit;ods html5(id=vscode) close;
+${listing}${code}
+;*';*";*/;run;quit;ods html5(id=vscode) close;${listingClose}
 `;
     } else {
       return code;

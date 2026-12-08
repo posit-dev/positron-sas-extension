@@ -6,6 +6,7 @@
 // is an ordinary background job and shows up in the Background Jobs view.
 import {
   Disposable,
+  Memento,
   QuickPickItem,
   Uri,
   commands,
@@ -27,11 +28,15 @@ import { DEFINITIONS, FOLDERS, SOURCE_PROPERTY } from "./const";
 import type { JobLogDocuments } from "./jobLog";
 import { BackgroundJobMessages, backgroundJobErrorMessage } from "./messages";
 import {
+  type RememberedFolder,
   argumentsFor,
   buildParameters,
+  contentUriOf,
   ownContext,
   parameterValueProblem,
+  parentFolder,
   promptableParameters,
+  rememberFolder,
   suggestParameters,
 } from "./parameters";
 import type {
@@ -46,6 +51,8 @@ export interface SasJobsHost {
   contexts: ComputeContextResolver;
   documents: JobLogDocuments;
   log: (message: string) => void;
+  /** Where the folder chosen for each program is remembered. */
+  state: Pick<Memento, "get" | "update">;
   /** Whether the server runs the Job Definitions service. */
   definitionsAvailable(): boolean;
   /** Show a run that just started in the Background Jobs view, and follow it. */
@@ -53,6 +60,9 @@ export interface SasJobsHost {
 }
 
 const uriOf = (id: string) => `${DEFINITIONS}/${id}`;
+
+/** globalState key of the folders chosen in Save as SAS Job, by program. */
+const FOLDERS_KEY = "SAS.savedJobFolders";
 
 export class SasJobs implements Disposable {
   readonly provider: SasJobsDataProvider;
@@ -150,7 +160,10 @@ export class SasJobs implements Disposable {
       return;
     }
 
-    const folder = await this.pickFolder();
+    const folder = await this.pickFolder(
+      document.uri,
+      document.isUntitled ? undefined : this.rememberedFolder(document.uri),
+    );
     if (!folder) {
       return;
     }
@@ -225,6 +238,9 @@ export class SasJobs implements Disposable {
             )
           ).definition;
       this.provider.refresh();
+      if (!document.isUntitled) {
+        void this.rememberFolder(document.uri, folder);
+      }
 
       const choice = await window.showInformationMessage(
         l10n.t(BackgroundJobMessages.Saved, { name, folder: folder.label }),
@@ -265,12 +281,98 @@ export class SasJobs implements Disposable {
     }
   }
 
-  /** My Folder, or a SAS Content folder the user names by path. */
-  private async pickFolder(): Promise<
-    { id: string; label: string } | undefined
-  > {
+  /** The folder chosen the last time this program was saved as a SAS job. */
+  private rememberedFolder(uri: Uri): RememberedFolder | undefined {
+    return this.host.state.get<Record<string, RememberedFolder>>(
+      FOLDERS_KEY,
+      {},
+    )[uri.toString()];
+  }
+
+  private async rememberFolder(
+    uri: Uri,
+    folder: RememberedFolder,
+  ): Promise<void> {
+    const all = this.host.state.get<Record<string, RememberedFolder>>(
+      FOLDERS_KEY,
+      {},
+    );
+    await this.host.state.update(
+      FOLDERS_KEY,
+      rememberFolder(all, uri.toString(), folder),
+    );
+  }
+
+  /**
+   * A remembered folder with its path as it is now, or undefined when it is
+   * gone (deleted) or can't be read.
+   */
+  private async stillThere(
+    folder: RememberedFolder,
+  ): Promise<RememberedFolder | undefined> {
+    try {
+      const label = await this.host.model.getFolderLabel(folder.id);
+      return label ? { id: folder.id, label } : undefined;
+    } catch (error) {
+      this.host.log(
+        `Could not read the folder ${folder.label}: ${backgroundJobErrorMessage(error)}`,
+      );
+      return undefined;
+    }
+  }
+
+  /**
+   * The folder of the program, when it was opened from SAS Content: where a
+   * SAS job saved from it most likely belongs. Undefined for a local file.
+   */
+  private async sourceFolder(
+    uri: Uri,
+  ): Promise<{ id: string; label: string } | undefined> {
+    const childUri = contentUriOf(uri);
+    if (!childUri) {
+      return undefined;
+    }
+    try {
+      return parentFolder(await this.host.model.getAncestors(childUri));
+    } catch (error) {
+      this.host.log(
+        `Could not read the folder of ${childUri}: ${backgroundJobErrorMessage(error)}`,
+      );
+      return undefined;
+    }
+  }
+
+  /**
+   * The folder of the program (SAS Content), My Folder, or a SAS Content
+   * folder the user names by path.
+   */
+  private async pickFolder(
+    source?: Uri,
+    last?: RememberedFolder,
+  ): Promise<{ id: string; label: string } | undefined> {
     const myFolder = await this.host.model.getMyFolderId();
+    const same = source ? await this.sourceFolder(source) : undefined;
+    const again =
+      last && last.id !== same?.id ? await this.stillThere(last) : undefined;
     const items: (QuickPickItem & { path?: string })[] = [
+      ...(same
+        ? [
+            {
+              label: BackgroundJobMessages.SameFolder,
+              description: same.label,
+              path: "@source",
+            },
+          ]
+        : []),
+      ...(again
+        ? [
+            {
+              label: BackgroundJobMessages.LastFolder,
+              description: again.label,
+              path: "@last",
+            },
+          ]
+        : []),
       ...(myFolder
         ? [{ label: BackgroundJobMessages.MyFolder, path: "@myFolder" }]
         : []),
@@ -283,6 +385,12 @@ export class SasJobs implements Disposable {
     });
     if (!choice) {
       return undefined;
+    }
+    if (choice.path === "@source" && same) {
+      return same;
+    }
+    if (choice.path === "@last" && again) {
+      return again;
     }
     if (choice.path === "@myFolder" && myFolder) {
       return { id: myFolder, label: BackgroundJobMessages.MyFolder };

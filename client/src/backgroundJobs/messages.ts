@@ -101,6 +101,8 @@ export const BackgroundJobMessages = {
   SaveNameInvalid: l10n.t("A name has at most 255 characters and no slashes."),
   PickFolder: l10n.t("Where to save the SAS job in SAS Content"),
   MyFolder: l10n.t("My Folder"),
+  SameFolder: l10n.t("Same folder as the program"),
+  LastFolder: l10n.t("Same folder as last time"),
   OtherFolder: l10n.t("Another folder..."),
   EnterFolderPath: l10n.t("Path of a folder in SAS Content"),
   FolderPathAbsolute: l10n.t("Start the path with /, as in /Public/Reports."),

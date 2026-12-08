@@ -38,6 +38,48 @@ run;
     assert.equal(sasCodeDoc.getWrappedCode(), expected);
   });
 
+  it("sends the listing to a file when it is to be saved (#255)", () => {
+    const parameters: SASCodeDocumentParameters = {
+      languageId: "sas",
+      code: "proc print data=sashelp.class; run;",
+      selectedCode: "",
+      htmlStyle: "",
+      outputHtml: true,
+      uuid: "519058ad-d33b-4b5c-9d23-4cc8d6ffb163",
+      saveListing: true,
+      checkKeyword: async () => false,
+    };
+
+    const wrapped = new SASCodeDocument(parameters).getWrappedCode();
+
+    assert.ok(
+      wrapped.includes(
+        `body="519058ad-d33b-4b5c-9d23-4cc8d6ffb163.htm";\nods listing file="519058ad-d33b-4b5c-9d23-4cc8d6ffb163.lst";\nproc print`,
+      ),
+      wrapped,
+    );
+    assert.ok(
+      wrapped.includes("ods html5(id=vscode) close; ods listing close;\n"),
+      wrapped,
+    );
+  });
+
+  it("leaves the listing alone otherwise", () => {
+    const parameters: SASCodeDocumentParameters = {
+      languageId: "sas",
+      code: "proc print data=sashelp.class; run;",
+      selectedCode: "",
+      htmlStyle: "",
+      outputHtml: true,
+      uuid: "519058ad-d33b-4b5c-9d23-4cc8d6ffb163",
+      checkKeyword: async () => false,
+    };
+
+    const wrapped = new SASCodeDocument(parameters).getWrappedCode();
+
+    assert.ok(!wrapped.includes("ods listing"), wrapped);
+  });
+
   it("wrap r code", () => {
     const parameters: SASCodeDocumentParameters = {
       languageId: "r",

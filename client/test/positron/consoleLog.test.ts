@@ -5,6 +5,7 @@ import { expect } from "chai";
 import {
   CONSOLE_OPTIONS,
   CONSOLE_POSTAMBLE,
+  CONSOLE_POSTAMBLE_WITH_LISTING,
   LOG_CATEGORIES,
   classifyLogLine,
   createLogLineClassifier,
@@ -34,6 +35,27 @@ describe("isWrapperLogLine", () => {
         true,
       );
     });
+  });
+
+  it("hides the listing lines of a run whose listing is saved (#255)", () => {
+    const id = "6f1e2d3c-4b5a-4987-a6b5-c4d3e2f1a0b9";
+    const wrapper = [
+      ...odsOpenCode(id, true).split("\n"),
+      CONSOLE_POSTAMBLE_WITH_LISTING,
+    ];
+    wrapper.forEach((code, i) => {
+      expect(isWrapperLogLine(`${i + 1}          ${code}`), code).to.equal(
+        true,
+      );
+    });
+    expect(odsOpenCode(id)).to.not.include("ods listing");
+  });
+
+  it("keeps an `ods listing` statement of the user's", () => {
+    expect(isWrapperLogLine("20         ods listing close;")).to.equal(false);
+    expect(isWrapperLogLine('21         ods listing file="x.lst";')).to.equal(
+      false,
+    );
   });
 
   it("hides a source line that holds only the tag", () => {
