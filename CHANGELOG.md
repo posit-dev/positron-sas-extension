@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.7.0 - 2026-12-08
+
+Still based on SAS Extension for VS Code 1.21.0 (tag v1.21.0).
 
 ### Features
 
