@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.10.2">
 <title data-rh="true">Background Jobs | SAS Extension for Positron Documentation</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:url" content="https://posit-dev.github.io/positron-sas-extension/Features/backgroundJobs"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Background Jobs | SAS Extension for Positron Documentation"><meta data-rh="true" name="description" content="You can submit a SAS program as a background job, as you can with Background Submit in SAS Studio. The job runs in a SAS session of its own, so the SAS console stays free for other work. It keeps running when you close Positron, and its log and results stay where it ran for you to open later."><meta data-rh="true" property="og:description" content="You can submit a SAS program as a background job, as you can with Background Submit in SAS Studio. The job runs in a SAS session of its own, so the SAS console stays free for other work. It keeps running when you close Positron, and its log and results stay where it ran for you to open later."><link data-rh="true" rel="icon" href="/positron-sas-extension/images/sas.png"><link data-rh="true" rel="canonical" href="https://posit-dev.github.io/positron-sas-extension/Features/backgroundJobs"><link data-rh="true" rel="alternate" href="https://posit-dev.github.io/positron-sas-extension/Features/backgroundJobs" hreflang="en"><link data-rh="true" rel="alternate" href="https://posit-dev.github.io/positron-sas-extension/Features/backgroundJobs" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Features","item":"https://posit-dev.github.io/positron-sas-extension/Features/"},{"@type":"ListItem","position":2,"name":"Background Jobs","item":"https://posit-dev.github.io/positron-sas-extension/Features/backgroundJobs"}]}</script><link rel="stylesheet" href="/positron-sas-extension/assets/css/styles.dc47ba9e.css">
-<script src="/positron-sas-extension/assets/js/runtime~main.531a46ca.js" defer="defer"></script>
+<script src="/positron-sas-extension/assets/js/runtime~main.7fd9ab03.js" defer="defer"></script>
 <script src="/positron-sas-extension/assets/js/main.eaf88954.js" defer="defer"></script>
 </head>
 <body>
@@ -71,15 +71,32 @@
 <li class=""><strong>Copy Job ID</strong>: copy the ID of the job, for example for an administrator.</li>
 <li class=""><strong>Delete Background Job</strong>: delete the job from the server. This deletes its log and listing too. You can select several jobs and delete them together.</li>
 </ul>
-<p>Logs and listings open read-only. To keep one, save it with <strong>File &gt; Save As</strong>.</p>
+<p>Logs and listings open read-only. To keep one, save it with <strong>File &gt; Save As</strong>. To get them next to the program automatically, turn on <code>SAS.output.saveNextToProgram</code>. See <a class="" href="/positron-sas-extension/Configurations/sasLog#save-the-log-and-results-next-to-the-program">SAS Log</a>.</p>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="save-a-program-as-a-sas-job">Save a program as a SAS job<a href="#save-a-program-as-a-sas-job" class="hash-link" aria-label="Direct link to Save a program as a SAS job" title="Direct link to Save a program as a SAS job" translate="no">​</a></h2>
 <p>To keep a program as a named SAS job that you can run again with different values, save it as a SAS job:</p>
 <ol>
-<li class="">Open the SAS program in the editor.</li>
-<li class="">Click the arrow next to the running person icon and select <strong>Save as SAS Job...</strong>. You can also right-click in the editor, or run <strong>SAS: Save as SAS Job...</strong> from the Command Palette.</li>
-<li class="">Enter a name for the SAS job.</li>
-<li class="">Choose where to save it in SAS Content: <strong>My Folder</strong>, or <strong>Another folder...</strong> to enter the path of a folder, such as <code>/Public/Reports</code>. If the folder already has something of that name, you can replace that SAS job or save under a free name, such as <code>adsl (2)</code>.</li>
-<li class="">If the program reads macro variables that it does not set itself, such as <code>&amp;cutoff</code> in <code>where age &gt; &amp;cutoff;</code>, choose which of them become job parameters. For each, enter a default value, or leave it empty for none. A default that is a number makes a numeric parameter.</li>
+<li class="">
+<p>Open the SAS program in the editor.</p>
+</li>
+<li class="">
+<p>Click the arrow next to the running person icon and select <strong>Save as SAS Job...</strong>. You can also right-click in the editor, or run <strong>SAS: Save as SAS Job...</strong> from the Command Palette.</p>
+</li>
+<li class="">
+<p>Enter a name for the SAS job.</p>
+</li>
+<li class="">
+<p>Choose where to save it in SAS Content. The list starts with the folder of the program, when there is one:</p>
+<ul>
+<li class=""><strong>Same folder as the program</strong>, for a program you opened from the <strong>SAS Content</strong> view. The SAS job is saved next to the program.</li>
+<li class=""><strong>Same folder as last time</strong>, for a program that you saved as a SAS job before. A file on your computer has no folder in SAS Content, so the extension remembers the folder you chose for it, and offers it the next time. It shows the folder&#x27;s path as it is now. If the folder has been deleted, the entry is not shown.</li>
+<li class=""><strong>My Folder</strong>.</li>
+<li class=""><strong>Another folder...</strong>, to enter the path of a folder, such as <code>/Public/Reports</code>.</li>
+</ul>
+<p>If the folder already has something of that name, you can replace that SAS job or save under a free name, such as <code>adsl (2)</code>.</p>
+</li>
+<li class="">
+<p>If the program reads macro variables that it does not set itself, such as <code>&amp;cutoff</code> in <code>where age &gt; &amp;cutoff;</code>, choose which of them become job parameters. For each, enter a default value, or leave it empty for none. A default that is a number makes a numeric parameter.</p>
+</li>
 </ol>
 <p>A message confirms where the SAS job was saved. Click <strong>Run Now</strong> to run it.</p>
 <p>A SAS job is the whole program, even when part of it is selected. Like any SAS job, it can also be run from the SAS Job Execution web application and scheduled in SAS Environment Manager.</p>
