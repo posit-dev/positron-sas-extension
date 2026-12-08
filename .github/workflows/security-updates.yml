@@ -1,0 +1,190 @@
+# Every week, opens one pull request that fixes the dependencies that
+# `npm audit` flags (the same advisories as Dependabot alerts), in the
+# lockfiles of the extension, client, server and website. Merging it closes
+# the alerts that a compatible update can fix. What it can't fix is listed
+# in the pull request and in the run's summary; that needs a person (a newer
+# range in package.json, or an `overrides` entry).
+#
+# The pull request is always rebuilt from main, on the branch
+# automation/security-dependency-updates, and is closed when nothing is left
+# to fix. Before it opens the pull request, this workflow compiles, runs the
+# tests and builds the website, so that the pull request says whether the
+# update works. When something fails, the pull request is a draft and the run
+# fails. The work is done by tools/fix-security-alerts.mjs, which you can run
+# locally.
+#
+# This is separate from Dependabot's monthly version updates (dependabot.yml).
+#
+# Setup, once:
+# - Repository (or organization) settings > Actions > General > "Allow GitHub
+#   Actions to create and approve pull requests" must be on, or this workflow
+#   can't open the pull request.
+# - Optional: a secret SECURITY_UPDATES_TOKEN, a fine-grained token with
+#   Contents and Pull requests write access to this repository. Pull requests
+#   opened with the built-in token don't start other workflows, so without
+#   the secret the pull request gets no "Pull Request Check" or "VSIX for #N"
+#   (this workflow's own verification still ran). With it they run as for any
+#   pull request.
+name: Security dependency updates
+
+on:
+  schedule:
+    - cron: "23 6 * * 1" # Mondays, 06:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: security-dependency-updates
+  cancel-in-progress: false
+
+env:
+  BRANCH: automation/security-dependency-updates
+  GH_TOKEN: ${{ secrets.SECURITY_UPDATES_TOKEN || github.token }}
+
+jobs:
+  update:
+    # Forks of this repository inherit the schedule; don't run there.
+    if: github.repository == 'posit-dev/positron-sas-extension'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          token: ${{ env.GH_TOKEN }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: ".nvmrc"
+
+      - name: Update the vulnerable dependencies
+        run: node tools/fix-security-alerts.mjs --report "$RUNNER_TEMP/report.md"
+
+      - name: Show the report
+        run: cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check whether a lockfile changed
+        id: changes
+        run: |
+          if git diff --quiet -- package-lock.json client/package-lock.json server/package-lock.json website/package-lock.json; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Nothing to update: no lockfile changed."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Close the pull request when nothing is left to fix
+        if: steps.changes.outputs.changed == 'false'
+        run: |
+          number=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh pr close "$number" --delete-branch \
+              --comment "No dependency that \`npm audit\` flags can be fixed by a compatible update any more, so this pull request is closed."
+          fi
+
+      - name: Commit the update
+        if: steps.changes.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git add package-lock.json client/package-lock.json server/package-lock.json website/package-lock.json
+          git commit -m "Update dependencies with known security vulnerabilities"
+
+      # Runs what "Pull Request Check" runs (minus lint-style checks), plus
+      # the website build, which nothing else builds before a merge. One
+      # failing check doesn't stop the others. The step itself always
+      # succeeds: its outcome decides below whether the pull request is a
+      # draft, and fails the run at the end.
+      - name: Verify the update
+        id: verify
+        if: steps.changes.outputs.changed == 'true'
+        run: |
+          results="$RUNNER_TEMP/results.md"
+          failed=false
+          printf '| Check | Result |\n| --- | --- |\n' > "$results"
+
+          check() {
+            local name="$1"
+            shift
+            echo "::group::$name"
+            if "$@"; then
+              echo "| $name | passed |" >> "$results"
+              echo "::endgroup::"
+            else
+              echo "| $name | **failed** |" >> "$results"
+              echo "::endgroup::"
+              echo "::warning::$name failed"
+              failed=true
+              return 1
+            fi
+          }
+
+          # Without the install nothing else can run.
+          if check "Install (npm ci)" npm ci; then
+            check "Compile" npm run compile || true
+            check "Server tests" env TS_NODE_TRANSPILE_ONLY=true NODE_OPTIONS=--no-experimental-strip-types npm run test-server || true
+            check "Positron tests" env TS_NODE_TRANSPILE_ONLY=true npm run test-positron || true
+            check "Built server smoke test" npm run test-server-bundle || true
+            check "Client tests (VS Code)" xvfb-run -a npm run test-client || true
+            check "Website build" bash -c 'cd website && npm ci && npm run build' || true
+          fi
+
+          echo "failed=$failed" >> "$GITHUB_OUTPUT"
+          cat "$results" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open or update the pull request
+        if: steps.changes.outputs.changed == 'true'
+        env:
+          VERIFY_FAILED: ${{ steps.verify.outputs.failed }}
+          TITLE: Fix dependencies with known security vulnerabilities
+        run: |
+          {
+            echo "Weekly update of the dependencies that \`npm audit\` flags, from [\`security-updates.yml\`](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/main/.github/workflows/security-updates.yml)."
+            echo "It only changes lockfiles, with compatible updates. Merging it closes the Dependabot alerts those updates fix."
+            echo
+            if [ "$VERIFY_FAILED" = "true" ]; then
+              echo "> [!WARNING]"
+              echo "> A check failed, so this is a draft. Look at the [run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}) before merging."
+              echo
+            fi
+            echo "## Checked before opening"
+            echo
+            cat "$RUNNER_TEMP/results.md"
+            echo
+            echo "## Report"
+            echo
+            cat "$RUNNER_TEMP/report.md"
+            echo
+            echo "🤖 Generated by a scheduled GitHub Action"
+          } | head -c 60000 > "$RUNNER_TEMP/body.md"
+
+          git push --force origin "HEAD:refs/heads/$BRANCH"
+
+          number=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --title "$TITLE" --body-file "$RUNNER_TEMP/body.md"
+            if [ "$VERIFY_FAILED" = "true" ]; then
+              gh pr ready "$number" --undo || true
+            else
+              gh pr ready "$number" || true
+            fi
+            echo "Updated pull request #$number."
+          else
+            draft=()
+            if [ "$VERIFY_FAILED" = "true" ]; then draft=(--draft); fi
+            if ! output=$(gh pr create --base main --head "$BRANCH" --title "$TITLE" --body-file "$RUNNER_TEMP/body.md" "${draft[@]}" 2>&1); then
+              echo "$output"
+              echo "::error::Could not open the pull request. Turn on Settings > Actions > General > 'Allow GitHub Actions to create and approve pull requests', or add a SECURITY_UPDATES_TOKEN secret. The updated branch is pushed as $BRANCH."
+              exit 1
+            fi
+            echo "$output"
+          fi
+
+      - name: Fail the run when a check failed
+        if: steps.verify.outputs.failed == 'true'
+        run: |
+          echo "::error::The update didn't pass its checks; the pull request is a draft."
+          exit 1
