@@ -4,6 +4,7 @@
 
 ### Features
 
+- **Save as SAS Job** offers **Same folder as the program** for a program opened from SAS Content, next to **My Folder** and **Another folder...**, so the SAS job is saved beside its source
 - Switching the connection profile (**SAS: Switch Current Connection Profile**, or the profile in the status bar) now shows that profile's SAS console: it starts one when none runs, and brings the running one to the front otherwise. Consoles of other profiles keep running. Starting works as when you start the console yourself: for SAS Viya you may have to sign in, and for SSH you may have to enter a password
 - The new setting `SAS.output.saveNextToProgram` (default: off) writes the SAS log, the listing and the ODS HTML report next to the program, as `<program>.log`, `<program>.lst` and `<program>.html`, as SAS in batch mode does. It works for SAS on another machine, over SSH or in SAS Viya, because the extension fetches the output and writes the files itself. It applies to **Run** on a whole saved program and to background jobs submitted from a saved program or flow, and each run replaces the files of the one before. **Run** writes the listing on SAS Viya, over SSH to Linux or UNIX, and with a local SAS, but not yet with SAS on Windows (COM, IOM, SSH to Windows). On SSH and with a local SAS, a run whose listing is saved sends the listing to a file instead of the log, so it is then no longer in the SAS Log or the SAS console ([#255](https://github.com/posit-dev/positron-sas-extension/issues/255))
 
