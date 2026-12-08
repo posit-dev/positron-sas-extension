@@ -113,7 +113,8 @@ describe("ItcServerAdapter tests", () => {
       listedPath: "C:\\Users\\sasdemo",
     });
 
-    const items = await adapter.getChildItems(serverRoot());
+    const [home] = await adapter.getChildItems(serverRoot());
+    const items = await adapter.getChildItems(home);
 
     const program = items.find((i: ContentItem) => i.name === "a.sas");
     const data = items.find((i: ContentItem) => i.name === "b.csv");
