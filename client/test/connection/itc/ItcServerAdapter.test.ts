@@ -103,6 +103,24 @@ describe("ItcServerAdapter tests", () => {
     expect(items).to.deep.equal([]);
   });
 
+  it("offers Submit as Background Job on .sas programs only", async () => {
+    const adapter = adapterFor({
+      success: true,
+      data: [
+        childItem("C:\\Users\\sasdemo", "a.sas"),
+        childItem("C:\\Users\\sasdemo", "b.csv"),
+      ],
+      listedPath: "C:\\Users\\sasdemo",
+    });
+
+    const items = await adapter.getChildItems(serverRoot());
+
+    const program = items.find((i: ContentItem) => i.name === "a.sas");
+    const data = items.find((i: ContentItem) => i.name === "b.csv");
+    expect(program?.contextValue).to.contain("submitAsBackgroundJob");
+    expect(data?.contextValue).to.not.contain("submitAsBackgroundJob");
+  });
+
   it("throws for a CUSTOM root that cannot be listed", async () => {
     const adapter = adapterFor(
       { success: false, message: "not found" },

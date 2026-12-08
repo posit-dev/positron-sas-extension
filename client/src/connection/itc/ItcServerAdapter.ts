@@ -50,6 +50,7 @@ class ItcServerAdapter implements ContentAdapter {
         ContextMenuAction.Update,
         ContextMenuAction.CopyPath,
         ContextMenuAction.AllowDownload,
+        ContextMenuAction.SubmitAsBackgroundJob,
       ],
       {
         [ContextMenuAction.CopyPath]: (item) => item.id !== SERVER_FOLDER_ID,

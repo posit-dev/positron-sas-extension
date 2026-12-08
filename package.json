@@ -2801,17 +2801,17 @@
         },
         {
           "command": "SAS.backgroundJob.submit",
-          "when": "(view == contentdataprovider && viewItem =~ /submitAsBackgroundJob/ || view == serverdataprovider && resourceExtname == .sas) && !listMultiSelection && ((SAS.connectionType == rest && SAS.backgroundJobsAvailable) || SAS.connectionType =~ /^(stdio|ssh|com|iom)$/)",
+          "when": "view =~ /^(contentdataprovider|serverdataprovider)$/ && viewItem =~ /submitAsBackgroundJob/ && !listMultiSelection && ((SAS.connectionType == rest && SAS.backgroundJobsAvailable) || SAS.connectionType =~ /^(stdio|ssh|com|iom)$/)",
           "group": "actionsgroup@1"
         },
         {
           "command": "SAS.flow.openViewer",
-          "when": "(view == contentdataprovider && viewItem =~ /submitFlowAsBackgroundJob/ || view == serverdataprovider && resourceExtname == .flw) && !listMultiSelection && SAS.connectionType == rest",
+          "when": "view =~ /^(contentdataprovider|serverdataprovider)$/ && viewItem =~ /submitFlowAsBackgroundJob/ && !listMultiSelection && SAS.connectionType == rest",
           "group": "actionsgroup@1"
         },
         {
           "command": "SAS.backgroundJob.submitFlow",
-          "when": "(view == contentdataprovider && viewItem =~ /submitFlowAsBackgroundJob/ || view == serverdataprovider && resourceExtname == .flw) && !listMultiSelection && SAS.connectionType == rest && SAS.backgroundJobsAvailable",
+          "when": "view =~ /^(contentdataprovider|serverdataprovider)$/ && viewItem =~ /submitFlowAsBackgroundJob/ && !listMultiSelection && SAS.connectionType == rest && SAS.backgroundJobsAvailable",
           "group": "actionsgroup@1"
         },
         {
