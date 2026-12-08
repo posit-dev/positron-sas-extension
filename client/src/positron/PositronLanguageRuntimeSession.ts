@@ -26,6 +26,12 @@ import {
   setFileName,
 } from "../components/logViewer";
 import { sasDiagnostic } from "../components/logViewer/sasDiagnostics";
+import {
+  isSaveNextToProgramEnabled,
+  logText,
+  saveProgramOutput,
+} from "../components/programOutput";
+import { listingFromFile } from "../connection/listing";
 import { SASCodeDocument } from "../components/utils/SASCodeDocument";
 import { getCodeDocumentConstructionParameters } from "../components/utils/SASCodeDocumentHelper";
 import { AuditLog } from "./auditLog";
@@ -34,6 +40,7 @@ import { locateCodeInDocument } from "./consoleDiagnostics";
 import {
   CONSOLE_OPTIONS,
   CONSOLE_POSTAMBLE,
+  CONSOLE_POSTAMBLE_WITH_LISTING,
   type LogCategory,
   createLogLineClassifier,
   isWrapperLogLine,
@@ -968,12 +975,16 @@ export class SASLanguageRuntimeSession implements LanguageRuntimeSession {
   private buildSubmission(
     code: string,
     id: string,
-  ): { codeDoc: SASCodeDocument | undefined; wrappedCode: string } {
+  ): {
+    codeDoc: SASCodeDocument | undefined;
+    wrappedCode: string;
+    /** The saved program this run is all of, for SAS.output.saveNextToProgram. */
+    program?: Uri;
+  } {
     const hasOdsHtml = /\bods\s+html5?\b/i.test(code);
     // Generate a UUID body filename so the SSH session's extractOutputHtmlFileName
     // can detect it and retrieve the HTML output file after execution.
-    const odsOpen = odsOpenCode(uuidv4());
-    const postamble = CONSOLE_POSTAMBLE;
+    const bodyId = uuidv4();
     // Traceability tag (#58): added to an existing line, never as a new one.
     const tag = buildSubmissionComment(this._identity, id);
 
@@ -987,6 +998,25 @@ export class SASLanguageRuntimeSession implements LanguageRuntimeSession {
             document.offsetAt(editor!.selection.active),
           )
         : undefined;
+    // Only a run of the whole saved program writes files (#255), so running a
+    // selection never replaces the output of the full program.
+    const program =
+      document && range && !document.isUntitled
+        && code.trim() === document.getText().trim()
+        ? document.uri
+        : undefined;
+    // SAS in line mode lists to the log, so the listing of a run that is to be
+    // saved goes to a file the connection reads back (stdio and SSH).
+    const saveListing =
+      !!program &&
+      !hasOdsHtml &&
+      isSaveNextToProgramEnabled() &&
+      listingFromFile(this._identity.connectionType);
+    const odsOpen = odsOpenCode(bodyId, saveListing);
+    const postamble = saveListing
+      ? CONSOLE_POSTAMBLE_WITH_LISTING
+      : CONSOLE_POSTAMBLE;
+
     if (document && range) {
       const codeDoc = new SASCodeDocument({
         ...getCodeDocumentConstructionParameters(document, {
@@ -1004,7 +1034,11 @@ export class SASLanguageRuntimeSession implements LanguageRuntimeSession {
         // ODS is opened by the preamble above, not by SASCodeDocument.
         outputHtml: false,
       });
-      return { codeDoc, wrappedCode: codeDoc.getWrappedCode() };
+      return {
+        codeDoc,
+        wrappedCode: codeDoc.getWrappedCode(),
+        program,
+      };
     }
 
     return {
@@ -1033,7 +1067,7 @@ export class SASLanguageRuntimeSession implements LanguageRuntimeSession {
 
     // Build the submission now, synchronously and before any await, while
     // the active editor is still the one the code was run from.
-    const { codeDoc, wrappedCode } = this.buildSubmission(code, id);
+    const { codeDoc, wrappedCode, program } = this.buildSubmission(code, id);
 
     // Track execution ID and reset per-execution counters
     this._currentExecutionId = id;
@@ -1140,6 +1174,20 @@ export class SASLanguageRuntimeSession implements LanguageRuntimeSession {
         console.log(`  - title: ${result.title || 'empty'}`);
 
         auditComplete(this._execErrorCount > 0 ? "error" : "ok");
+
+        // SAS.output.saveNextToProgram (#255): the log the console showed,
+        // without the lines of the code the extension adds, and the report.
+        if (program) {
+          void saveProgramOutput(program, {
+            log: logText(
+              executionLogs
+                .filter((log) => !isWrapperLogLine(log.line))
+                .map((log) => ({ line: stripSubmissionTag(log.line) })),
+            ),
+            listing: result.listing,
+            html: result.html5,
+          });
+        }
 
         if (result.html5 && result.html5.trim()) {
           // Open the report first and the plots after it, so a run with

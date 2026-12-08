@@ -14,6 +14,7 @@ import {
 import { v4 } from "uuid";
 
 import { profileConfig } from "../../commands/profile";
+import { listingFromFile } from "../../connection/listing";
 import { ConnectionType } from "../profile";
 import { SASCodeDocumentParameters } from "./SASCodeDocument";
 import { getHtmlStyle, isOutputHtmlEnabled } from "./settings";
@@ -24,6 +25,8 @@ export function getCodeDocumentConstructionParameters(
     selections?: ReadonlyArray<Selection>;
     preamble?: string;
     postamble?: string;
+    /** The run's listing is to be saved next to the program (#255). */
+    saveListing?: boolean;
   },
 ): SASCodeDocumentParameters {
   // TODO #810 This is a temporary solution to prevent creating an excessive
@@ -43,6 +46,11 @@ export function getCodeDocumentConstructionParameters(
     htmlStyle: getHtmlStyleValue(),
     outputHtml: isOutputHtmlEnabled(),
     uuid,
+    saveListing:
+      !!addition?.saveListing &&
+      listingFromFile(
+        profileConfig.getActiveProfileDetail()?.profile.connectionType,
+      ),
     checkKeyword: async (lineNumber: number, ...keywords: string[]) => {
       const codeLines = textDocument.getText().split("\n");
       const codeLine = codeLines[lineNumber];

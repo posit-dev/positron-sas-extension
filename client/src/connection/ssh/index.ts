@@ -31,6 +31,7 @@ import {
 } from "../encoding";
 import { Session } from "../session";
 import { StdinDebugger } from "../stdinDebugger";
+import { extractListingFileName } from "../listing";
 import { extractOutputHtmlFileName } from "../util";
 import { AuthHandler } from "./auth";
 import {
@@ -152,6 +153,7 @@ export class SSHSession extends Session {
   private _resolve: ((value?) => void) | undefined;
   private _reject: ((reason?) => void) | undefined;
   private _html5FileName = "";
+  private _listingFileName = "";
   private _sessionReady: boolean;
   private _authHandler: AuthHandler;
   private _workDirectory: string;
@@ -256,10 +258,15 @@ export class SSHSession extends Session {
     // connection does: with the pty echo off, the log has it only when
     // SAS echoes the source.
     this._html5FileName = "";
+    this._listingFileName = "";
     for (const line of code.split(/\n|\r\n/)) {
       this._html5FileName = extractOutputHtmlFileName(
         line,
         this._html5FileName,
+      );
+      this._listingFileName = extractListingFileName(
+        line,
+        this._listingFileName,
       );
     }
 
@@ -335,6 +342,7 @@ export class SSHSession extends Session {
     this._resolve = undefined;
     this._reject = undefined;
     this._html5FileName = "";
+    this._listingFileName = "";
     this._workDirectory = undefined;
     this._connected = false;
     this._startupOutput = "";
@@ -650,8 +658,46 @@ export class SSHSession extends Session {
     this._reject?.(err);
   };
 
+  /**
+   * The listing the run sent to a file in WORK, when it was asked to
+   * (SAS.output.saveNextToProgram, #255); undefined when there is none.
+   */
+  private readListing = (): Promise<string | undefined> => {
+    if (!this._listingFileName || !this._workDirectory) {
+      return Promise.resolve(undefined);
+    }
+    return new Promise((resolve) => {
+      const chunks: Uint8Array[] = [];
+      this._conn.exec(
+        `cat ${this._workDirectory}/${this._listingFileName}.lst`,
+        (err: Error, s: ClientChannel) => {
+          if (err) {
+            resolve(undefined);
+            return;
+          }
+          s.on("data", (data: Buffer) => {
+            chunks.push(new Uint8Array(data));
+          }).on("close", (code) => {
+            resolve(
+              code === 0
+                ? this._encoding.decode(Buffer.concat(chunks))
+                : undefined,
+            );
+          });
+        },
+      );
+    });
+  };
+
   private getResult = (): void => {
+    void this.readListing().then((listing) => this.getHtmlResult(listing));
+  };
+
+  private getHtmlResult = (listing: string | undefined): void => {
     const runResult: RunResult = {};
+    if (listing !== undefined) {
+      runResult.listing = listing;
+    }
     if (!this._html5FileName) {
       this._resolve?.(runResult);
       return;

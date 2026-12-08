@@ -832,6 +832,12 @@
             "default": true,
             "description": "%configuration.SAS.log.clearOnExecutionStart%"
           },
+          "SAS.output.saveNextToProgram": {
+            "order": 10,
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "%configuration.SAS.output.saveNextToProgram%"
+          },
           "SAS.notebook.export.includeLog": {
             "order": 10,
             "type": "boolean",

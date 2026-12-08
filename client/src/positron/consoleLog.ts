@@ -1,5 +1,6 @@
 // Copyright © 2026, Posit Software, PBC. All Rights Reserved.
 // SPDX-License-Identifier: Apache-2.0
+import { LISTING_CLOSE, listingOpenCode } from "../connection/listing";
 
 /**
  * Code the console wraps around user code, and the filter that hides the log
@@ -15,16 +16,22 @@ export const CONSOLE_OPTIONS = "options source notes;";
  * to the Plots pane and Posit Assistant (#74). Each line must be under 80
  * chars to avoid SSH pty line-wrapping.
  */
-export function odsOpenCode(bodyId: string): string {
+export function odsOpenCode(bodyId: string, listing = false): string {
   return [
     `ods graphics / outputfmt=png; ods html5(id=vscode) style=HTMLBlue`,
     `  options(bitmap_mode='inline' svg_mode='inline')`,
     `  body="${bodyId}.htm";`,
+    // The listing goes to a file the connection reads after the run, to save
+    // it next to the program (#255); the same name as the body.
+    ...(listing ? [listingOpenCode(bodyId)] : []),
   ].join("\n");
 }
 
 /** Close any open statement or comment, then close ODS. */
 export const CONSOLE_POSTAMBLE = `;*';*";*/;run;quit;ods html5(id=vscode) close;`;
+
+/** The postamble when the listing went to a file. */
+export const CONSOLE_POSTAMBLE_WITH_LISTING = `${CONSOLE_POSTAMBLE} ${LISTING_CLOSE}`;
 
 // Matches the comment built by buildSubmissionComment().
 const SUBMISSION_TAG = /\/\* positron: user=\S* session=\S* exec=\S* \*\/ ?/;
@@ -39,7 +46,8 @@ const WRAPPER_SOURCE: RegExp[] = [
   /^ods graphics \/ outputfmt=png; ods html5\(id=vscode\) style=HTMLBlue$/i,
   /^options\(bitmap_mode='inline' svg_mode='inline'\)$/i,
   /^body="[0-9a-f-]+\.htm";$/i,
-  /^;\*';\*";\*\/;run;quit;ods html5\(id=vscode\) close;$/i,
+  /^;\*';\*";\*\/;run;quit;ods html5\(id=vscode\) close;( ods listing close;)?$/i,
+  /^ods listing file="[0-9a-f-]+\.lst";$/i,
   /^\/\*\* LOG_START_INDICATOR \*\*\/$/,
   /^%let _SASPROGRAMFILE\b/i,
   // The end-of-run marker the SSH and stdio connections append.

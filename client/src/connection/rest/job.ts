@@ -7,6 +7,7 @@ import { AxiosRequestConfig, AxiosResponse } from "axios";
 import { throttle } from "../../components/utils/throttle";
 import {
   Job,
+  JobLogCollection,
   JobsApi,
   JobsApiGetJobStateRequest,
   Link,
@@ -155,6 +156,33 @@ export class ComputeJob extends Compute {
         break;
       }
     } while (nextLink !== undefined);
+  }
+
+  /**
+   * The SAS listing of the job as text, one line each ("" when the job
+   * wrote none). The server pages it, so follow the "next" links.
+   */
+  async listing(): Promise<string> {
+    const lines: string[] = [];
+    // The generated Logs API has no wrapper for the listing, so make the link.
+    const sessionId = encodeURIComponent(this._self.sessionId ?? "");
+    let link: Link | undefined = {
+      method: "GET",
+      rel: "listing",
+      href: `/compute/sessions/${sessionId}/jobs/${encodeURIComponent(this.id)}/listing?start=0&limit=1000`,
+      type: "application/vnd.sas.collection",
+    };
+    while (link) {
+      const resp = await this.requestLink<JobLogCollection>(link);
+      if (resp.status !== 200) {
+        break;
+      }
+      for (const item of resp.data.items ?? []) {
+        lines.push(item.line ?? "");
+      }
+      link = resp.data.links?.find((l) => l.rel === "next");
+    }
+    return lines.join("\n");
   }
 
   /*

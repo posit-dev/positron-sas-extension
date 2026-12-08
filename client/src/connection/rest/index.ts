@@ -9,6 +9,7 @@ import {
   setContextValue,
 } from "../../components/ExtensionContext";
 import { updateStatusBarItem } from "../../components/StatusBarItem";
+import { isSaveNextToProgramEnabled } from "../../components/programOutput";
 import { Session, SessionContextAttributes } from "../session";
 import {
   Context,
@@ -381,6 +382,15 @@ class RestSession extends Session {
         }
 
         break;
+      }
+    }
+
+    // The listing is only fetched to be saved next to the program (#255).
+    if (isSaveNextToProgramEnabled()) {
+      try {
+        res.listing = (await job.listing()).replace(/\r\n/g, "\n");
+      } catch (error) {
+        console.warn("Could not read the SAS listing of the job", error);
       }
     }
 

@@ -20,6 +20,10 @@ import {
   workspace,
 } from "vscode";
 
+import {
+  isSaveNextToProgramEnabled,
+  saveProgramOutput,
+} from "../components/programOutput";
 import { ViyaConnection } from "../viya/connection";
 import { getActiveViyaEndpoint } from "../viya/endpoint";
 import { ServiceAvailability, probeService } from "../viya/probe";
@@ -62,6 +66,7 @@ import {
   backgroundJobErrorMessage,
   jobErrorText,
 } from "./messages";
+import { jobOutput } from "./output";
 import { ProcessJobsSource, UnavailableJobs } from "./process";
 import type { ProcessJobs } from "./process/ProcessJobs";
 import { durationDays } from "./process/model";
@@ -93,6 +98,13 @@ export class BackgroundJobs implements Disposable {
   private readonly definitionsAvailability: ServiceAvailability;
   /** Jobs submitted in this window, to notify about when they end. */
   private readonly watched = new Map<string, JobsBackend>();
+  /**
+   * The saved program of each job submitted in this window, when its output
+   * is to be written beside it (SAS.output.saveNextToProgram, #255), and for
+   * Run Again. Selections and unsaved editors have none.
+   */
+  private readonly programs = new Map<string, Uri>();
+  private readonly log: (message: string) => void;
   private watchTimer: ReturnType<typeof setInterval> | undefined;
 
   static register(context: ExtensionContext): BackgroundJobs {
@@ -107,6 +119,7 @@ export class BackgroundJobs implements Disposable {
       { log: true },
     );
     const log = (message: string) => output.info(message);
+    this.log = log;
     this.viya = new ViyaConnection(log);
     const backend = {
       getConnection: () => this.viya.getConnection(),
@@ -379,7 +392,13 @@ export class BackgroundJobs implements Disposable {
           });
         },
       );
-      await this.track(job);
+      await this.track(
+        job,
+        undefined,
+        selections.length === 0 && !document.isUntitled
+          ? document.uri
+          : undefined,
+      );
     } catch (error) {
       window.showErrorMessage(
         l10n.t(BackgroundJobMessages.SubmitError, {
@@ -445,7 +464,7 @@ export class BackgroundJobs implements Disposable {
           });
         },
       );
-      await this.track(job);
+      await this.track(job, undefined, uri);
     } catch (error) {
       window.showErrorMessage(
         l10n.t(BackgroundJobMessages.SubmitError, {
@@ -556,7 +575,15 @@ export class BackgroundJobs implements Disposable {
     const description = l10n.t("Submitted from Positron: {path}", {
       path: document.isUntitled ? name : document.uri.fsPath,
     });
-    await this.submitProcessJob(jobs, name, description, code);
+    await this.submitProcessJob(
+      jobs,
+      name,
+      description,
+      code,
+      selections.length === 0 && !document.isUntitled
+        ? document.uri
+        : undefined,
+    );
   }
 
   private async submitProcessJob(
@@ -564,6 +591,7 @@ export class BackgroundJobs implements Disposable {
     name: string,
     description: string | undefined,
     code: string,
+    program?: Uri,
   ): Promise<void> {
     try {
       const job = await window.withProgress(
@@ -573,7 +601,7 @@ export class BackgroundJobs implements Disposable {
         },
         () => jobs.submit({ title: name, description, code }),
       );
-      await this.track(job, jobs);
+      await this.track(job, jobs, program);
     } catch (error) {
       window.showErrorMessage(
         l10n.t(BackgroundJobMessages.SubmitError, {
@@ -591,10 +619,14 @@ export class BackgroundJobs implements Disposable {
   async track(
     job: ExecutionJob,
     backend: JobsBackend = this.model,
+    program?: Uri,
   ): Promise<void> {
     const name = jobTitle(job);
     this.provider.upsert(job);
     this.watch(job, backend);
+    if (program) {
+      this.programs.set(job.id, program);
+    }
     const choice = await window.showInformationMessage(
       l10n.t(BackgroundJobMessages.Submitted, { name }),
       BackgroundJobMessages.ShowJobs,
@@ -621,6 +653,7 @@ export class BackgroundJobs implements Disposable {
         jobTitle(job),
         job.jobRequest?.description,
         job.jobRequest?.jobDefinition?.code ?? "",
+        this.programOfRun(job.id),
       );
       return;
     }
@@ -648,7 +681,7 @@ export class BackgroundJobs implements Disposable {
         extraArguments: previous,
         expiresAfter: keepResultsFor(),
       });
-      await this.track(again);
+      await this.track(again, undefined, this.programOfRun(job.id));
     } catch (error) {
       window.showErrorMessage(
         l10n.t(BackgroundJobMessages.SubmitError, {
@@ -797,12 +830,47 @@ export class BackgroundJobs implements Disposable {
     }
   }
 
+  private programOfRun(jobId: string): Uri | undefined {
+    return this.programs.get(jobId);
+  }
+
+  /**
+   * Write the log, listing and HTML of a job that ended beside its program,
+   * when the setting is on (#255).
+   */
+  private async saveOutput(
+    job: ExecutionJob,
+    backend: JobsBackend,
+    program: Uri,
+  ): Promise<void> {
+    if (!isSaveNextToProgramEnabled()) {
+      return;
+    }
+    try {
+      const output = await jobOutput(job, backend, (part, error) =>
+        this.log(
+          `Could not read the ${part} of ${job.id}: ${backgroundJobErrorMessage(error)}`,
+        ),
+      );
+      await saveProgramOutput(program, output);
+    } catch (error) {
+      this.log(
+        `Could not save the output of ${job.id}: ${backgroundJobErrorMessage(error)}`,
+      );
+    }
+  }
+
   /** Announce the end of a job submitted in this window, once. */
   private finished(job: ExecutionJob): void {
     if (!this.watched.has(job.id)) {
       return;
     }
+    const backend = this.watched.get(job.id)!;
     this.watched.delete(job.id);
+    const program = this.programs.get(job.id);
+    if (program && isTerminal(job.state)) {
+      void this.saveOutput(job, backend, program);
+    }
     const name = jobTitle(job);
     const actions = [
       BackgroundJobMessages.OpenLog,

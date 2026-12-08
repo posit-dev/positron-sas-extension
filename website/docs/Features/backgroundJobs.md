@@ -91,7 +91,7 @@ Expand a finished job to see its **Log** and its **Listing**, and click one to o
 - **Copy Job ID**: copy the ID of the job, for example for an administrator.
 - **Delete Background Job**: delete the job from the server. This deletes its log and listing too. You can select several jobs and delete them together.
 
-Logs and listings open read-only. To keep one, save it with **File > Save As**.
+Logs and listings open read-only. To keep one, save it with **File > Save As**. To get them next to the program automatically, turn on `SAS.output.saveNextToProgram`. See [SAS Log](../Configurations/sasLog.md#save-the-log-and-results-next-to-the-program).
 
 ## Save a program as a SAS job
 
