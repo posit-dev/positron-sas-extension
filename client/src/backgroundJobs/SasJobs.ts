@@ -29,8 +29,10 @@ import { BackgroundJobMessages, backgroundJobErrorMessage } from "./messages";
 import {
   argumentsFor,
   buildParameters,
+  contentUriOf,
   ownContext,
   parameterValueProblem,
+  parentFolder,
   promptableParameters,
   suggestParameters,
 } from "./parameters";
@@ -150,7 +152,7 @@ export class SasJobs implements Disposable {
       return;
     }
 
-    const folder = await this.pickFolder();
+    const folder = await this.pickFolder(document.uri);
     if (!folder) {
       return;
     }
@@ -265,12 +267,46 @@ export class SasJobs implements Disposable {
     }
   }
 
-  /** My Folder, or a SAS Content folder the user names by path. */
-  private async pickFolder(): Promise<
-    { id: string; label: string } | undefined
-  > {
+  /**
+   * The folder of the program, when it was opened from SAS Content: where a
+   * SAS job saved from it most likely belongs. Undefined for a local file.
+   */
+  private async sourceFolder(
+    uri: Uri,
+  ): Promise<{ id: string; label: string } | undefined> {
+    const childUri = contentUriOf(uri);
+    if (!childUri) {
+      return undefined;
+    }
+    try {
+      return parentFolder(await this.host.model.getAncestors(childUri));
+    } catch (error) {
+      this.host.log(
+        `Could not read the folder of ${childUri}: ${backgroundJobErrorMessage(error)}`,
+      );
+      return undefined;
+    }
+  }
+
+  /**
+   * The folder of the program (SAS Content), My Folder, or a SAS Content
+   * folder the user names by path.
+   */
+  private async pickFolder(
+    source?: Uri,
+  ): Promise<{ id: string; label: string } | undefined> {
     const myFolder = await this.host.model.getMyFolderId();
+    const same = source ? await this.sourceFolder(source) : undefined;
     const items: (QuickPickItem & { path?: string })[] = [
+      ...(same
+        ? [
+            {
+              label: BackgroundJobMessages.SameFolder,
+              description: same.label,
+              path: "@source",
+            },
+          ]
+        : []),
       ...(myFolder
         ? [{ label: BackgroundJobMessages.MyFolder, path: "@myFolder" }]
         : []),
@@ -283,6 +319,9 @@ export class SasJobs implements Disposable {
     });
     if (!choice) {
       return undefined;
+    }
+    if (choice.path === "@source" && same) {
+      return same;
     }
     if (choice.path === "@myFolder" && myFolder) {
       return { id: myFolder, label: BackgroundJobMessages.MyFolder };

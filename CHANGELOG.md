@@ -4,6 +4,7 @@
 
 ### Features
 
+- **Save as SAS Job** offers **Same folder as the program** for a program opened from SAS Content, next to **My Folder** and **Another folder...**, so the SAS job is saved beside its source
 - Switching the connection profile (**SAS: Switch Current Connection Profile**, or the profile in the status bar) now shows that profile's SAS console: it starts one when none runs, and brings the running one to the front otherwise. Consoles of other profiles keep running. Starting works as when you start the console yourself: for SAS Viya you may have to sign in, and for SSH you may have to enter a password
 ### Bug Fixes
 

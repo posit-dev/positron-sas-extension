@@ -13,10 +13,12 @@ import { JobsModel } from "../../src/backgroundJobs/JobsModel";
 import {
   argumentsFor,
   buildParameters,
+  contentUriOf,
   folderPath,
   ownContext,
   parameterNameProblem,
   parameterValueProblem,
+  parentFolder,
   promptableParameters,
   suggestParameters,
 } from "../../src/backgroundJobs/parameters";
@@ -181,6 +183,53 @@ describe("parameter rules", () => {
         required: false,
       },
     ]);
+  });
+});
+
+describe("the folder of a program from SAS Content", () => {
+  it("reads the Folders service URI from a SAS Content document", () => {
+    expect(
+      contentUriOf({
+        scheme: "sasContent",
+        query: "id=/files/files/6b1c0c9e-1111-4222-8333-444455556666",
+      }),
+    ).to.equal("/files/files/6b1c0c9e-1111-4222-8333-444455556666");
+    expect(
+      contentUriOf({
+        scheme: "sasContentReadOnly",
+        query: "id=/files/files/abc",
+      }),
+    ).to.equal("/files/files/abc");
+  });
+
+  it("gives nothing for any other document", () => {
+    for (const scheme of ["file", "untitled", "sasServer", "vscode-remote"]) {
+      expect(
+        contentUriOf({ scheme, query: "id=/files/files/abc" }),
+        scheme,
+      ).to.equal(undefined);
+    }
+    expect(contentUriOf({ scheme: "sasContent", query: "" })).to.equal(
+      undefined,
+    );
+  });
+
+  it("takes the nearest ancestor as the folder, with its path", () => {
+    const { ancestors } = json("ancestors.json");
+    expect(parentFolder(ancestors)).to.deep.equal({
+      id: "7e60f65d-be63-4db2-9dcc-42f2b2941103",
+      label: "My Folder",
+    });
+    expect(
+      parentFolder([
+        { id: "r1", name: "Reports", type: "folder" },
+        { id: "p1", name: "Public", type: "folder" },
+      ]),
+    ).to.deep.equal({ id: "r1", label: "/Public/Reports" });
+  });
+
+  it("gives nothing for an item outside any folder", () => {
+    expect(parentFolder([])).to.equal(undefined);
   });
 });
 
