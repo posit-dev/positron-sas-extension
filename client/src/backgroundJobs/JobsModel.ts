@@ -21,6 +21,7 @@ import {
   MY_FOLDER,
   SUBMITTER,
 } from "./const";
+import { folderPath } from "./parameters";
 import type {
   ComputeContextSummary,
   ComputeLogLine,
@@ -494,6 +495,31 @@ export class JobsModel {
       headers: this.headers({ Accept: COLLECTION_MEDIA_TYPE }),
     });
     return response.data.items ?? [];
+  }
+
+  /**
+   * The path of a folder as it is now, for showing, or undefined if the
+   * folder is gone. A folder that was renamed or moved shows its new path.
+   */
+  async getFolderLabel(folderId: string): Promise<string | undefined> {
+    const connection = await this.backend.getConnection();
+    let folder: { name: string; type?: string };
+    try {
+      folder = (
+        await connection.get<{ name: string; type?: string }>(
+          `${FOLDERS}/${folderId}`,
+          { headers: this.headers({ Accept: FOLDER_MEDIA_TYPE }) },
+        )
+      ).data;
+    } catch (error) {
+      // The server answers 403 for a folder id that doesn't exist.
+      if ([403, 404].includes(statusOf(error) ?? 0)) {
+        return undefined;
+      }
+      throw error;
+    }
+    const ancestors = await this.getAncestors(`${FOLDERS}/${folderId}`);
+    return folderPath([folder, ...ancestors]);
   }
 
   async createFolder(parentFolderId: string, name: string): Promise<string> {

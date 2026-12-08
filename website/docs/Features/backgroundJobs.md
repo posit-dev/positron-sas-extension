@@ -100,7 +100,14 @@ To keep a program as a named SAS job that you can run again with different value
 1. Open the SAS program in the editor.
 2. Click the arrow next to the running person icon and select **Save as SAS Job...**. You can also right-click in the editor, or run **SAS: Save as SAS Job...** from the Command Palette.
 3. Enter a name for the SAS job.
-4. Choose where to save it in SAS Content: **Same folder as the program**, **My Folder**, or **Another folder...** to enter the path of a folder, such as `/Public/Reports`. **Same folder as the program** is offered when you opened the program from the **SAS Content** view; it saves the SAS job next to the program and shows the folder's path. For a program that is a file on your computer, there is no such folder, so choose one of the others. If the folder already has something of that name, you can replace that SAS job or save under a free name, such as `adsl (2)`.
+4. Choose where to save it in SAS Content. The list starts with the folder of the program, when there is one:
+   - **Same folder as the program**, for a program you opened from the **SAS Content** view. The SAS job is saved next to the program.
+   - **Same folder as last time**, for a program that you saved as a SAS job before. A file on your computer has no folder in SAS Content, so the extension remembers the folder you chose for it, and offers it the next time. It shows the folder's path as it is now. If the folder has been deleted, the entry is not shown.
+   - **My Folder**.
+   - **Another folder...**, to enter the path of a folder, such as `/Public/Reports`.
+
+   If the folder already has something of that name, you can replace that SAS job or save under a free name, such as `adsl (2)`.
+
 5. If the program reads macro variables that it does not set itself, such as `&cutoff` in `where age > &cutoff;`, choose which of them become job parameters. For each, enter a default value, or leave it empty for none. A default that is a number makes a numeric parameter.
 
 A message confirms where the SAS job was saved. Click **Run Now** to run it.

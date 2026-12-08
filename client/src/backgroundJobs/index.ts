@@ -156,6 +156,7 @@ export class BackgroundJobs implements Disposable {
       contexts: this.contexts,
       documents: this.documents,
       log,
+      state: context.globalState,
       definitionsAvailable: () => this.definitionsAvailability.isAvailable,
       track: (job) => this.track(job),
     });

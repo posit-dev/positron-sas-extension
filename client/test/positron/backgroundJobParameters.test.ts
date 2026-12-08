@@ -20,6 +20,7 @@ import {
   parameterValueProblem,
   parentFolder,
   promptableParameters,
+  rememberFolder,
   suggestParameters,
 } from "../../src/backgroundJobs/parameters";
 import type { JobDefinition } from "../../src/backgroundJobs/types";
@@ -233,6 +234,47 @@ describe("the folder of a program from SAS Content", () => {
   });
 });
 
+describe("rememberFolder", () => {
+  const folder = (n: number) => ({ id: `f${n}`, label: `/F${n}` });
+
+  it("records the folder of a program, replacing an earlier one", () => {
+    const first = rememberFolder({}, "file:///a.sas", folder(1));
+    const second = rememberFolder(first, "file:///a.sas", folder(2));
+    expect(second).to.deep.equal({ "file:///a.sas": folder(2) });
+    expect(first, "the input is left alone").to.deep.equal({
+      "file:///a.sas": folder(1),
+    });
+  });
+
+  it("keeps the other programs", () => {
+    const all = rememberFolder(
+      rememberFolder({}, "file:///a.sas", folder(1)),
+      "file:///b.sas",
+      folder(2),
+    );
+    expect(Object.keys(all)).to.deep.equal(["file:///a.sas", "file:///b.sas"]);
+  });
+
+  it("drops the least recent ones beyond the limit", () => {
+    let all = {};
+    for (let i = 1; i <= 4; i++) {
+      all = rememberFolder(all, `file:///${i}.sas`, folder(i), 3);
+    }
+    expect(Object.keys(all)).to.deep.equal([
+      "file:///2.sas",
+      "file:///3.sas",
+      "file:///4.sas",
+    ]);
+    // Saving an old one again makes it the most recent.
+    all = rememberFolder(all, "file:///2.sas", folder(9), 3);
+    expect(Object.keys(all)).to.deep.equal([
+      "file:///3.sas",
+      "file:///4.sas",
+      "file:///2.sas",
+    ]);
+  });
+});
+
 describe("folderPath", () => {
   it("shows a path under My Folder from there on", () => {
     // Recorded: My Folder (myFolder) <- user1 (userFolder) <- Users (userRoot)
@@ -319,6 +361,35 @@ describe("JobsModel definitions and folders", () => {
     );
     reply = () => Promise.reject({ response: { status: 404 } });
     expect(await model.getFolderIdByPath("/No/Such")).to.equal(undefined);
+  });
+
+  it("shows a remembered folder with its path as it is now", async () => {
+    const replies = [
+      { data: { name: "Reports", type: "folder" } },
+      {
+        data: {
+          ancestors: [
+            { id: "p1", name: "Public", type: "folder" },
+            { id: "r1", name: "root", type: "folder" },
+          ],
+        },
+      },
+    ];
+    reply = async () => replies.shift() ?? { data: {} };
+    expect(await model.getFolderLabel("f9")).to.equal("/root/Public/Reports");
+    expect(calls.map((c) => decodeURIComponent(c.url))).to.deep.equal([
+      "/folders/folders/f9",
+      "/folders/ancestors?childUri=/folders/folders/f9",
+    ]);
+  });
+
+  it("reports a remembered folder that is gone", async () => {
+    for (const status of [404, 403]) {
+      reply = () => Promise.reject({ response: { status } });
+      expect(await model.getFolderLabel("f9"), String(status)).to.equal(
+        undefined,
+      );
+    }
   });
 
   it("leaves _contextName out for a job with its own", async () => {
