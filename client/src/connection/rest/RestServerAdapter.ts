@@ -74,6 +74,8 @@ class RestServerAdapter implements ContentAdapter {
         ContextMenuAction.Update,
         ContextMenuAction.CopyPath,
         ContextMenuAction.AllowDownload,
+        ContextMenuAction.SubmitAsBackgroundJob,
+        ContextMenuAction.SubmitFlowAsBackgroundJob,
       ],
       {
         [ContextMenuAction.CopyPath]: (item) =>
