@@ -1511,6 +1511,27 @@
         "category": "SAS Clinical Acceleration"
       },
       {
+        "command": "SAS.clinical.newContext",
+        "title": "%commands.SAS.clinical.newContext%",
+        "category": "SAS Clinical Acceleration",
+        "icon": "$(add)"
+      },
+      {
+        "command": "SAS.clinical.closeContext",
+        "title": "%commands.SAS.clinical.closeContext%",
+        "category": "SAS Clinical Acceleration"
+      },
+      {
+        "command": "SAS.clinical.reopenContext",
+        "title": "%commands.SAS.clinical.reopenContext%",
+        "category": "SAS Clinical Acceleration"
+      },
+      {
+        "command": "SAS.clinical.deleteContext",
+        "title": "%commands.SAS.clinical.deleteContext%",
+        "category": "SAS Clinical Acceleration"
+      },
+      {
         "command": "SAS.clinical.checkoutWithContent",
         "title": "%clinical.commands.withContent%",
         "category": "SAS Clinical Acceleration"
@@ -2486,6 +2507,11 @@
           "group": "navigation@2"
         },
         {
+          "command": "SAS.clinical.newContext",
+          "when": "view == clinicalrepositorydataprovider && SAS.clinical.isAdmin",
+          "group": "navigation@3"
+        },
+        {
           "command": "SAS.clinical.search",
           "when": "view == clinicalsearchprovider",
           "group": "navigation@0"
@@ -2920,6 +2946,26 @@
           "group": "1_new@0"
         },
         {
+          "command": "SAS.clinical.newContext",
+          "when": "(view == clinicalrepositorydataprovider || view == clinicalsearchprovider) && viewItem =~ /;canAddContext;/ && viewItem =~ /;canWrite;/ && !listMultiSelection",
+          "group": "1_new@1"
+        },
+        {
+          "command": "SAS.clinical.closeContext",
+          "when": "(view == clinicalrepositorydataprovider || view == clinicalsearchprovider) && viewItem =~ /;hasState;/ && viewItem =~ /;active;/ && viewItem =~ /;canWrite;/",
+          "group": "6_context@0"
+        },
+        {
+          "command": "SAS.clinical.reopenContext",
+          "when": "(view == clinicalrepositorydataprovider || view == clinicalsearchprovider) && viewItem =~ /;hasState;/ && viewItem =~ /;closed;/ && viewItem =~ /;canWrite;/",
+          "group": "6_context@1"
+        },
+        {
+          "command": "SAS.clinical.deleteContext",
+          "when": "(view == clinicalrepositorydataprovider || view == clinicalsearchprovider) && viewItem =~ /;context;/ && SAS.clinical.isAdmin && !listMultiSelection",
+          "group": "6_context@2"
+        },
+        {
           "submenu": "SAS.clinical.checkOutSubmenu",
           "when": "(view == clinicalrepositorydataprovider || view == clinicalsearchprovider) && viewItem =~ /;canWrite;/ && (viewItem =~ /;container;/ || viewItem =~ /;coNone;/)",
           "group": "2_checkout@0"
@@ -2937,6 +2983,11 @@
         {
           "command": "SAS.clinical.rename",
           "when": "(view == clinicalrepositorydataprovider || view == clinicalsearchprovider) && viewItem =~ /;canRename;/ && viewItem =~ /;canWrite;/ && !listMultiSelection",
+          "group": "4_modify@0"
+        },
+        {
+          "command": "SAS.clinical.rename",
+          "when": "(view == clinicalrepositorydataprovider || view == clinicalsearchprovider) && viewItem =~ /;topLevelContext;/ && SAS.clinical.isAdmin && !listMultiSelection",
           "group": "4_modify@0"
         },
         {
@@ -3994,6 +4045,22 @@
         {
           "when": "false",
           "command": "SAS.clinical.addFolder"
+        },
+        {
+          "when": "SAS.clinical.isAdmin",
+          "command": "SAS.clinical.newContext"
+        },
+        {
+          "when": "false",
+          "command": "SAS.clinical.closeContext"
+        },
+        {
+          "when": "false",
+          "command": "SAS.clinical.reopenContext"
+        },
+        {
+          "when": "false",
+          "command": "SAS.clinical.deleteContext"
         },
         {
           "when": "false",

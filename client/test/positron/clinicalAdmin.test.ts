@@ -110,6 +110,9 @@ describe("clinical administration", () => {
       expect(adminErrorKind(refusal(403, { errorCode: 145200 }))).to.equal(
         "privilegeMissing",
       );
+      expect(adminErrorKind(refusal(400, { errorCode: 145111 }))).to.equal(
+        "closedItem",
+      );
     });
 
     it("leaves other errors alone", () => {

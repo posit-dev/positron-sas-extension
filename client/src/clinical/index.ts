@@ -24,6 +24,7 @@ import {
 import * as os from "os";
 
 import { AuditHistory } from "./AuditHistory";
+import { ContextActions } from "./ContextActions";
 import { EnableSignatures } from "./EnableSignatures";
 import { PropertyProvider } from "./PropertyProvider";
 import { RepositoryDataProvider, getItemUri } from "./RepositoryDataProvider";
@@ -136,6 +137,12 @@ export class ClinicalRepository {
       search.isSelected(item)
         ? search.selection(item)
         : provider.selection(item);
+    const contextActions = new ContextActions(
+      model,
+      output,
+      () => repository.refreshAll(),
+      (item) => repository.closeEditorsOf([item]),
+    );
     const enableSignatures = new EnableSignatures(model, output);
     const signer = new SignFiles(
       model,
@@ -259,6 +266,24 @@ export class ClinicalRepository {
               .map((i) => i.path)
               .join("\n"),
           ),
+      ),
+      commands.registerCommand(
+        "SAS.clinical.newContext",
+        (item?: RepositoryItem) => contextActions.newContext(item),
+      ),
+      commands.registerCommand(
+        "SAS.clinical.closeContext",
+        (item: RepositoryItem) =>
+          contextActions.setState(selectionOf(item), "CLOSED"),
+      ),
+      commands.registerCommand(
+        "SAS.clinical.reopenContext",
+        (item: RepositoryItem) =>
+          contextActions.setState(selectionOf(item), "ACTIVE"),
+      ),
+      commands.registerCommand(
+        "SAS.clinical.deleteContext",
+        (item: RepositoryItem) => contextActions.deleteContext(item),
       ),
       commands.registerCommand(
         "SAS.clinical.addFolder",
@@ -800,7 +825,7 @@ export class ClinicalRepository {
   }
 
   /** Close the editors that show deleted items, or things inside deleted folders. */
-  private async closeEditorsOf(deleted: RepositoryItem[]): Promise<void> {
+  async closeEditorsOf(deleted: RepositoryItem[]): Promise<void> {
     const ids = new Set(deleted.map((item) => item.id));
     await closeEditors((uri) =>
       uri.scheme === VERSION_SCHEME

@@ -88,6 +88,8 @@ export const ACTION_STATUS_MEDIA_TYPE =
 
 /** The id of the repository root, used when the path lookup fails. */
 export const ROOT_ITEM_ID = "1";
+/** The type of the repository root, whose children are organizations. */
+export const ROOT_TYPE_ID = "tenant";
 export const CHILDREN_PAGE_LIMIT = 500;
 export const MAX_CHILDREN_PAGES = 100;
 export const PERMISSION_CONCURRENCY = 8;

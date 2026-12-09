@@ -1,6 +1,10 @@
 {
   "commands.SAS.addFileResource": "New File...",
   "commands.SAS.addFolderResource": "New Folder...",
+  "commands.SAS.clinical.newContext": "New Context...",
+  "commands.SAS.clinical.closeContext": "Close Context...",
+  "commands.SAS.clinical.reopenContext": "Reopen Context...",
+  "commands.SAS.clinical.deleteContext": "Delete Context for Good...",
   "commands.SAS.addProfile": "Add New Connection Profile",
   "commands.SAS.addToFavorites": "Add to My Favorites",
   "commands.SAS.authorize": "Sign in",

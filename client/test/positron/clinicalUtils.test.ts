@@ -188,9 +188,58 @@ describe("buildContextValue", () => {
     expect(buildContextValue(folder, undefined, "me", "write")).to.equal(
       ";clinical;canWrite;container;canCreate;canRename;canDelete;",
     );
-    // Organizations are managed by administrators: no rename, no delete.
+    // Organizations are renamed by administrators (own menu entry), and a
+    // context is never deleted with the recycle-bin delete.
     expect(buildContextValue(org, topType, "me", "write")).to.equal(
-      ";clinical;canWrite;container;canCreate;",
+      ";clinical;canWrite;container;canCreate;context;topLevelContext;",
+    );
+  });
+
+  it("marks contexts for the administration menus", () => {
+    const projectType: ObjectType = {
+      id: "project",
+      name: "Project",
+      capabilities: ["MEMBERSHIP", "STATE", "FILES"],
+      contextType: true,
+      allowableChildTypes: ["analysis", "folder", "file"],
+    };
+    const project: RepositoryItem = {
+      ...org,
+      id: "3",
+      typeId: "project",
+      state: "ACTIVE",
+    };
+    expect(buildContextValue(project, projectType, "me", "write")).to.equal(
+      ";clinical;canWrite;container;canCreate;context;hasState;active;canAddContext;canRename;",
+    );
+    expect(
+      buildContextValue(
+        { ...project, state: "CLOSED" },
+        projectType,
+        "me",
+        "write",
+      ),
+    ).to.include(";hasState;closed;");
+    // Contexts that cannot be opened and closed, or hold only folders and
+    // files, do not get those tokens.
+    const analysisType: ObjectType = {
+      id: "analysis",
+      name: "Analysis",
+      capabilities: ["MEMBERSHIP", "FILES"],
+      contextType: true,
+      allowableChildTypes: ["folder", "file"],
+    };
+    const value = buildContextValue(
+      { ...project, typeId: "analysis" },
+      analysisType,
+      "me",
+      "write",
+    );
+    expect(value).to.not.include("hasState");
+    expect(value).to.not.include("canAddContext");
+    // Folders are not contexts.
+    expect(buildContextValue(folder, undefined, "me")).to.not.include(
+      ";context;",
     );
   });
 
