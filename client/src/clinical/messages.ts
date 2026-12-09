@@ -7,6 +7,7 @@ import { l10n } from "vscode";
 
 import { isAxiosError } from "axios";
 
+import type { AccessReportLabels } from "./accessReportRender";
 import { adminErrorKind } from "./admin";
 import type { AuditReportLabels } from "./auditReport";
 import type { PropertyLabels } from "./properties";
@@ -16,6 +17,27 @@ import type { SigningStatus } from "./types";
 import type { CheckInBlock, ValidationError } from "./utils";
 
 export const Messages = {
+  AccessReportScopePrompt: l10n.t("Which contexts should the report cover?"),
+  AccessReportThis: l10n.t("Only this context"),
+  AccessReportInside: l10n.t("This context and the contexts inside it"),
+  AccessReportProgress: l10n.t("Reading who has access..."),
+  AccessReportError: l10n.t("Unable to build the access report. {message}"),
+  AccessReportExportTitle: l10n.t("Export Access Report"),
+  AccessReportExported: l10n.t("Exported the access report to {path}."),
+  NewFromTemplateTitle: l10n.t("New Context from Template"),
+  TemplatePick: l10n.t("Select the folder layout of the new {type}."),
+  TemplateNoFolders: l10n.t("No folders"),
+  TemplateConfirm: l10n.t('Create the {type} "{name}" in "{location}"?'),
+  TemplateConfirmFolders: l10n.t("With these folders:"),
+  TemplateCreate: l10n.t("Create"),
+  TemplateInvalid: l10n.t(
+    'The template "{template}" has a folder the repository would refuse: "{folder}".',
+  ),
+  TemplateProgress: l10n.t("Creating {name}..."),
+  TemplateDone: l10n.t('Created the {type} "{name}" with {count} folder(s).'),
+  TemplatePartial: l10n.t(
+    'Created the {type} "{name}", but creating the folder "{folder}" failed, so the folders after it are missing. {message}',
+  ),
   AdminNoContext: l10n.t(
     "Select a context in the Clinical Repository to see its roles and groups.",
   ),
@@ -575,6 +597,34 @@ export const SignatureKeyLabelText: SignatureKeyLabels = {
   note: l10n.t(
     "Close this tab when you are done. The QR code is not kept, and the tab closes on its own after 10 minutes. To link another app, generate a new QR code.",
   ),
+};
+
+export const AccessReportLabelText: AccessReportLabels = {
+  title: l10n.t("Access Report"),
+  context: l10n.t("Context"),
+  location: l10n.t("Location"),
+  type: l10n.t("Type"),
+  state: l10n.t("State"),
+  owner: l10n.t("Owner"),
+  members: l10n.t("Members"),
+  roles: l10n.t("Roles"),
+  groups: l10n.t("Groups"),
+  privileges: l10n.t("Privileges"),
+  permissions: l10n.t("Permissions"),
+  allowed: l10n.t("Allowed"),
+  denied: l10n.t("Denied"),
+  inherited: l10n.t("inherited"),
+  name: l10n.t("Name"),
+  who: l10n.t("Who"),
+  kind: l10n.t("Kind"),
+  subject: l10n.t("Subject"),
+  detail: l10n.t("Detail"),
+  none: l10n.t("None"),
+  notAvailable: l10n.t("Not available to you"),
+  truncated: l10n.t(
+    "At least {count} more context(s) inside were left out, because a report covers at most {max}.",
+  ),
+  generated: l10n.t("Generated"),
 };
 
 export const SignatureLabelText: SignatureReportLabels = {
