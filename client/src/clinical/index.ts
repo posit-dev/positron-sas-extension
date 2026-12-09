@@ -23,6 +23,7 @@ import {
 
 import * as os from "os";
 
+import { AccessActions } from "./AccessActions";
 import { AuditHistory } from "./AuditHistory";
 import { ContextActions } from "./ContextActions";
 import { EnableSignatures } from "./EnableSignatures";
@@ -142,6 +143,9 @@ export class ClinicalRepository {
       output,
       () => repository.refreshAll(),
       (item) => repository.closeEditorsOf([item]),
+    );
+    const access = new AccessActions(model, output, () =>
+      repository.showDetails(repository.current),
     );
     const enableSignatures = new EnableSignatures(model, output);
     const signer = new SignFiles(
@@ -284,6 +288,18 @@ export class ClinicalRepository {
       commands.registerCommand(
         "SAS.clinical.deleteContext",
         (item: RepositoryItem) => contextActions.deleteContext(item),
+      ),
+      commands.registerCommand(
+        "SAS.clinical.manageMembers",
+        (item: RepositoryItem) => access.manageMembers(item),
+      ),
+      commands.registerCommand(
+        "SAS.clinical.editPermissions",
+        (item: RepositoryItem) => access.editPermissions(item),
+      ),
+      commands.registerCommand(
+        "SAS.clinical.changeOwner",
+        (item: RepositoryItem) => access.changeOwner(item),
       ),
       commands.registerCommand(
         "SAS.clinical.addFolder",
@@ -547,12 +563,27 @@ export class ClinicalRepository {
     typeName: string | undefined,
     generation: number,
   ): Promise<void> {
-    const [permissions, privileges] = await Promise.all([
+    const isContext = item.primaryType === "CONTEXT";
+    // Who has access is read for contexts only, and quietly: the server
+    // lets only some users see it.
+    const [permissions, privileges, members, acl] = await Promise.all([
       this.model.getPermissionNames(item.id),
       this.model.getPrivileges(item.id),
+      isContext
+        ? this.model.getMembers(item.id).catch(() => undefined)
+        : undefined,
+      isContext ? this.model.getAcl(item.id).catch(() => undefined) : undefined,
     ]);
-    if (generation === this.detailsGeneration && (permissions || privileges)) {
-      this.properties.show(item, typeName, { permissions, privileges });
+    if (
+      generation === this.detailsGeneration &&
+      (permissions || privileges || members || acl)
+    ) {
+      this.properties.show(item, typeName, {
+        permissions,
+        privileges,
+        members,
+        acl: acl?.entries,
+      });
     }
   }
 

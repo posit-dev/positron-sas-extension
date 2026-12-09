@@ -251,6 +251,9 @@ export function buildContextValue(
     if (isTopLevelContext(item, type)) {
       tokens.push("topLevelContext");
     }
+    if (type?.capabilities?.includes("MEMBERSHIP")) {
+      tokens.push("hasMembership");
+    }
     if (hasStateCapability(type)) {
       tokens.push("hasState", isClosed(item) ? "closed" : "active");
     }

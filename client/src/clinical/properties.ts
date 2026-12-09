@@ -5,6 +5,14 @@
 //
 // The rows of the Properties view. Nothing here imports `vscode`: the labels
 // are passed in, so the logic can be unit tested outside the extension host.
+import {
+  AclEntry,
+  PermissionName,
+  Principal,
+  allowedPermissions,
+  deniedPermissions,
+  principalLabel,
+} from "./access";
 import type { ItemPrivileges, RepositoryItem, SigningStatus } from "./types";
 
 export type PropertyKind =
@@ -53,6 +61,17 @@ export interface PropertyLabels {
   noPermissions: string;
   privilegeEnable: string;
   privilegeManage: string;
+  privilegeManageState: string;
+  privilegeManageMembership: string;
+  privilegeManageRoles: string;
+  privilegePermanentlyDelete: string;
+  members: string;
+  accessControl: string;
+  /** For a list that was cut short; `{count}` is the number left out. */
+  andMore: string;
+  /** Before the permissions an entry denies. */
+  denied: string;
+  permissionNames: Record<PermissionName, string>;
   signatures: string;
   signingStatuses: Record<SigningStatus, string>;
 }
@@ -62,6 +81,38 @@ export interface ItemAccess {
   /** Effective permissions such as READ and WRITE. */
   permissions?: string[];
   privileges?: ItemPrivileges;
+  /** A context only: its members, and the access control list. */
+  members?: Principal[];
+  acl?: AclEntry[];
+}
+
+/** How many members the Properties view names before it says "and more". */
+const MAX_MEMBERS_SHOWN = 8;
+
+/** `a, b, c` with the rest counted, such as `a, b +3 more`. */
+function listNames(names: string[], max: number, andMore: string): string {
+  const shown = names.slice(0, max).join(", ");
+  return names.length > max
+    ? `${shown} ${andMore.replace("{count}", String(names.length - max))}`
+    : shown;
+}
+
+/** One entry of an access control list: `Owner: Read, Write (denied: Admin)`. */
+export function formatAclEntry(
+  entry: AclEntry,
+  labels: PropertyLabels,
+): string {
+  const allowed = allowedPermissions(entry.permissions).map(
+    (name) => labels.permissionNames[name],
+  );
+  const denied = deniedPermissions(entry.permissions).map(
+    (name) => labels.permissionNames[name],
+  );
+  const parts = [allowed.join(", ") || labels.noPermissions];
+  if (denied.length > 0) {
+    parts.push(`(${labels.denied}: ${denied.join(", ")})`);
+  }
+  return `${principalLabel(entry.principal)}: ${parts.join(" ")}`;
 }
 
 export function formatBytes(bytes: number | undefined, decimals = 0): string {
@@ -230,7 +281,14 @@ export function buildPropertyRows(
     );
   }
   if (access?.privileges) {
-    const { enableVersioning, manageVersioning } = access.privileges;
+    const {
+      enableVersioning,
+      manageVersioning,
+      manageState,
+      manageMembership,
+      manageRoles,
+      permanentlyDelete,
+    } = access.privileges;
     add(
       "privileges",
       "access",
@@ -238,9 +296,34 @@ export function buildPropertyRows(
       [
         enableVersioning ? labels.privilegeEnable : "",
         manageVersioning ? labels.privilegeManage : "",
+        manageState ? labels.privilegeManageState : "",
+        manageMembership ? labels.privilegeManageMembership : "",
+        manageRoles ? labels.privilegeManageRoles : "",
+        permanentlyDelete ? labels.privilegePermanentlyDelete : "",
       ]
         .filter(Boolean)
         .join(", ") || labels.noPermissions,
+    );
+  }
+  // Contexts only: who can see and change what is in them.
+  if (access?.members) {
+    add(
+      "members",
+      "access",
+      labels.members,
+      listNames(
+        access.members.map(principalLabel),
+        MAX_MEMBERS_SHOWN,
+        labels.andMore,
+      ),
+    );
+  }
+  if (access?.acl) {
+    add(
+      "accessControl",
+      "access",
+      labels.accessControl,
+      access.acl.map((entry) => formatAclEntry(entry, labels)).join("; "),
     );
   }
   return rows;

@@ -419,6 +419,20 @@ Projects, analyses, studies and deliveries have a state. Right-click one and sel
 
 Closing a context also closes the contexts inside it. When you reopen one, the extension asks whether to reopen the contexts inside it too. If you reopen only the context itself, the ones inside stay closed, and a closed context inside blocks deleting the context around it.
 
+### See who has access
+
+Select a context to see its access in the **Clinical Repository Properties** view: **Members** lists the users and groups that belong to it, and **Access control** lists the permissions of the owner, the members and anyone else with an entry. **Your privileges** now also lists the administration privileges you hold in the context: Manage state, Manage membership, Manage roles and Permanently delete. The server shows some of these only to some users, so a row can be missing.
+
+### Manage members
+
+Right-click a context and select **Manage Members...** to add or remove its members. Choose **Add members...** to search users and groups by part of their name (or leave the search empty to list the first ones) and select the ones to add. Choose **Remove members...** to select current members to remove. The extension lists what it is about to do and asks you to confirm. You need the **Manage Membership** privilege, which a role in the context gives you.
+
+### Edit permissions and change the owner
+
+Administrators can right-click a context and select **Edit Permissions...** to change the permissions on it. Select who to change (the owner, the members, or a user or group with its own entry), then set **Read**, **Write**, **Delete** and **Admin** to **Allow**, **Not set** or **Deny** in turn. **Add a user or group...** gives a member an entry of their own, and **Remove this entry** removes one. The extension lists each change and asks you to confirm, because a wrong permission can stop people from working in the context.
+
+**Change Owner...** makes another user the owner of the context.
+
 ### Delete a context
 
 Administrators can delete a context with **Delete Context for Good...**. Unlike a file or folder, a context is **not** moved to a recycle bin: it is gone for good, together with its folders and files, its roles and its groups. The extension asks you to confirm twice: first in a warning that names what is lost, then by typing the name of the context.

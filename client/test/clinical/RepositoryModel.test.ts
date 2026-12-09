@@ -535,6 +535,179 @@ describe("Clinical RepositoryModel", () => {
     });
   });
 
+  describe("access", () => {
+    const adminHeader = "X-SAS-Clinical-Authorization";
+    const ann = { id: "ann", typeId: "user", name: "ann" };
+    const team = { id: "g1", typeId: "group", name: "Team" };
+    const jwt = (authorities: string[]) =>
+      [
+        Buffer.from("{}").toString("base64url"),
+        Buffer.from(JSON.stringify({ authorities })).toString("base64url"),
+        "sig",
+      ].join(".");
+    const refusal = (errorCode: number) =>
+      new AxiosError(
+        "Request failed",
+        "ERR_BAD_REQUEST",
+        undefined,
+        undefined,
+        {
+          status: 403,
+          statusText: "",
+          data: { errorCode },
+          headers: {},
+          config: { headers: new AxiosHeaders() },
+        },
+      );
+
+    it("lists the members of a context, following next links", async () => {
+      connection.get
+        .withArgs("/clinicalRepository/memberships/2/members?limit=500")
+        .resolves({
+          data: {
+            items: [ann],
+            links: [{ rel: "next", href: "/clinicalRepository/next" }],
+          },
+        });
+      connection.get.withArgs("/clinicalRepository/next").resolves({
+        data: { items: [team] },
+      });
+      const members = await model.getMembers("2");
+      expect(members.map((member) => member.id)).to.deep.equal(["ann", "g1"]);
+      expect(connection.get.firstCall.args[1]?.headers?.Accept).to.equal(
+        "application/vnd.sas.collection+json",
+      );
+    });
+
+    it("searches the candidates by name on the server", async () => {
+      connection.get.resolves({ data: { items: [ann] } });
+      await model.getMemberCandidates("2", "an", 20);
+      expect(connection.get.firstCall.args[0]).to.equal(
+        "/clinicalRepository/memberships/2/members/candidates?limit=20&filter=contains(name%2C'an')",
+      );
+    });
+
+    it("updates members with the membership's current ETag", async () => {
+      connection.get
+        .withArgs("/clinicalRepository/memberships/2")
+        .resolves({ data: {}, headers: { etag: '"m1"' } });
+      connection.patch.resolves({ data: {} });
+      await model.updateMembers("2", [ann], [team]);
+      const [url, body, config] = connection.patch.firstCall.args;
+      expect(url).to.equal(
+        "/clinicalRepository/memberships/2/members?action=UPDATE_MEMBERS",
+      );
+      expect(body).to.deep.equal({
+        version: 1,
+        addMembers: [{ version: 1, id: "ann", typeId: "user" }],
+        removeMembers: [{ version: 1, id: "g1", typeId: "group" }],
+      });
+      // The API's vendor media type for this body is refused (415).
+      expect(config?.headers?.Accept).to.equal("application/json");
+      expect(config?.headers?.["If-Match"]).to.equal('"m1"');
+      expect(config?.headers).to.not.have.property(adminHeader);
+    });
+
+    it("asks for administrator mode only when the server says so", async () => {
+      getSession.resolves({
+        accessToken: jwt(["ClinicalAdministrators"]),
+        account: { id: "me", label: "Me" },
+        id: "session",
+        scopes: [],
+      });
+      connection.get.resolves({ data: {}, headers: { etag: '"m1"' } });
+      connection.patch.onFirstCall().rejects(refusal(145021));
+      connection.patch.onSecondCall().resolves({ data: {} });
+      await model.updateMembers("2", [ann], []);
+      expect(connection.patch.callCount).to.equal(2);
+      expect(connection.patch.firstCall.args[2]?.headers).to.not.have.property(
+        adminHeader,
+      );
+      expect(
+        connection.patch.secondCall.args[2]?.headers?.[adminHeader],
+      ).to.equal("ADMIN");
+    });
+
+    it("does not retry for users who are not administrators", async () => {
+      connection.get.resolves({ data: {}, headers: { etag: '"m1"' } });
+      connection.patch.rejects(refusal(145021));
+      let failed = false;
+      try {
+        await model.updateMembers("2", [ann], []);
+      } catch {
+        failed = true;
+      }
+      expect(failed).to.be.true;
+      expect(connection.patch.callCount).to.equal(1);
+    });
+
+    it("does not retry other refusals", async () => {
+      getSession.resolves({
+        accessToken: jwt(["ClinicalAdministrators"]),
+        account: { id: "me", label: "Me" },
+        id: "session",
+        scopes: [],
+      });
+      connection.get.resolves({ data: {}, headers: { etag: '"m1"' } });
+      connection.patch.rejects(refusal(145200));
+      let failed = false;
+      try {
+        await model.updateMembers("2", [ann], []);
+      } catch {
+        failed = true;
+      }
+      expect(failed).to.be.true;
+      expect(connection.patch.callCount).to.equal(1);
+    });
+
+    it("reads an item's access control list", async () => {
+      connection.get.resolves({
+        data: {
+          owner: { id: "admin", typeId: "user" },
+          entries: [
+            {
+              principal: { id: "admin", typeId: "aclOwner", name: "Owner" },
+              readPermission: "ALLOW",
+              writePermission: "ALLOW",
+              deletePermission: "ALLOW",
+              adminPermission: "ALLOW",
+            },
+          ],
+        },
+      });
+      const acl = await model.getAcl("2");
+      expect(connection.get.firstCall.args[0]).to.equal(
+        "/clinicalRepository/repository/items/2/permissions",
+      );
+      expect(acl?.entries[0].permissions.admin).to.equal("ALLOW");
+    });
+
+    it("updates permissions without an ETag", async () => {
+      connection.patch.resolves({ data: {} });
+      await model.updatePermissions("2", { removals: [team] });
+      const [url, body, config] = connection.patch.firstCall.args;
+      expect(url).to.equal(
+        "/clinicalRepository/repository/items/2/permissions?action=UPDATE",
+      );
+      expect(body).to.deep.equal({
+        version: 1,
+        removals: [{ version: 1, id: "g1", typeId: "group" }],
+      });
+      expect(config?.headers).to.not.have.property("If-Match");
+    });
+
+    it("changes the owner with the owner query parameter", async () => {
+      connection.put.resolves({ data: {} });
+      await model.setOwner("2", "ann");
+      const [url, body] = connection.put.firstCall.args;
+      // The API documents ownerId, but the server wants owner.
+      expect(url).to.equal(
+        "/clinicalRepository/repository/items/2/owner?owner=ann",
+      );
+      expect(body).to.be.undefined;
+    });
+  });
+
   describe("versions", () => {
     const versionsUrl = "/clinicalRepository/repository/items/11/versions";
 
