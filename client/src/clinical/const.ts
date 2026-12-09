@@ -11,6 +11,7 @@ export const AVAILABLE_CONTEXT_KEY = "SAS.clinicalAvailable";
 /** Set when the signed-in user is a Clinical Acceleration administrator. */
 export const ADMIN_CONTEXT_KEY = "SAS.clinical.isAdmin";
 export const PROPERTIES_VIEW_ID = "clinicalpropertyprovider";
+export const ADMIN_VIEW_ID = "clinicaladminprovider";
 export const VERSIONS_VIEW_ID = "clinicalversionhistoryprovider";
 /** URI scheme of read-only file versions: `sasClinicalVersion:/<name>?id=&version=`. */
 export const VERSION_SCHEME = "sasClinicalVersion";

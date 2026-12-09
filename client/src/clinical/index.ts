@@ -24,6 +24,8 @@ import {
 import * as os from "os";
 
 import { AccessActions } from "./AccessActions";
+import { AdminActions } from "./AdminActions";
+import { AdminDataProvider, AdminNode, asNode } from "./AdminDataProvider";
 import { AuditHistory } from "./AuditHistory";
 import { ContextActions } from "./ContextActions";
 import { EnableSignatures } from "./EnableSignatures";
@@ -143,7 +145,10 @@ export class ClinicalRepository {
       output,
       () => repository.refreshAll(),
       (item) => repository.closeEditorsOf([item]),
+      (item) => adminActions.setUpManager(item),
     );
+    const adminView = new AdminDataProvider(model, log);
+    const adminActions = new AdminActions(model, output, adminView);
     const access = new AccessActions(model, output, () =>
       repository.showDetails(repository.current),
     );
@@ -223,6 +228,17 @@ export class ClinicalRepository {
       provider.treeView.onDidChangeSelection((event) =>
         repository.onSelectionChanged(event.selection),
       ),
+      // The Clinical Administration view follows the selected context.
+      provider.treeView.onDidChangeSelection((event) => {
+        const [selected] = event.selection;
+        if (
+          event.selection.length === 1 &&
+          selected.primaryType === "CONTEXT"
+        ) {
+          adminView.show(selected);
+        }
+      }),
+      adminView,
       search.treeView.onDidChangeSelection((event) =>
         repository.onSelectionChanged(event.selection),
       ),
@@ -288,6 +304,51 @@ export class ClinicalRepository {
       commands.registerCommand(
         "SAS.clinical.deleteContext",
         (item: RepositoryItem) => contextActions.deleteContext(item),
+      ),
+      commands.registerCommand("SAS.clinical.admin.refresh", () =>
+        adminView.refresh(),
+      ),
+      commands.registerCommand(
+        "SAS.clinical.admin.setUpManager",
+        (item: RepositoryItem) => adminActions.setUpManager(item),
+      ),
+      commands.registerCommand(
+        "SAS.clinical.admin.newRole",
+        (node: AdminNode) => adminActions.newRole(asNode(node, "rolesFolder")),
+      ),
+      commands.registerCommand(
+        "SAS.clinical.admin.editPrivileges",
+        (node: AdminNode) => adminActions.editPrivileges(asNode(node, "role")),
+      ),
+      commands.registerCommand(
+        "SAS.clinical.admin.deleteRole",
+        (node: AdminNode) => adminActions.deleteRole(asNode(node, "role")),
+      ),
+      commands.registerCommand(
+        "SAS.clinical.admin.addRoleMembers",
+        (node: AdminNode) => adminActions.addMembers(asNode(node, "role")),
+      ),
+      commands.registerCommand(
+        "SAS.clinical.admin.newGroup",
+        (node: AdminNode) =>
+          adminActions.newGroup(asNode(node, "groupsFolder")),
+      ),
+      commands.registerCommand(
+        "SAS.clinical.admin.deleteGroup",
+        (node: AdminNode) => adminActions.deleteGroup(asNode(node, "group")),
+      ),
+      commands.registerCommand(
+        "SAS.clinical.admin.addGroupMembers",
+        (node: AdminNode) => adminActions.addMembers(asNode(node, "group")),
+      ),
+      commands.registerCommand(
+        "SAS.clinical.admin.removeMember",
+        (node: AdminNode) =>
+          adminActions.removeMember(
+            node.kind === "groupMember"
+              ? asNode(node, "groupMember")
+              : asNode(node, "roleMember"),
+          ),
       ),
       commands.registerCommand(
         "SAS.clinical.manageMembers",

@@ -1547,6 +1547,57 @@
         "category": "SAS Clinical Acceleration"
       },
       {
+        "command": "SAS.clinical.admin.refresh",
+        "title": "%commands.SAS.refresh%",
+        "category": "SAS Clinical Acceleration",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "SAS.clinical.admin.setUpManager",
+        "title": "%commands.SAS.clinical.admin.setUpManager%",
+        "category": "SAS Clinical Acceleration"
+      },
+      {
+        "command": "SAS.clinical.admin.newRole",
+        "title": "%commands.SAS.clinical.admin.newRole%",
+        "category": "SAS Clinical Acceleration"
+      },
+      {
+        "command": "SAS.clinical.admin.editPrivileges",
+        "title": "%commands.SAS.clinical.admin.editPrivileges%",
+        "category": "SAS Clinical Acceleration"
+      },
+      {
+        "command": "SAS.clinical.admin.deleteRole",
+        "title": "%commands.SAS.clinical.admin.deleteRole%",
+        "category": "SAS Clinical Acceleration"
+      },
+      {
+        "command": "SAS.clinical.admin.addRoleMembers",
+        "title": "%commands.SAS.clinical.admin.addMembers%",
+        "category": "SAS Clinical Acceleration"
+      },
+      {
+        "command": "SAS.clinical.admin.newGroup",
+        "title": "%commands.SAS.clinical.admin.newGroup%",
+        "category": "SAS Clinical Acceleration"
+      },
+      {
+        "command": "SAS.clinical.admin.deleteGroup",
+        "title": "%commands.SAS.clinical.admin.deleteGroup%",
+        "category": "SAS Clinical Acceleration"
+      },
+      {
+        "command": "SAS.clinical.admin.addGroupMembers",
+        "title": "%commands.SAS.clinical.admin.addMembers%",
+        "category": "SAS Clinical Acceleration"
+      },
+      {
+        "command": "SAS.clinical.admin.removeMember",
+        "title": "%commands.SAS.clinical.admin.removeMember%",
+        "category": "SAS Clinical Acceleration"
+      },
+      {
         "command": "SAS.clinical.checkoutWithContent",
         "title": "%clinical.commands.withContent%",
         "category": "SAS Clinical Acceleration"
@@ -2527,6 +2578,11 @@
           "group": "navigation@3"
         },
         {
+          "command": "SAS.clinical.admin.refresh",
+          "when": "view == clinicaladminprovider",
+          "group": "navigation@0"
+        },
+        {
           "command": "SAS.clinical.search",
           "when": "view == clinicalsearchprovider",
           "group": "navigation@0"
@@ -2994,6 +3050,51 @@
           "command": "SAS.clinical.changeOwner",
           "when": "(view == clinicalrepositorydataprovider || view == clinicalsearchprovider) && viewItem =~ /;hasMembership;/ && SAS.clinical.isAdmin && !listMultiSelection",
           "group": "7_access@2"
+        },
+        {
+          "command": "SAS.clinical.admin.setUpManager",
+          "when": "(view == clinicalrepositorydataprovider || view == clinicalsearchprovider) && viewItem =~ /;hasMembership;/ && SAS.clinical.isAdmin && !listMultiSelection",
+          "group": "7_access@3"
+        },
+        {
+          "command": "SAS.clinical.admin.newRole",
+          "when": "view == clinicaladminprovider && viewItem =~ /;adminRolesFolder;/",
+          "group": "1_roles@0"
+        },
+        {
+          "command": "SAS.clinical.admin.editPrivileges",
+          "when": "view == clinicaladminprovider && viewItem =~ /;adminRoleEditable;/",
+          "group": "1_roles@0"
+        },
+        {
+          "command": "SAS.clinical.admin.addRoleMembers",
+          "when": "view == clinicaladminprovider && viewItem =~ /;adminRoleEditable;/",
+          "group": "1_roles@1"
+        },
+        {
+          "command": "SAS.clinical.admin.deleteRole",
+          "when": "view == clinicaladminprovider && viewItem =~ /;adminRoleEditable;/",
+          "group": "2_delete@0"
+        },
+        {
+          "command": "SAS.clinical.admin.newGroup",
+          "when": "view == clinicaladminprovider && viewItem =~ /;adminGroupsFolder;/",
+          "group": "1_groups@0"
+        },
+        {
+          "command": "SAS.clinical.admin.addGroupMembers",
+          "when": "view == clinicaladminprovider && viewItem =~ /;adminGroup;/",
+          "group": "1_groups@0"
+        },
+        {
+          "command": "SAS.clinical.admin.deleteGroup",
+          "when": "view == clinicaladminprovider && viewItem =~ /;adminGroup;/",
+          "group": "2_delete@0"
+        },
+        {
+          "command": "SAS.clinical.admin.removeMember",
+          "when": "view == clinicaladminprovider && (viewItem =~ /;adminRoleMember;/ || viewItem =~ /;adminGroupMember;/)",
+          "group": "2_delete@0"
         },
         {
           "submenu": "SAS.clinical.checkOutSubmenu",
@@ -4106,6 +4207,46 @@
         },
         {
           "when": "false",
+          "command": "SAS.clinical.admin.refresh"
+        },
+        {
+          "when": "false",
+          "command": "SAS.clinical.admin.setUpManager"
+        },
+        {
+          "when": "false",
+          "command": "SAS.clinical.admin.newRole"
+        },
+        {
+          "when": "false",
+          "command": "SAS.clinical.admin.editPrivileges"
+        },
+        {
+          "when": "false",
+          "command": "SAS.clinical.admin.deleteRole"
+        },
+        {
+          "when": "false",
+          "command": "SAS.clinical.admin.addRoleMembers"
+        },
+        {
+          "when": "false",
+          "command": "SAS.clinical.admin.newGroup"
+        },
+        {
+          "when": "false",
+          "command": "SAS.clinical.admin.deleteGroup"
+        },
+        {
+          "when": "false",
+          "command": "SAS.clinical.admin.addGroupMembers"
+        },
+        {
+          "when": "false",
+          "command": "SAS.clinical.admin.removeMember"
+        },
+        {
+          "when": "false",
           "command": "SAS.clinical.checkoutWithContent"
         },
         {
@@ -4700,6 +4841,12 @@
           "id": "clinicalversionhistoryprovider",
           "name": "%clinical.views.versionHistory%",
           "when": "SAS.authorized && SAS.connectionType == rest && SAS.clinicalAvailable",
+          "visibility": "collapsed"
+        },
+        {
+          "id": "clinicaladminprovider",
+          "name": "%clinical.views.admin%",
+          "when": "SAS.authorized && SAS.connectionType == rest && SAS.clinicalAvailable && SAS.clinical.isAdmin",
           "visibility": "collapsed"
         }
       ],

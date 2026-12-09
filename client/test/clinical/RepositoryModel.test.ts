@@ -708,6 +708,159 @@ describe("Clinical RepositoryModel", () => {
     });
   });
 
+  describe("roles and groups", () => {
+    const ann = { id: "ann", typeId: "user", name: "ann" };
+
+    it("lists the roles of a context", async () => {
+      connection.get.resolves({
+        data: {
+          items: [
+            {
+              id: "r1",
+              name: "Manager",
+              displayName: "Manager",
+              inherited: false,
+            },
+          ],
+        },
+      });
+      const roles = await model.getRoles("c1");
+      expect(connection.get.firstCall.args[0]).to.equal(
+        "/clinicalRepository/roles?contextId=c1&limit=500",
+      );
+      expect(roles.map((role) => role.name)).to.deep.equal(["Manager"]);
+    });
+
+    it("creates a role from the query, without a body", async () => {
+      connection.post.resolves({
+        data: { id: "r9", name: "Manager", displayName: "Manager" },
+      });
+      const role = await model.createRole("c1", "Manager", "Full");
+      const [url, body, config] = connection.post.firstCall.args;
+      expect(url).to.equal(
+        "/clinicalRepository/roles?contextId=c1&name=Manager&description=Full",
+      );
+      expect(body).to.be.undefined;
+      expect(config?.headers?.["Content-Type"]).to.equal("application/json");
+      expect(role.id).to.equal("r9");
+    });
+
+    it("creates a group with a Content-Type, which the server insists on", async () => {
+      connection.post.resolves({
+        data: { id: "g9", name: "Team", contextId: "c1" },
+      });
+      const group = await model.createGroup("c1", "Team");
+      const [url, body, config] = connection.post.firstCall.args;
+      expect(url).to.equal("/clinicalRepository/groups?contextId=c1&name=Team");
+      expect(body).to.be.undefined;
+      expect(config?.headers?.["Content-Type"]).to.equal("application/json");
+      expect(group.id).to.equal("g9");
+    });
+
+    it("fails when a create does not describe what it made", async () => {
+      connection.post.resolves({ data: {} });
+      let failed = false;
+      try {
+        await model.createRole("c1", "Manager");
+      } catch {
+        failed = true;
+      }
+      expect(failed).to.be.true;
+    });
+
+    it("changes a role's privileges with the role's ETag", async () => {
+      connection.get
+        .withArgs("/clinicalRepository/roles/r1")
+        .resolves({ data: {}, headers: { etag: '"r1v"' } });
+      connection.patch.resolves({ data: {} });
+      await model.updateRolePrivileges("r1", ["PRIVILEGE_MANAGE_STATE"], []);
+      const [url, body, config] = connection.patch.firstCall.args;
+      expect(url).to.equal("/clinicalRepository/roles/r1/privileges");
+      expect(body).to.deep.equal({
+        version: 1,
+        addPrivileges: ["PRIVILEGE_MANAGE_STATE"],
+      });
+      expect(config?.headers?.["If-Match"]).to.equal('"r1v"');
+    });
+
+    it("changes the members of a role and of a group", async () => {
+      connection.get
+        .withArgs("/clinicalRepository/roles/r1")
+        .resolves({ data: {}, headers: { etag: '"r1v"' } });
+      connection.get
+        .withArgs("/clinicalRepository/groups/g1")
+        .resolves({ data: {}, headers: { etag: '"g1v"' } });
+      connection.patch.resolves({ data: {} });
+      await model.updateRoleMembers("r1", [ann], []);
+      await model.updateGroupMembers("g1", [], [ann]);
+      const [roleUrl, roleBody, roleConfig] = connection.patch.firstCall.args;
+      expect(roleUrl).to.equal(
+        "/clinicalRepository/roles/r1/members?action=UPDATE_MEMBERS",
+      );
+      expect(roleBody).to.deep.equal({
+        version: 1,
+        addMembers: [{ version: 1, id: "ann", typeId: "user" }],
+      });
+      expect(roleConfig?.headers?.["If-Match"]).to.equal('"r1v"');
+      const [groupUrl, groupBody, groupConfig] =
+        connection.patch.secondCall.args;
+      expect(groupUrl).to.equal(
+        "/clinicalRepository/groups/g1/members?action=UPDATE_MEMBERS",
+      );
+      expect(groupBody).to.deep.equal({
+        version: 1,
+        removeMembers: [{ version: 1, id: "ann", typeId: "user" }],
+      });
+      expect(groupConfig?.headers?.["If-Match"]).to.equal('"g1v"');
+    });
+
+    it("deletes a role and a group with their ETags", async () => {
+      connection.get
+        .withArgs("/clinicalRepository/roles/r1")
+        .resolves({ data: {}, headers: { etag: '"r1v"' } });
+      connection.get
+        .withArgs("/clinicalRepository/groups/g1")
+        .resolves({ data: {}, headers: { etag: '"g1v"' } });
+      connection.delete.resolves({});
+      await model.deleteRole("r1");
+      await model.deleteGroup("g1");
+      expect(connection.delete.firstCall.args[0]).to.equal(
+        "/clinicalRepository/roles/r1",
+      );
+      expect(
+        connection.delete.firstCall.args[1]?.headers?.["If-Match"],
+      ).to.equal('"r1v"');
+      expect(connection.delete.secondCall.args[0]).to.equal(
+        "/clinicalRepository/groups/g1",
+      );
+      expect(
+        connection.delete.secondCall.args[1]?.headers?.["If-Match"],
+      ).to.equal('"g1v"');
+    });
+
+    it("finds who can be given a role: members of the context", async () => {
+      connection.get.resolves({ data: { items: [ann] } });
+      const found = await model.getRoleMemberCandidates("r1", "an", 10);
+      expect(connection.get.firstCall.args[0]).to.equal(
+        "/clinicalRepository/roles/r1/members/candidates?limit=10&filter=contains(name%2C'an')",
+      );
+      expect(found.map((member) => member.id)).to.deep.equal(["ann"]);
+    });
+
+    it("lists every privilege a role can hold", async () => {
+      connection.get.resolves({
+        data: {
+          items: [{ id: "PRIVILEGE_MANAGE_STATE", name: "Manage State" }],
+        },
+      });
+      const all = await model.getAllPrivileges();
+      expect(connection.get.firstCall.args[0]).to.equal(
+        "/clinicalRepository/roles/privileges",
+      );
+      expect(all[0].name).to.equal("Manage State");
+    });
+  });
+
   describe("versions", () => {
     const versionsUrl = "/clinicalRepository/repository/items/11/versions";
 

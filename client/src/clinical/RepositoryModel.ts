@@ -18,6 +18,7 @@ import {
   buildMembersUrl,
   buildMembershipUrl,
   buildPermissionsUpdate,
+  candidatesUrl,
   parseAcl,
   parsePrincipals,
 } from "./access";
@@ -52,6 +53,25 @@ import {
   allowedContextTypes,
   buildStateRequest,
 } from "./contexts";
+import {
+  Group,
+  Privilege,
+  Role,
+  buildCreateGroupUrl,
+  buildCreateRoleUrl,
+  buildGroupMembersUrl,
+  buildGroupUrl,
+  buildGroupsUrl,
+  buildPrivilegesUpdate,
+  buildRoleMembersUrl,
+  buildRolePrivilegesUrl,
+  buildRoleUrl,
+  buildRolesUrl,
+  parseGroups,
+  parsePrivilegeList,
+  parseRoles,
+  withUpdateMembers,
+} from "./roles";
 import { buildSearchUrl } from "./searchQuery";
 import { parseQrImage } from "./signatureKey";
 import { SIGN_ACTION, SignRequest, parseStringList } from "./signing";
@@ -576,6 +596,222 @@ export class RepositoryModel {
         undefined,
         { headers: { Accept: "application/json", ...config.headers } },
       );
+    });
+  }
+
+  // --- roles and groups ---
+
+  private async getCollection(url: string): Promise<unknown> {
+    const connection = await this.getConnection();
+    const { data } = await connection.get<unknown>(url, {
+      headers: { Accept: COLLECTION_MEDIA_TYPE },
+    });
+    return data;
+  }
+
+  /** The roles of a context, including those it inherits. */
+  async getRoles(contextId: string): Promise<Role[]> {
+    return parseRoles(
+      await this.getCollection(buildRolesUrl(contextId, CHILDREN_PAGE_LIMIT)),
+    );
+  }
+
+  /** Every privilege a role can hold. */
+  async getAllPrivileges(): Promise<Privilege[]> {
+    return parsePrivilegeList(
+      await this.getCollection("/clinicalRepository/roles/privileges"),
+    );
+  }
+
+  async getRolePrivileges(roleId: string): Promise<Privilege[]> {
+    return parsePrivilegeList(
+      await this.getCollection(buildRolePrivilegesUrl(roleId)),
+    );
+  }
+
+  async getRoleMembers(roleId: string): Promise<Principal[]> {
+    return parsePrincipals(
+      await this.getCollection(
+        `${buildRoleMembersUrl(roleId)}?limit=${CHILDREN_PAGE_LIMIT}`,
+      ),
+    );
+  }
+
+  /** Members of the context who do not hold the role yet. */
+  async getRoleMemberCandidates(
+    roleId: string,
+    search: string | undefined,
+    limit = 50,
+  ): Promise<Principal[]> {
+    return parsePrincipals(
+      await this.getCollection(
+        candidatesUrl(buildRoleMembersUrl(roleId), search, limit),
+      ),
+    );
+  }
+
+  async createRole(
+    contextId: string,
+    name: string,
+    description?: string,
+  ): Promise<Role> {
+    const connection = await this.getConnection();
+    const response = await this.withAdminFallback((config) =>
+      connection.post<unknown>(
+        buildCreateRoleUrl(contextId, name, description),
+        undefined,
+        {
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+            ...config.headers,
+          },
+        },
+      ),
+    );
+    const [role] = parseRoles([response.data]);
+    if (!role) {
+      throw new Error("The server did not describe the new role.");
+    }
+    return role;
+  }
+
+  /** Change a role's privileges. */
+  async updateRolePrivileges(
+    roleId: string,
+    add: string[],
+    remove: string[],
+  ): Promise<void> {
+    await this.patchWithEtag(
+      buildRoleUrl(roleId),
+      buildRolePrivilegesUrl(roleId),
+      buildPrivilegesUpdate(add, remove),
+    );
+  }
+
+  async updateRoleMembers(
+    roleId: string,
+    add: Principal[],
+    remove: Principal[],
+  ): Promise<void> {
+    await this.patchWithEtag(
+      buildRoleUrl(roleId),
+      withUpdateMembers(buildRoleMembersUrl(roleId)),
+      buildMembersUpdate(add, remove),
+    );
+  }
+
+  async deleteRole(roleId: string): Promise<void> {
+    await this.deleteWithEtag(buildRoleUrl(roleId));
+  }
+
+  async getGroups(contextId: string): Promise<Group[]> {
+    return parseGroups(
+      await this.getCollection(buildGroupsUrl(contextId, CHILDREN_PAGE_LIMIT)),
+    );
+  }
+
+  async getGroupMembers(groupId: string): Promise<Principal[]> {
+    return parsePrincipals(
+      await this.getCollection(
+        `${buildGroupMembersUrl(groupId)}?limit=${CHILDREN_PAGE_LIMIT}`,
+      ),
+    );
+  }
+
+  async getGroupMemberCandidates(
+    groupId: string,
+    search: string | undefined,
+    limit = 50,
+  ): Promise<Principal[]> {
+    return parsePrincipals(
+      await this.getCollection(
+        candidatesUrl(buildGroupMembersUrl(groupId), search, limit),
+      ),
+    );
+  }
+
+  async createGroup(
+    contextId: string,
+    name: string,
+    description?: string,
+  ): Promise<Group> {
+    const connection = await this.getConnection();
+    const response = await this.withAdminFallback((config) =>
+      connection.post<unknown>(
+        buildCreateGroupUrl(contextId, name, description),
+        undefined,
+        {
+          headers: {
+            Accept: "application/json",
+            // The server refuses the request (415) without a Content-Type,
+            // even though there is no body.
+            "Content-Type": "application/json",
+            ...config.headers,
+          },
+        },
+      ),
+    );
+    const [group] = parseGroups([response.data]);
+    if (!group) {
+      throw new Error("The server did not describe the new group.");
+    }
+    return group;
+  }
+
+  async updateGroupMembers(
+    groupId: string,
+    add: Principal[],
+    remove: Principal[],
+  ): Promise<void> {
+    await this.patchWithEtag(
+      buildGroupUrl(groupId),
+      withUpdateMembers(buildGroupMembersUrl(groupId)),
+      buildMembersUpdate(add, remove),
+    );
+  }
+
+  async deleteGroup(groupId: string): Promise<void> {
+    await this.deleteWithEtag(buildGroupUrl(groupId));
+  }
+
+  /**
+   * PATCH `url` with the ETag of `resourceUrl` as it is now: roles and
+   * groups take the ETag of the role or group itself, also for their members
+   * and privileges, whose collections have none.
+   */
+  private async patchWithEtag(
+    resourceUrl: string,
+    url: string,
+    body: unknown,
+  ): Promise<void> {
+    const connection = await this.getConnection();
+    await this.withAdminFallback(async (config) => {
+      const current = await connection.get<unknown>(resourceUrl, {
+        headers: { Accept: "application/json", ...config.headers },
+      });
+      await connection.patch(url, body, {
+        headers: {
+          Accept: "application/json",
+          "If-Match": String(current.headers?.etag ?? ""),
+          ...config.headers,
+        },
+      });
+    });
+  }
+
+  private async deleteWithEtag(resourceUrl: string): Promise<void> {
+    const connection = await this.getConnection();
+    await this.withAdminFallback(async (config) => {
+      const current = await connection.get<unknown>(resourceUrl, {
+        headers: { Accept: "application/json", ...config.headers },
+      });
+      await connection.delete(resourceUrl, {
+        headers: {
+          "If-Match": String(current.headers?.etag ?? ""),
+          ...config.headers,
+        },
+      });
     });
   }
 
