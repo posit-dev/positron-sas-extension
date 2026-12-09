@@ -13,6 +13,7 @@ import * as sinon from "sinon";
 import { StubbedInstance, stubInterface } from "ts-sinon";
 
 import { RepositoryModel } from "../../src/clinical/RepositoryModel";
+import { adminErrorKind } from "../../src/clinical/admin";
 import { buildAuditEntriesUrl } from "../../src/clinical/auditQuery";
 import type { RepositoryItem } from "../../src/clinical/types";
 import { profileConfig } from "../../src/commands/profile";
@@ -641,7 +642,7 @@ describe("Clinical RepositoryModel", () => {
       expect(connection.patch.callCount).to.equal(1);
     });
 
-    it("does not retry other refusals", async () => {
+    it("does not retry a refusal that administrator mode cannot fix", async () => {
       getSession.resolves({
         accessToken: jwt(["ClinicalAdministrators"]),
         account: { id: "me", label: "Me" },
@@ -649,7 +650,8 @@ describe("Clinical RepositoryModel", () => {
         scopes: [],
       });
       connection.get.resolves({ data: {}, headers: { etag: '"m1"' } });
-      connection.patch.rejects(refusal(145200));
+      // 145111: an item is closed. A repeat would not change that.
+      connection.patch.rejects(refusal(145111));
       let failed = false;
       try {
         await model.updateMembers("2", [ann], []);
@@ -658,6 +660,48 @@ describe("Clinical RepositoryModel", () => {
       }
       expect(failed).to.be.true;
       expect(connection.patch.callCount).to.equal(1);
+    });
+
+    it("repeats a missing privilege or administrative permission once, for an administrator", async () => {
+      getSession.resolves({
+        accessToken: jwt(["ClinicalAdministrators"]),
+        account: { id: "me", label: "Me" },
+        id: "session",
+        scopes: [],
+      });
+      connection.get.resolves({ data: {}, headers: { etag: '"m1"' } });
+      for (const code of [145200, 145193]) {
+        connection.patch.reset();
+        connection.patch.onFirstCall().rejects(refusal(code));
+        connection.patch.onSecondCall().resolves({ data: {} });
+        await model.updateMembers("2", [ann], []);
+        expect(connection.patch.callCount, String(code)).to.equal(2);
+        expect(
+          connection.patch.secondCall.args[2]?.headers?.[adminHeader],
+        ).to.equal("ADMIN");
+      }
+    });
+
+    it("reports the first refusal when the repeat fails too", async () => {
+      getSession.resolves({
+        accessToken: jwt(["ClinicalAdministrators"]),
+        account: { id: "me", label: "Me" },
+        id: "session",
+        scopes: [],
+      });
+      connection.get.resolves({ data: {}, headers: { etag: '"m1"' } });
+      // Inside a context the header is refused (145022): that is not the
+      // news; the missing privilege is.
+      connection.patch.onFirstCall().rejects(refusal(145200));
+      connection.patch.onSecondCall().rejects(refusal(145022));
+      let kind: string | undefined;
+      try {
+        await model.updateMembers("2", [ann], []);
+      } catch (error) {
+        kind = adminErrorKind(error);
+      }
+      expect(kind).to.equal("privilegeMissing");
+      expect(connection.patch.callCount).to.equal(2);
     });
 
     it("reads an item's access control list", async () => {

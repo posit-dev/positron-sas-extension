@@ -152,6 +152,9 @@ export const Messages = {
   ),
   ChangeOwnerTitle: l10n.t("Change Owner"),
   ChangeOwnerPick: l10n.t("Select the new owner of {name}."),
+  ChangeOwnerNoMembers: l10n.t(
+    "Only a member of the context can own it, and no other user is a member. Add the person with Manage Members first.",
+  ),
   ChangeOwnerConfirm: l10n.t('Make {owner} the owner of "{name}"?'),
   ChangeOwnerDetail: l10n.t("The current owner is {current}."),
   ChangeOwnerUpdated: l10n.t('{owner} now owns "{name}".'),

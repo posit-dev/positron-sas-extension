@@ -64,8 +64,11 @@ layout: it goes under an indication.
 - **Deleting a context is permanent.** There is no recycle bin for contexts. It
   takes the folders, files, roles and groups with it. The extension asks twice,
   the second time by typing the name. Do not suggest it as a way to "tidy up".
-- **Roles from a context above are marked inherited** in the Clinical
-  Administration view and are changed in the context where they were created.
+- **A role is listed only in the context where it was created**, but it gives its
+  members their privileges in the contexts inside it too. To change a role,
+  select the context where it was created.
+- **The owner of a context must be one of its members.** **Change Owner...**
+  offers only members; add the person with **Manage Members...** first.
 - **Edit Permissions...** can lock people out. Suggest the **Access Report**
   first to see who has what.
 

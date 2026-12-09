@@ -67,14 +67,29 @@ export type AdminErrorKind =
   /** 145200: the user lacks a privilege such as Permanently Delete Items. */
   | "privilegeMissing"
   /** 145111: an item inside is closed, which blocks changes such as a delete. */
-  | "closedItem";
+  | "closedItem"
+  /** 145193: the user has no administrative permission on the item (not its owner). */
+  | "noAdminPermission";
 
 const ADMIN_ERROR_CODES: Record<number, AdminErrorKind> = {
   145021: "adminRequired",
   145022: "adminNotAllowed",
   145200: "privilegeMissing",
   145111: "closedItem",
+  145193: "noAdminPermission",
 };
+
+/**
+ * Refusals that administrator mode resolves for an administrator, on a
+ * top-level context they do not own and hold no role in (checked on a
+ * server): a missing privilege (145200), no administrative permission
+ * (145193), or the header itself (145021). Inside a context the header is
+ * refused (145022), so a repeat there fails and the first answer stands.
+ */
+export const isAdminModeFixable = (kind: AdminErrorKind | undefined): boolean =>
+  kind === "adminRequired" ||
+  kind === "noAdminPermission" ||
+  kind === "privilegeMissing";
 
 /** Classify an axios error from the repository, if it is an admin refusal. */
 export function adminErrorKind(error: unknown): AdminErrorKind | undefined {
