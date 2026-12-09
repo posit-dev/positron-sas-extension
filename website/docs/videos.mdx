@@ -94,3 +94,18 @@ histogram, first for one study, then for ten.
 </DemoVideo>
 
 More: [SAS Viya with OAuth Tokens](./Workbench/Code/viyaOauth.md).
+
+## SAS MCP server for Posit Assistant {#mcp}
+
+Posit Assistant can run SAS code on SAS Viya through an MCP server hosted on Posit Connect. The server's page on Connect
+signs in with Keycloak, shows the snippet for Posit Assistant and lists the tools of the server, including
+`execute_sas_code`. In Positron on Posit Workbench the server is added once to `~/.posit/assistant/settings.json`, and
+`/mcp` shows it as connected: Posit Connect authenticates the connection. Then Posit Assistant runs a SAS program on SAS
+Viya through `execute_sas_code`, as the signed-in user with Connect's viewer OAuth integration for SAS Viya, and the
+log and results come back into the chat. This video was recorded in December 2026.
+
+<DemoVideo name="demo-viya-mcp">
+  <strong>SAS Viya</strong> with the SAS MCP server on Posit Connect · 2:36
+</DemoVideo>
+
+More: [Posit Connect MCP servers](https://docs.posit.co/connect/user/mcp-servers/).
