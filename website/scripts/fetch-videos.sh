@@ -11,7 +11,7 @@ set -euo pipefail
 base="https://github.com/posit-dev/positron-sas-extension/releases/download/demo-videos"
 dest="$(cd "$(dirname "$0")/.." && pwd)/static/videos"
 videos=(demo-apro demo-viya demo-apro-housing demo-viya-housing demo-viya-clinical
-        demo-apro-studio demo-apro-local demo-viya-shiny)
+        demo-apro-studio demo-apro-local demo-viya-shiny demo-viya-mcp)
 
 mkdir -p "$dest"
 for v in "${videos[@]}"; do
