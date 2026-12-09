@@ -580,6 +580,10 @@ describe("Clinical RepositoryModel", () => {
         enableVersioning: false,
         manageVersioning: true,
         signFiles: false,
+        manageState: false,
+        manageMembership: false,
+        manageRoles: false,
+        permanentlyDelete: false,
       });
     });
 
