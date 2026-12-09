@@ -47,6 +47,14 @@ export interface ServiceProbe {
   label: string;
   contextKey: string;
   probe: (endpoint: string, accessToken?: string) => Promise<ProbeResult>;
+  /**
+   * A second context key that follows the first: true only while the service
+   * is available and `isSet` says so for the current access token.
+   */
+  derived?: {
+    contextKey: string;
+    isSet: (accessToken?: string) => boolean;
+  };
 }
 
 /**
@@ -105,8 +113,8 @@ export class ServiceAvailability implements Disposable {
     const generation = ++this.generation;
     const endpoint = getActiveViyaEndpoint();
     let available = false;
+    let token: string | undefined;
     if (endpoint) {
-      let token: string | undefined;
       try {
         token = (
           await authentication.getSession(SASAuthProvider.id, [], {
@@ -138,6 +146,13 @@ export class ServiceAvailability implements Disposable {
       this.service.contextKey,
       available,
     );
+    if (this.service.derived) {
+      await commands.executeCommand(
+        "setContext",
+        this.service.derived.contextKey,
+        available && this.service.derived.isSet(token),
+      );
+    }
     if (available !== this.available) {
       this.available = available;
       this.onChange(available);

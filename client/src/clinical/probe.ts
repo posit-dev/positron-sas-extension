@@ -6,7 +6,9 @@ import {
   probeService,
 } from "../viya/probe";
 import type { ProbeResult } from "../viya/probeResult";
+import { isClinicalAdmin } from "./admin";
 import {
+  ADMIN_CONTEXT_KEY,
   API_MEDIA_TYPE,
   AVAILABLE_CONTEXT_KEY,
   JOBS_AVAILABLE_CONTEXT_KEY,
@@ -52,6 +54,8 @@ export const CLINICAL_REPOSITORY_PROBE: ServiceProbe = {
   label: "Clinical Repository",
   contextKey: AVAILABLE_CONTEXT_KEY,
   probe: probeClinicalRepository,
+  // The administration commands show only for administrators.
+  derived: { contextKey: ADMIN_CONTEXT_KEY, isSet: isClinicalAdmin },
 };
 
 export const CLINICAL_JOBS_PROBE: ServiceProbe = {

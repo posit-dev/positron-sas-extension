@@ -8,6 +8,8 @@
 export const VIEW_ID = "clinicalrepositorydataprovider";
 export const CLINICAL_SCHEME = "sasClinical";
 export const AVAILABLE_CONTEXT_KEY = "SAS.clinicalAvailable";
+/** Set when the signed-in user is a Clinical Acceleration administrator. */
+export const ADMIN_CONTEXT_KEY = "SAS.clinical.isAdmin";
 export const PROPERTIES_VIEW_ID = "clinicalpropertyprovider";
 export const VERSIONS_VIEW_ID = "clinicalversionhistoryprovider";
 /** URI scheme of read-only file versions: `sasClinicalVersion:/<name>?id=&version=`. */

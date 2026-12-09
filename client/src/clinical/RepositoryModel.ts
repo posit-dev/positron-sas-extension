@@ -7,8 +7,10 @@
 import { AxiosInstance, isAxiosError } from "axios";
 import { randomUUID } from "crypto";
 
+import { getViyaSession } from "../components/AuthProvider";
 import { ViyaConnection } from "../viya/connection";
 import { getActionToken, pollActionStatus } from "./actionStatus";
+import { isClinicalAdmin } from "./admin";
 import { buildAuditEntriesUrl } from "./auditQuery";
 import {
   AUDIT_ACTIONS,
@@ -85,6 +87,15 @@ export class RepositoryModel {
 
   constructor(private readonly log: (message: string) => void = () => {}) {
     this.viya = new ViyaConnection(log);
+  }
+
+  /**
+   * Whether the signed-in user is a Clinical Acceleration administrator,
+   * read from the groups in the access token. It only decides what to offer;
+   * the server still enforces every rule.
+   */
+  async isAdmin(): Promise<boolean> {
+    return isClinicalAdmin((await getViyaSession()).accessToken);
   }
 
   /** Forget cached state, e.g. after the profile changed. */

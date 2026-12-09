@@ -127,12 +127,20 @@ export type VersionRow = VersionHistoryItem & {
   path: string;
 };
 
-/** The versioning privileges the signed-in user holds for an item. */
+/** The privileges the signed-in user holds for an item. */
 export interface ItemPrivileges {
   enableVersioning: boolean;
   manageVersioning: boolean;
   /** Sign Files: electronic signatures, with the signer's PIN. */
   signFiles: boolean;
+  /** Open and close a context. */
+  manageState: boolean;
+  /** Add and remove the members of a context. */
+  manageMembership: boolean;
+  /** Create roles and change their privileges and members. */
+  manageRoles: boolean;
+  /** Delete items for good, which is the only way to delete a context. */
+  permanentlyDelete: boolean;
 }
 
 export type VersioningAction = "ENABLE_VERSIONING" | "DISABLE_VERSIONING";

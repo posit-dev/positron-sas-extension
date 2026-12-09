@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Features
+
+- SAS Clinical Acceleration administration, first step ([#265](https://github.com/posit-dev/positron-sas-extension/issues/265)): the extension now recognizes an administrator, a member of the `ClinicalAdministrators` group, from the groups in the SAS Viya sign-in, and reads the administration privileges (Manage State, Manage Membership, Manage Roles, Permanently Delete Items) of a context. When the server refuses an action because it is for administrators only, the message now says so in plain words instead of quoting the server's remark about a request header. The administration commands themselves follow in later releases ([#266](https://github.com/posit-dev/positron-sas-extension/issues/266))
+
 ## 1.7.0 - 2026-12-08
 
 Still based on SAS Extension for VS Code 1.21.0 (tag v1.21.0).

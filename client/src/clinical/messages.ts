@@ -7,6 +7,7 @@ import { l10n } from "vscode";
 
 import { isAxiosError } from "axios";
 
+import { adminErrorKind } from "./admin";
 import type { AuditReportLabels } from "./auditReport";
 import type { PropertyLabels } from "./properties";
 import type { SignatureKeyLabels } from "./signatureKey";
@@ -15,6 +16,12 @@ import type { SigningStatus } from "./types";
 import type { CheckInBlock, ValidationError } from "./utils";
 
 export const Messages = {
+  AdminOnly: l10n.t(
+    "Only SAS Clinical Acceleration administrators can do this. Ask an administrator, or sign in with an administrator account.",
+  ),
+  AdminModeMisused: l10n.t(
+    "The server refused this request because it was sent in administrator mode inside a context. This is a problem in the extension; please report it.",
+  ),
   CheckOutError: l10n.t(
     "There was an error checking out the selected item(s). {message}",
   ),
@@ -506,6 +513,13 @@ export const toInputValidator =
 
 /** Best-effort server message from an axios error. */
 export function errorMessage(error: unknown): string {
+  // The server explains these in terms of an HTTP header the user never sets.
+  switch (adminErrorKind(error)) {
+    case "adminRequired":
+      return Messages.AdminOnly;
+    case "adminNotAllowed":
+      return Messages.AdminModeMisused;
+  }
   if (isAxiosError(error)) {
     const data: unknown = error.response?.data;
     if (
