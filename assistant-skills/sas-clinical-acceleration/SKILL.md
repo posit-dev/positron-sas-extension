@@ -199,14 +199,17 @@ That manifest is the audit trail.
   file; **Run** saves and runs, **Open as JSON** shows the text. Create a job
   with **New Clinical Job...** on a Clinical Workspace folder. Repository jobs
   open read-only: copy or check them out to the workspace to change them.
-- **Review runs:** the **Clinical Jobs** view lists the user's runs, newest
-  first. Expanding a run shows its manifest: Programs (state and run time),
+- **Review runs:** the **Clinical Jobs** view has two groups, **Runs** and
+  **Schedules**; each group's buttons (Refresh, Clear Finished Runs, Show
+  Hidden Runs, New Schedule, Show All Users' Schedules) are on its group row,
+  and right-clicking the row shows them too. **Runs** lists the user's runs,
+  newest first. Expanding a run shows its manifest: Programs (state and run time),
   Parameters, Inputs, Outputs, Logs, Results, and Check-in failures. A
   versioned repository file opens at the version the run used. Right-click a
   run for **Run Again** (same values, no prompts, same kind of run: a test
   stays a test), **Open Job**, **Cancel Run**,
-  **Copy Run ID** and **Remove from List**. **Clear Finished Runs** (view
-  title) hides all finished runs. Hiding is only in Positron, per user and
+  **Copy Run ID** and **Remove from List**. **Clear Finished Runs** (on the
+  **Runs** row) hides all finished runs. Hiding is only in Positron, per user and
   server; the run history on the server stays. **Show Hidden Runs** and
   **Restore to List** bring them back.
 - **Manifest report:** **Show Manifest Report** (on a run in the Clinical Jobs
@@ -225,11 +228,11 @@ That manifest is the audit trail.
   lists them.
 - **Schedules:** **New Schedule...** on a `.cjob` (Clinical Workspace or
   Clinical Repository view, the job editor's **Schedule...** button, or the +
-  of the **Clinical Job Schedules** view) asks for a name, when to run (once,
+  on the **Schedules** row of the **Clinical Jobs** view) asks for a name, when to run (once,
   several dates, every few minutes, hourly, daily, weekly, monthly or yearly,
   by day number or by weekday such as the first Monday), the first day and
   end for repeated runs, the time zone (default: the computer's) and the
-  parameter values. The **Clinical Job Schedules** view lists schedules with
+  parameter values. **Schedules** in the **Clinical Jobs** view lists them with
   their timing; expanding one shows its job, values and next runs as the
   server calculates them, which is how to check that a schedule does what
   was meant. Right-click for **Run Now**, **Edit Schedule...**, **Disable** /
@@ -238,7 +241,7 @@ That manifest is the audit trail.
   the user's own schedules; **Show All Users' Schedules** lists everyone's
   (marked with the owner, read-only).
 
-The Clinical Jobs and Clinical Job Schedules views appear only when the server
+The Clinical Jobs view appears only when the server
 also runs SAS Clinical Job Management.
 
 ## When something is refused

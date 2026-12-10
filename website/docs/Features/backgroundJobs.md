@@ -12,7 +12,7 @@ Use a background job for a long-running program that you don't need to watch, su
 
 :::info Requirements
 
-With SAS Viya, background jobs need a server that runs the SAS Job Execution service. If the server lacks the service, the command and the **Background Jobs** view don't appear.
+With SAS Viya, background jobs need a server that runs the SAS Job Execution service. If the server lacks the service, the command and the **Jobs** view don't appear.
 
 With SAS 9.4 and local SAS, background jobs work with every connection type: local SAS (`stdio`), SAS over SSH on UNIX, Linux and Windows (`ssh`), and SAS on Windows through COM or IOM (`com`, `iom`). Saving, running and scheduling SAS jobs need SAS Viya.
 
@@ -22,7 +22,7 @@ With SAS 9.4 and local SAS, background jobs work with every connection type: loc
 
 1. Open a SAS program in the editor. To submit only part of it, select the code.
 2. Click the arrow next to the ![running person](../../../icons/light/submitSASCode.svg#gh-light-mode-only)![running person](../../../icons/dark/submitSASCode.svg#gh-dark-mode-only) icon in the upper right corner of the editor and select **Submit as Background Job**. You can also right-click in the editor, or run **SAS: Submit as Background Job** from the Command Palette.
-3. A message confirms that the job is running. Click **Show Background Jobs** to see it in the **Background Jobs** view.
+3. A message confirms that the job is running. Click **Show Background Jobs** to see it under **Background Jobs** in the **Jobs** view.
 
 When the job ends, a message says how it ended, with buttons to open the log and the results. You get this message for jobs you submitted in the current Positron window.
 
@@ -72,9 +72,11 @@ A background job runs in a separate SAS session, not in the session of the SAS c
 
 With SAS 9.4 and local SAS, a background job also produces an HTML report; see [Background jobs without SAS Viya](#background-jobs-without-sas-viya).
 
-## The Background Jobs view
+## The Jobs view
 
-The **Background Jobs** view in the **SAS** view container lists the background jobs you submitted from Positron with the active connection profile, newest first, with their state, run time, and start time. Hover over a job to see its details, such as the compute context it ran in and, for a failed job, the error.
+The **Jobs** view in the **SAS** view container groups your jobs in up to three lists: **Background Jobs**, **SAS Jobs** and **Schedules**. Click a group to open or close its list. The buttons of a list, such as **Refresh** or **New Schedule...**, are on its group row: hover over the row, or right-click it. **Refresh** in the view's title bar reloads every list, and **Choose Compute Context for Background Jobs...** is in its **...** menu. **SAS Jobs** and **Schedules** need SAS Viya services, so they show only when the server has them. With a SAS 9.4 or local SAS profile, which has background jobs only, the view lists them without a group.
+
+**Background Jobs** lists the background jobs you submitted from Positron with the active connection profile, newest first, with their state, run time, and start time. Hover over a job to see its details, such as the compute context it ran in and, for a failed job, the error.
 
 A job whose program wrote a SAS warning, such as an unresolved macro reference, shows as **Completed with warnings**. A SAS error makes the job **Failed**.
 
@@ -114,9 +116,9 @@ A message confirms where the SAS job was saved. Click **Run Now** to run it.
 
 A SAS job is the whole program, even when part of it is selected. Like any SAS job, it can also be run from the SAS Job Execution web application and scheduled in SAS Environment Manager.
 
-## The SAS Jobs view
+## SAS Jobs
 
-The **SAS Jobs** view, below **Background Jobs**, lists your SAS jobs on the SAS Viya server, most recently changed first:
+**SAS Jobs**, the second group of the **Jobs** view, lists your SAS jobs on the SAS Viya server, most recently changed first:
 
 - the SAS jobs you saved with **Save as SAS Job...**,
 - the SAS jobs you made in SAS Studio or elsewhere, and
@@ -131,7 +133,7 @@ Hover over a SAS job to see its folder, its description, and its parameters with
 - **Copy URI**: copy the URI of the SAS job, such as `/jobDefinitions/definitions/…`.
 - **Delete SAS Job**: delete the SAS job from SAS Content. Background jobs already run from it, with their logs and listings, are kept. Schedules that run it stop working, so delete them too. You can select several SAS jobs and delete them together.
 
-A run is an ordinary background job: it shows in the **Background Jobs** view, and a message tells you when it ends.
+A run is an ordinary background job: it shows under **Background Jobs** in the **Jobs** view, and a message tells you when it ends.
 
 Each parameter reaches the program as a macro variable. A parameter left empty is passed as an empty value, so `&name` still resolves. A SAS job that names its own compute context, as SAS jobs made in SAS Studio usually do, runs in that context; other SAS jobs run in the context set by `SAS.backgroundJobs.computeContext`.
 
@@ -139,7 +141,7 @@ Each parameter reaches the program as a macro variable. A parameter left empty i
 
 A schedule runs a SAS job at set times, with set parameter values, on the SAS Viya server. Positron does not need to be running.
 
-1. In the **SAS Jobs** view, right-click a SAS job and select **Schedule...**. You can also click **New Schedule...** (the plus sign) in the title bar of the **SAS Job Schedules** view and choose the SAS job.
+1. Under **SAS Jobs** in the **Jobs** view, right-click a SAS job and select **Schedule...**. You can also click **New Schedule...** (the plus sign) on the **Schedules** group row and choose the SAS job.
 2. Enter a value for each parameter, starting from its default. Every run uses these values.
 3. Enter a name for the schedule.
 4. Choose when it runs, and answer the questions for that choice:
@@ -152,11 +154,11 @@ A schedule runs a SAS job at set times, with set parameter values, on the SAS Vi
 
 Times are in the time zone of your computer, which the schedule keeps. A message confirms the schedule and says when it runs next. A time that has already passed can't be scheduled.
 
-Each run is an ordinary background job: it shows in the **Background Jobs** view, with its log and listing. A SAS job that names its own compute context runs in it; others run in the context set by `SAS.backgroundJobs.computeContext` when you create the schedule.
+Each run is an ordinary background job: it shows under **Background Jobs** in the **Jobs** view, with its log and listing. A SAS job that names its own compute context runs in it; others run in the context set by `SAS.backgroundJobs.computeContext` when you create the schedule.
 
-## The SAS Job Schedules view
+## Schedules
 
-The **SAS Job Schedules** view, below **SAS Jobs**, lists the schedules you created in Positron, most recently changed first, with when each runs, such as _Weekdays at 06:30_. A disabled schedule is marked **disabled**. Hover over a schedule to see its SAS job, the parameter values it passes, its time zone, its next runs, and when it last ran and whether that run started.
+**Schedules**, the third group of the **Jobs** view, lists the schedules you created in Positron, most recently changed first, with when each runs, such as _Weekdays at 06:30_. A disabled schedule is marked **disabled**. Hover over a schedule to see its SAS job, the parameter values it passes, its time zone, its next runs, and when it last ran and whether that run started.
 
 Right-click a schedule for these actions:
 
@@ -167,7 +169,7 @@ Right-click a schedule for these actions:
 
 :::info note
 
-The schedules are in the SAS Viya Scheduler, which also runs schedules made in SAS Environment Manager. The **SAS Job Schedules** view lists only the schedules created in Positron.
+The schedules are in the SAS Viya Scheduler, which also runs schedules made in SAS Environment Manager. **Schedules** lists only the schedules created in Positron.
 
 :::
 
@@ -179,7 +181,7 @@ When you submit a whole program, the extension stores it as a SAS job in a **Pos
 
 A SAS job isn't a file. SAS Content holds it as a job definition, in the folder it was saved in, such as **My Folder** > **Positron Jobs**. The **SAS Content** view in the SAS sidebar lists files and folders only, so you see the **Positron Jobs** folder there, but not the SAS jobs in it. To find a SAS job:
 
-- In Positron, open the **SAS Jobs** view. It lists every SAS job you can see, wherever it is saved. Hover over one to see its folder.
+- In Positron, open **SAS Jobs** in the **Jobs** view. It lists every SAS job you can see, wherever it is saved. Hover over one to see its folder.
 - In SAS Environment Manager, open the folder under **Content**. SAS jobs appear there as job definitions.
 
 To delete a SAS job, use SAS Environment Manager or another SAS web application that shows SAS Content.
@@ -190,7 +192,7 @@ The server deletes a finished background job, with its log and listing, after th
 
 ## Background jobs without SAS Viya
 
-With a SAS 9.4 or local SAS profile, the extension runs each background job as a SAS session of its own, on the machine where the profile's SAS runs. You submit, open and cancel jobs the same way as with SAS Viya, in the same **Background Jobs** view.
+With a SAS 9.4 or local SAS profile, the extension runs each background job as a SAS session of its own, on the machine where the profile's SAS runs. You submit, open and cancel jobs the same way as with SAS Viya, in the same **Jobs** view, which then lists the background jobs without a group.
 
 | Connection type                        | How the job runs                                                                                                                                                                                                        |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -206,7 +208,7 @@ Compared with SAS Viya:
 - **Results include HTML.** **Open Results** opens the job's ODS HTML5 report in the **Viewer**, as the console shows it, when the program wrote one, and the listing otherwise. Both are in the job's expanded list.
 - **The SAS exit code gives the state.** A job that ended with warnings is **Completed with warnings**, and one that ended with errors is **Failed**, as SAS reports them in batch mode. A job whose SAS process was stopped outside Positron, for example by a restart of the machine, shows as **Failed** with a note that it ended without an exit code.
 - **Cancel stops SAS.** In batch mode, SAS gets a signal to end, and is stopped after 10 seconds if it hasn't. On Windows, the runner cancels the run in its SAS session and then ends the session.
-- **There are no SAS jobs or schedules.** **Save as SAS Job...**, the **SAS Jobs** view and schedules need SAS Viya.
+- **There are no SAS jobs or schedules.** **Save as SAS Job...**, SAS jobs and schedules need SAS Viya, so the **Jobs** view lists the background jobs without a group.
 - **Old jobs are removed.** When Positron first lists the jobs of a profile, it deletes the folders of jobs that ended longer ago than `SAS.backgroundJobs.keepResultsFor`.
 
 With an IOM profile, or SSH to Windows with `"windowsProtocol": "iom"`, the job needs your SAS password. The password the SAS console stored for the profile is used, or you are asked for it. It is passed to the job in a file in the job's folder, which the job deletes once it has read it.
@@ -219,7 +221,7 @@ Background jobs on Windows haven't been tested against SAS 9.4 yet. Windows must
 
 ## Settings
 
-| Setting                             | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SAS.backgroundJobs.computeContext` | The SAS Viya compute context that background jobs run in. When empty, background jobs use the `context` of the active connection profile, or `SAS Job Execution compute context`, the same as runs in the console. The compute context button of a SAS Viya console sets the profile's `context`. If the context is not found on the server, you are asked to choose one. You can also choose one with **SAS: Choose Compute Context for Background Jobs...** in the Command Palette or in the **...** menu of the **Background Jobs** view. |
-| `SAS.backgroundJobs.keepResultsFor` | How long the server keeps a finished background job, as an ISO-8601 duration, such as `P7D` (seven days, the default) or `PT12H` (twelve hours). When it expires, the server deletes the job together with its log and listing. Without SAS Viya, the extension deletes job folders that ended longer ago, in whole days.                                                                                                                                                                                                                    |
+| Setting                             | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SAS.backgroundJobs.computeContext` | The SAS Viya compute context that background jobs run in. When empty, background jobs use the `context` of the active connection profile, or `SAS Job Execution compute context`, the same as runs in the console. The compute context button of a SAS Viya console sets the profile's `context`. If the context is not found on the server, you are asked to choose one. You can also choose one with **SAS: Choose Compute Context for Background Jobs...** in the Command Palette or in the **...** menu of the **Jobs** view. |
+| `SAS.backgroundJobs.keepResultsFor` | How long the server keeps a finished background job, as an ISO-8601 duration, such as `P7D` (seven days, the default) or `PT12H` (twelve hours). When it expires, the server deletes the job together with its log and listing. Without SAS Viya, the extension deletes job folders that ended longer ago, in whole days.                                                                                                                                                                                                         |

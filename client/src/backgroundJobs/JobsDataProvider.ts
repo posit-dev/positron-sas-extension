@@ -14,15 +14,14 @@ import {
   TreeDataProvider,
   TreeItem,
   TreeItemCollapsibleState,
-  TreeView,
   l10n,
   window,
 } from "vscode";
 
-import { bindUserDescription } from "../components/effectiveUserView";
+import type { TreeHost } from "../components/groupedTree";
 import { JobNotFoundError } from "./JobsModel";
 import type { JobsBackend } from "./backend";
-import { JOBS_PAGE_LIMIT, JOBS_VIEW_ID, REFRESH_INTERVAL_MS } from "./const";
+import { JOBS_PAGE_LIMIT, REFRESH_INTERVAL_MS } from "./const";
 import {
   BackgroundJobMessages,
   backgroundJobErrorMessage,
@@ -55,7 +54,6 @@ const OUTCOME_COLOR: Record<string, string | undefined> = {
 export class JobsDataProvider implements TreeDataProvider<JobNode>, Disposable {
   private readonly changed = new EventEmitter<JobNode | undefined>();
   readonly onDidChangeTreeData = this.changed.event;
-  readonly treeView: TreeView<JobNode>;
   private jobs: ExecutionJob[] = [];
   private hasMore = false;
   private loaded = false;
@@ -67,19 +65,15 @@ export class JobsDataProvider implements TreeDataProvider<JobNode>, Disposable {
   constructor(
     private readonly model: JobsBackend,
     private readonly log: (message: string) => void,
+    /** The Jobs view this list is shown in. */
+    private readonly host: TreeHost<JobNode>,
     /** Called when a job this view was watching reaches an end state. */
     private readonly onFinished: (job: ExecutionJob) => void = () => {},
   ) {
-    this.treeView = window.createTreeView(JOBS_VIEW_ID, {
-      treeDataProvider: this,
-      showCollapseAll: true,
-      canSelectMany: true,
-    });
     this.disposables.push(
-      this.treeView,
-      bindUserDescription(this.treeView),
+      host.attach(this),
       this.changed,
-      this.treeView.onDidChangeVisibility(() => this.updateTimer()),
+      host.onDidChangeVisibility(() => this.updateTimer()),
     );
   }
 
@@ -117,7 +111,7 @@ export class JobsDataProvider implements TreeDataProvider<JobNode>, Disposable {
   async reveal(id: string): Promise<void> {
     const job = this.find(id);
     if (job) {
-      await this.treeView.reveal(
+      await this.host.reveal(
         { kind: "job", job },
         { select: true, focus: true },
       );
@@ -271,7 +265,7 @@ export class JobsDataProvider implements TreeDataProvider<JobNode>, Disposable {
   /** Poll the jobs that have not ended, while the view is visible. */
   private updateTimer(): void {
     const active = this.jobs.some((j) => !isTerminal(j.state));
-    const want = active && this.treeView.visible;
+    const want = active && this.host.visible;
     if (want && !this.timer) {
       this.timer = setInterval(
         () => void this.pollActive(),

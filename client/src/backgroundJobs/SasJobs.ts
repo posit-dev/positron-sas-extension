@@ -15,6 +15,7 @@ import {
   window,
 } from "vscode";
 
+import type { TreeHost } from "../components/groupedTree";
 import { getActiveViyaEndpoint } from "../viya/endpoint";
 import { JobsModel, PreconditionFailedError } from "./JobsModel";
 import {
@@ -55,6 +56,8 @@ export interface SasJobsHost {
   state: Pick<Memento, "get" | "update">;
   /** Whether the server runs the Job Definitions service. */
   definitionsAvailable(): boolean;
+  /** The group of the Jobs view that lists the SAS jobs. */
+  view: TreeHost<SasJobNode>;
   /** Show a run that just started in the Background Jobs view, and follow it. */
   track(job: ExecutionJob): Promise<void>;
 }
@@ -69,7 +72,7 @@ export class SasJobs implements Disposable {
   private readonly disposables: Disposable[];
 
   constructor(private readonly host: SasJobsHost) {
-    this.provider = new SasJobsDataProvider(host.model, host.log);
+    this.provider = new SasJobsDataProvider(host.model, host.log, host.view);
     const onDefinition =
       (action: (definition: JobDefinition) => unknown) =>
       (node?: SasJobNode) =>

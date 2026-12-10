@@ -6,6 +6,7 @@
 // that runs it. Each run is an ordinary background job in Background Jobs.
 import { Disposable, QuickPickItem, commands, env, l10n, window } from "vscode";
 
+import type { TreeHost } from "../components/groupedTree";
 import { getActiveViyaEndpoint } from "../viya/endpoint";
 import type { JobsModel } from "./JobsModel";
 import { promptParameterValues } from "./SasJobs";
@@ -41,6 +42,8 @@ export interface SchedulesHost {
   language: string;
   log: (message: string) => void;
   track(job: ExecutionJob): Promise<void>;
+  /** The group of the Jobs view that lists the schedules. */
+  view: TreeHost<ScheduleNode>;
 }
 
 export class ScheduleCommands implements Disposable {
@@ -48,7 +51,11 @@ export class ScheduleCommands implements Disposable {
   private readonly disposables: Disposable[];
 
   constructor(private readonly host: SchedulesHost) {
-    this.provider = new SchedulesDataProvider(host.schedules, host.log);
+    this.provider = new SchedulesDataProvider(
+      host.schedules,
+      host.log,
+      host.view,
+    );
     const onSchedule =
       (action: (schedule: SchedulerJob) => unknown) => (node?: ScheduleNode) =>
         node?.kind === "schedule" ? action(node.schedule) : undefined;

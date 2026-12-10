@@ -15,10 +15,9 @@ The [SAS Clinical Acceleration demo video](../videos.mdx#clinical-acceleration) 
 - **Clinical Repository**: the shared store. Files open read-only.
 - **Clinical Repository Search** (collapsed at first): the items your last repository search found.
 - **Clinical Workspace**: your own area on the server. Files open for editing, and saving a file saves it to your workspace.
-- **Clinical Jobs**: your clinical job runs and what each run used and wrote.
-- **Clinical Job Schedules**: your schedules that run clinical jobs at set times.
+- **Clinical Jobs**: two groups. **Runs** lists your clinical job runs and what each run used and wrote, and **Schedules** your schedules that run clinical jobs at set times. Click a group to open or close it.
 
-**Clinical Jobs** and **Clinical Job Schedules** appear when the server also runs SAS Clinical Job Management.
+**Clinical Jobs** appears when the server also runs SAS Clinical Job Management.
 - **Clinical Repository Properties** (collapsed at first): the details of the item you select in the **Clinical Repository** view.
 - **Clinical Version History** (collapsed at first): the versions of the file you select in the **Clinical Repository** view.
 
@@ -308,7 +307,7 @@ Jobs in the **Clinical Repository** view open read-only. To change one, copy it 
 
 ### The Clinical Jobs view
 
-The **Clinical Jobs** view lists your runs, newest first, with their state. Runs other than a normal run are marked with their kind: **Test**, **Run and populate** (with or without relative paths), or **Scheduled**. Runs that have not ended update on their own while the view is visible. Click **Load more...** at the end of the list for older runs.
+The **Clinical Jobs** view has two groups, **Runs** and **Schedules**. The buttons of each group, such as **Refresh**, are on its group row: hover over the row, or right-click it. **Refresh** in the view's title bar reloads both. **Runs** lists your runs, newest first, with their state. Runs other than a normal run are marked with their kind: **Test**, **Run and populate** (with or without relative paths), or **Scheduled**. Runs that have not ended update on their own while the view is visible. Click **Load more...** at the end of the list for older runs.
 
 Expand a run to see its manifest:
 
@@ -330,7 +329,7 @@ Right-click a run for more actions:
 - **Copy Run ID**: copy the ID of the run, for example for an administrator.
 - **Remove from List**: hide the run in Positron. You can select several runs and remove them together.
 
-To hide every finished run, click **Clear Finished Runs** in the title bar of the view. Runs that are still going stay in the list. Hidden runs are hidden only in Positron, for your user on that server: the run history on the server, with its manifests, stays as it is. To see hidden runs again, click **Show Hidden Runs** in the title bar; they are marked as hidden, and **Restore to List** brings one back. **Restore All Hidden Runs** is in the **...** menu of the view.
+To hide every finished run, click **Clear Finished Runs** on the **Runs** group row. Runs that are still going stay in the list. Hidden runs are hidden only in Positron, for your user on that server: the run history on the server, with its manifests, stays as it is. To see hidden runs again, click **Show Hidden Runs** on the **Runs** group row; they are marked as hidden, and **Restore to List** brings one back. **Restore All Hidden Runs** is in the menu that opens when you right-click the **Runs** group row.
 
 ![The Clinical Jobs view. The newest run, test.cjob, Completed successful, is expanded and shows Programs 1, Inputs 2, Outputs 3, Logs 1, and Results 1. Older runs follow, such as a Run and populate run with relative paths and a Test run of test2.cjob, all completed successfully, and a failed run of probe.cjob.](/images/clinical/ca-jobs-view.png)
 
@@ -346,7 +345,7 @@ A run of a repository job checks its outputs in to the repository. If an output 
 
 A schedule runs a job at set times, with set parameter values, under your user. To create one:
 
-1. Right-click a `.cjob` file in the **Clinical Workspace** or **Clinical Repository** view and select **New Schedule...**. You can also click **Schedule...** in the clinical job editor, or **New Schedule** (the plus sign) in the title bar of the **Clinical Job Schedules** view and pick the job.
+1. Right-click a `.cjob` file in the **Clinical Workspace** or **Clinical Repository** view and select **New Schedule...**. You can also click **Schedule...** in the clinical job editor, or **New Schedule** (the plus sign) on the **Schedules** group row of the **Clinical Jobs** view and pick the job.
 2. Enter a name for the schedule.
 3. Select when the job runs, and answer the questions for that choice:
    - **Once** or **On several dates**: the dates and the time of day.
@@ -361,11 +360,11 @@ A schedule runs a job at set times, with set parameter values, under your user. 
 
 *Scheduling a job starts with the name of the schedule.*
 
-A notification shows the next run. The **Clinical Job Schedules** view lists your schedules with when they run. Expand a schedule to see its job, its parameter values, and its next runs, as the server calculates them.
+A notification shows the next run. **Schedules** in the **Clinical Jobs** view lists your schedules with when they run. Expand a schedule to see its job, its parameter values, and its next runs, as the server calculates them.
 
 Right-click a schedule for more actions:
 
-- **Run Now**: run the job now with the parameter values of the schedule. The run appears in the **Clinical Jobs** view.
+- **Run Now**: run the job now with the parameter values of the schedule. The run appears under **Runs** in the **Clinical Jobs** view.
 - **Edit Schedule...**: change the name, the times, the time zone, or the parameter values. The questions start with the current values.
 - **Disable Schedule** and **Enable Schedule**: stop and resume the runs without deleting the schedule.
 - **Delete Schedule...**: delete the schedule. The job itself is kept.
@@ -373,7 +372,7 @@ Right-click a schedule for more actions:
 
 A schedule whose job was deleted, or that you can no longer read, is marked with a warning.
 
-The view lists the schedules that run as you. To see the schedules of all users that the server shows you, click **Show All Users' Schedules** in the title bar. Other users' schedules are marked with their owner, and you can only copy their ID. Click **Show My Schedules** to go back.
+The view lists the schedules that run as you. To see the schedules of all users that the server shows you, click **Show All Users' Schedules** on the **Schedules** group row, which then says **All users**. Other users' schedules are marked with their owner, and you can only copy their ID. Click **Show My Schedules** to go back.
 
 ### The manifest report
 
@@ -381,7 +380,7 @@ The manifest report shows the manifest of a run as one page, for review or for a
 
 To show the report, do one of the following:
 
-- Click **Show Manifest Report** on a run in the **Clinical Jobs** view.
+- Click **Show Manifest Report** on a run under **Runs** in the **Clinical Jobs** view.
 - Click **Show Manifest** in the notification at the end of a run.
 - Right-click a `.cmnf` file in the **Clinical Workspace** or **Clinical Repository** view and select **Show Manifest Report**.
 

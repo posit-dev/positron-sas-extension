@@ -13,13 +13,13 @@ import {
   TreeDataProvider,
   TreeItem,
   TreeItemCollapsibleState,
-  TreeView,
   commands,
   l10n,
   window,
 } from "vscode";
 
-import { JOBS_VIEW_ID, SHOW_HIDDEN_RUNS_KEY } from "../const";
+import type { TreeHost } from "../../components/groupedTree";
+import { SHOW_HIDDEN_RUNS_KEY } from "../const";
 import type { JobsModel } from "./JobsModel";
 import type { HiddenRuns } from "./hiddenRuns";
 import { type JobNode, describeValue, manifestNodes } from "./manifestTree";
@@ -56,7 +56,6 @@ function runKindLabel(context: string | undefined): string {
 export class JobsDataProvider implements TreeDataProvider<JobNode>, Disposable {
   private readonly changed = new EventEmitter<JobNode | undefined>();
   readonly onDidChangeTreeData = this.changed.event;
-  private readonly treeView: TreeView<JobNode>;
   private runs: JobNode[] = [];
   private hasMore = false;
   private loaded = false;
@@ -70,15 +69,12 @@ export class JobsDataProvider implements TreeDataProvider<JobNode>, Disposable {
     private readonly model: JobsModel,
     private readonly log: (message: string) => void,
     private readonly hidden: HiddenRuns,
+    /** The Clinical Jobs view this list is shown in. */
+    private readonly host: TreeHost<JobNode>,
   ) {
-    this.treeView = window.createTreeView(JOBS_VIEW_ID, {
-      treeDataProvider: this,
-      showCollapseAll: true,
-      canSelectMany: true,
-    });
     this.disposables.push(
-      this.treeView,
-      this.treeView.onDidChangeVisibility(() => this.updateTimer()),
+      host.attach(this),
+      host.onDidChangeVisibility(() => this.updateTimer()),
     );
   }
 
@@ -126,7 +122,7 @@ export class JobsDataProvider implements TreeDataProvider<JobNode>, Disposable {
       (n) => n.kind === "run" && n.submission.id === submission.id,
     );
     if (node) {
-      await this.treeView.reveal(node, { select: true, focus: true });
+      await this.host.reveal(node, { select: true, focus: true });
     }
   }
 
@@ -445,7 +441,7 @@ export class JobsDataProvider implements TreeDataProvider<JobNode>, Disposable {
     const active = this.runs.some(
       (n) => n.kind === "run" && !isTerminal(n.submission.state),
     );
-    const want = active && this.treeView.visible;
+    const want = active && this.host.visible;
     if (want && !this.timer) {
       this.timer = setInterval(() => this.pollActive(), REFRESH_INTERVAL_MS);
     } else if (!want && this.timer) {

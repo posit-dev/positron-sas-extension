@@ -20,6 +20,8 @@ import {
   workspace,
 } from "vscode";
 
+import { bindUserDescription } from "../components/effectiveUserView";
+import { GroupedTreeView } from "../components/groupedTree";
 import {
   isSaveNextToProgramEnabled,
   saveProgramOutput,
@@ -36,7 +38,9 @@ import {
   StudioServiceMissingError,
 } from "./JobsModel";
 import { SasJobs } from "./SasJobs";
+import type { SasJobNode } from "./SasJobsDataProvider";
 import { ScheduleCommands } from "./ScheduleCommands";
+import type { ScheduleNode } from "./SchedulesDataProvider";
 import { SchedulesModel } from "./SchedulesModel";
 import { ActiveJobsBackend, type JobsBackend } from "./backend";
 import {
@@ -90,6 +94,8 @@ export class BackgroundJobs implements Disposable {
   private readonly contexts: ComputeContextResolver;
   private readonly documents: JobLogDocuments;
   private readonly results: JobResults;
+  /** The Jobs view: background jobs, SAS jobs and schedules as groups. */
+  private readonly jobsView: GroupedTreeView;
   private readonly provider: JobsDataProvider;
   private readonly sasJobs: SasJobs;
   private readonly scheduleCommands: ScheduleCommands;
@@ -148,10 +154,42 @@ export class BackgroundJobs implements Disposable {
     this.contexts = new ComputeContextResolver(this.model, log);
     this.documents = new JobLogDocuments();
     this.results = new JobResults(this.active, this.documents, log);
-    this.provider = new JobsDataProvider(this.active, log, (job) =>
-      this.finished(job),
+    this.jobsView = new GroupedTreeView(JOBS_VIEW_ID, {
+      canSelectMany: true,
+      showCollapseAll: true,
+    });
+    // Background jobs work with every connection type; SAS jobs and schedules
+    // need SAS Viya services, so their groups show only when the server has
+    // them. With background jobs alone, the view lists them without a group.
+    const backgroundGroup = this.jobsView.addSection<JobNode>({
+      id: "background",
+      label: BackgroundJobMessages.GroupBackgroundJobs,
+      icon: "run-all",
+      expanded: true,
+      isAvailable: () => true,
+    });
+    const sasJobsGroup = this.jobsView.addSection<SasJobNode>({
+      id: "sasJobs",
+      label: BackgroundJobMessages.GroupSasJobs,
+      icon: "file-code",
+      isAvailable: () => this.definitionsAvailability?.isAvailable ?? false,
+    });
+    const schedulesGroup = this.jobsView.addSection<ScheduleNode>({
+      id: "schedules",
+      label: BackgroundJobMessages.GroupSchedules,
+      icon: "calendar",
+      isAvailable: () =>
+        (this.definitionsAvailability?.isAvailable ?? false) &&
+        (this.schedulingAvailability?.isAvailable ?? false),
+    });
+    this.provider = new JobsDataProvider(
+      this.active,
+      log,
+      backgroundGroup,
+      (job) => this.finished(job),
     );
     this.sasJobs = new SasJobs({
+      view: sasJobsGroup,
       model: this.model,
       contexts: this.contexts,
       documents: this.documents,
@@ -161,6 +199,7 @@ export class BackgroundJobs implements Disposable {
       track: (job) => this.track(job),
     });
     this.scheduleCommands = new ScheduleCommands({
+      view: schedulesGroup,
       jobs: this.model,
       schedules: schedulesModel,
       contexts: this.contexts,
@@ -186,7 +225,12 @@ export class BackgroundJobs implements Disposable {
         probeService(`${endpoint}${JOB_EXECUTION_ROOT}`, API_MEDIA_TYPE, token),
     });
     this.definitionsAvailability = new ServiceAvailability(
-      (available) => available && this.sasJobs.refresh(),
+      (available) => {
+        this.jobsView.refreshGroups();
+        if (available) {
+          this.sasJobs.refresh();
+        }
+      },
       log,
       {
         label: "SAS Job Definitions",
@@ -200,7 +244,12 @@ export class BackgroundJobs implements Disposable {
       },
     );
     this.schedulingAvailability = new ServiceAvailability(
-      (available) => available && this.scheduleCommands.refresh(),
+      (available) => {
+        this.jobsView.refreshGroups();
+        if (available) {
+          this.scheduleCommands.refresh();
+        }
+      },
       log,
       {
         label: "SAS Scheduler",
@@ -220,6 +269,8 @@ export class BackgroundJobs implements Disposable {
       this.documents,
       this.results,
       this.provider,
+      bindUserDescription(this.jobsView.treeView),
+      this.jobsView,
       this.sasJobs,
       this.scheduleCommands,
       this.jobsAvailability,
@@ -287,6 +338,12 @@ export class BackgroundJobs implements Disposable {
       commands.registerCommand("SAS.backgroundJobs.refresh", () =>
         this.provider.refresh(),
       ),
+      // The Jobs view's own Refresh: every list in it.
+      commands.registerCommand("SAS.jobs.refresh", () => {
+        this.provider.refresh();
+        this.sasJobs.refresh();
+        this.scheduleCommands.refresh();
+      }),
       commands.registerCommand("SAS.backgroundJobs.loadMore", () =>
         this.provider.loadMore(),
       ),

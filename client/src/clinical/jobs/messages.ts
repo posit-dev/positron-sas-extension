@@ -132,6 +132,9 @@ export const JobMessages = {
   ScheduleDisabled: l10n.t("disabled"),
   ScheduleOwner: l10n.t("by {owner}"),
   AllUsers: l10n.t("All users"),
+  // Groups of the Clinical Jobs view.
+  GroupRuns: l10n.t("Runs"),
+  GroupSchedules: l10n.t("Schedules"),
   ScheduleJobMissing: l10n.t(
     "The job of this schedule no longer exists, or you may not read it.",
   ),

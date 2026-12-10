@@ -6,6 +6,10 @@ import type { TriggerWords, Weekday } from "./schedules";
 import type { SasError } from "./types";
 
 export const BackgroundJobMessages = {
+  // Groups of the Jobs view.
+  GroupBackgroundJobs: l10n.t("Background Jobs"),
+  GroupSasJobs: l10n.t("SAS Jobs"),
+  GroupSchedules: l10n.t("Schedules"),
   Submitting: l10n.t("Submitting {name} as a background job..."),
   Submitted: l10n.t(
     "{name} is running as a background job. It keeps running if you close Positron.",
