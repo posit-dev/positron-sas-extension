@@ -54,6 +54,8 @@ export interface ServiceProbe {
   derived?: {
     contextKey: string;
     isSet: (accessToken?: string) => boolean;
+    /** Called with the key's new value, for code that can't read context keys. */
+    onChange?: (value: boolean) => void;
   };
 }
 
@@ -147,11 +149,13 @@ export class ServiceAvailability implements Disposable {
       available,
     );
     if (this.service.derived) {
+      const value = available && this.service.derived.isSet(token);
       await commands.executeCommand(
         "setContext",
         this.service.derived.contextKey,
-        available && this.service.derived.isSet(token),
+        value,
       );
+      this.service.derived.onChange?.(value);
     }
     if (available !== this.available) {
       this.available = available;

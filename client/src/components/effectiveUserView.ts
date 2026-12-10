@@ -90,6 +90,8 @@ export function bindUserDescription(
   pick: (
     users: ProfileUsers | undefined,
   ) => string | undefined = effectiveUserName,
+  /** Other events that change what `pick` returns. */
+  refreshOn: Array<(listener: () => void) => { dispose(): unknown }> = [],
 ): Disposable {
   const update = () => {
     view.description = pick(userStore.get(profileConfig.getActiveProfile()));
@@ -97,6 +99,7 @@ export function bindUserDescription(
   update();
   return Disposable.from(
     userStore.onDidChange(update),
+    ...refreshOn.map((event) => event(update)),
     // Another profile is active: its user may already be known.
     workspace.onDidChangeConfiguration((event) => {
       if (event.affectsConfiguration("SAS.connectionProfiles")) {
