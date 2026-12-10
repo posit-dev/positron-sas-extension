@@ -16,7 +16,10 @@ import { userStore } from "../components/effectiveUser";
 import { refreshSignedInUser } from "../components/effectiveUserView";
 import { ConnectionType } from "../components/profile";
 import {
-  identityProviderLogoutUrls,
+  discoveryUrls,
+  identityProviderLinks,
+  keycloakLogoutUrl,
+  logoutFromDiscovery,
   logoutUrl,
   postLogoutReturnUri,
   redirectAccepted,
@@ -61,7 +64,7 @@ export async function switchUser(): Promise<void> {
     () => findIdentityProviderLogouts(profile.endpoint),
   );
   // With the logout page's redirect, the browser returns to Positron by
-  // itself and the sign-in goes on without a click. Keycloak has to list
+  // itself and the sign-in goes on without a click. The provider has to list
   // Positron's address for that; otherwise the user comes back on their own.
   const callback =
     idpLogouts.length === 1
@@ -109,7 +112,7 @@ export async function switchUser(): Promise<void> {
   // SASLogon keeps its own browser session, which would sign the same user
   // straight back in. Ending it brings back the login page.
   await env.openExternal(Uri.parse(logoutUrl(profile.endpoint)));
-  // An identity provider (Keycloak) has a browser session of its own, which
+  // An identity provider has a browser session of its own, which
   // would sign the same user back in when its button is clicked.
   for (const url of idpLogouts) {
     await env.openExternal(
@@ -180,6 +183,7 @@ async function findIdentityProviderLogouts(
   endpoint: string,
 ): Promise<string[]> {
   const log = getAuthLog();
+  let links: URL[];
   try {
     // SAS Logon answers the default Accept header of axios with JSON, which
     // lists no identity providers: ask for the page.
@@ -191,19 +195,59 @@ async function findIdentityProviderLogouts(
         headers: { Accept: "text/html" },
       },
     );
-    const urls = identityProviderLogoutUrls(String(page.data));
-    log.info(
-      urls.length > 0
-        ? `Identity provider logout pages found: ${urls.join(", ")}`
-        : "The SAS Logon login page links to no Keycloak identity provider",
-    );
-    return urls;
+    links = identityProviderLinks(String(page.data));
   } catch (error) {
     log.warn(
       `Could not read the SAS Logon login page: ${error instanceof Error ? error.message : String(error)}`,
     );
     return [];
   }
+  if (links.length === 0) {
+    log.info("The SAS Logon login page links to no OIDC identity provider");
+    return [];
+  }
+  const urls = (await Promise.all(links.map(logoutForProvider))).filter(
+    (url): url is string => !!url,
+  );
+  if (urls.length > 0) {
+    log.info(`Identity provider logout pages found: ${urls.join(", ")}`);
+  }
+  return [...new Set(urls)];
+}
+
+/**
+ * The logout page of the provider behind a sign-in link: the
+ * `end_session_endpoint` of its discovery document, or Keycloak's logout page
+ * when the document can't be read. The candidate addresses are asked at once,
+ * and the most likely one that answers wins.
+ */
+async function logoutForProvider(link: URL): Promise<string | undefined> {
+  const log = getAuthLog();
+  const answers = await Promise.all(
+    discoveryUrls(link).map(async (url) => {
+      try {
+        const response = await axios.get(url, {
+          timeout: 5000,
+          responseType: "json",
+          headers: { Accept: "application/json" },
+        });
+        return logoutFromDiscovery(response.data, link);
+      } catch {
+        return undefined;
+      }
+    }),
+  );
+  const discovered = answers.find((url) => !!url);
+  if (discovered) {
+    return discovered;
+  }
+  const keycloak = keycloakLogoutUrl(link);
+  if (!keycloak) {
+    log.info(
+      `The identity provider at ${link.host} names no logout page (end_session_endpoint) in its OpenID configuration. Sign out of it in the browser before switching users.`,
+    );
+  }
+  return keycloak;
 }
 
 /** How long the switch waits for the logout to be confirmed in the browser. */
@@ -250,8 +294,9 @@ function waitForLogoutReturn(
 
 /**
  * Whether the identity provider's logout page accepts a redirect to Positron.
- * It does when the client lists the address under "Valid post logout redirect
- * URIs". The answer is logged, so an administrator sees what to add.
+ * It does when the client lists the address as a post logout redirect URI (in
+ * Keycloak: "Valid post logout redirect URIs"). The answer is logged, so an
+ * administrator sees what to add.
  */
 async function postLogoutRedirectAccepted(
   logout: string,
@@ -277,7 +322,7 @@ async function postLogoutRedirectAccepted(
     log.info(
       accepted
         ? `The identity provider returns to ${callback} after the logout`
-        : `The identity provider does not accept ${callback} as a post logout redirect URI (HTTP ${response.status}). Add it under "Valid post logout redirect URIs" of the SAS Logon client to return to Positron automatically.`,
+        : `The identity provider does not accept ${callback} as a post logout redirect URI (HTTP ${response.status}). Register it as a post logout redirect URI of the client that SAS Logon uses (in Keycloak: "Valid post logout redirect URIs") to return to Positron automatically.`,
     );
     return accepted;
   } catch (error) {
