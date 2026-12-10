@@ -325,6 +325,9 @@
     ],
     "configuration": [
       {
+        "title": "%configuration.title.SAS.general%",
+        "order": 0,
+        "type": "object",
         "properties": {
           "SAS.connectionProfiles": {
             "order": 0,
@@ -496,6 +499,11 @@
                             "default": "",
                             "description": "%configuration.SAS.connectionProfiles.profiles.fileNavigationCustomRootPath%"
                           },
+                          "globalShortcuts": {
+                            "type": "object",
+                            "default": {},
+                            "description": "%configuration.SAS.connectionProfiles.profiles.globalShortcuts%"
+                          },
                           "fileNavigationRoot": {
                             "type": "string",
                             "default": "USER",
@@ -505,6 +513,18 @@
                               "USER",
                               "SYSTEM"
                             ]
+                          },
+                          "display": {
+                            "type": "object",
+                            "default": {},
+                            "description": "%configuration.SAS.connectionProfiles.profiles.display%",
+                            "properties": {
+                              "showHiddenItems": {
+                                "type": "boolean",
+                                "default": false,
+                                "description": "%configuration.SAS.connectionProfiles.profiles.display.showHiddenItems%"
+                              }
+                            }
                           }
                         }
                       }
@@ -722,6 +742,63 @@
               "type": "string"
             }
           },
+          "SAS.notebook.export.includeLog": {
+            "order": 10,
+            "type": "boolean",
+            "default": false,
+            "description": "%configuration.SAS.notebook.export.includeLog%"
+          },
+          "SAS.flowConversionMode": {
+            "order": 6,
+            "type": "string",
+            "default": "Swimlane",
+            "enum": [
+              "Swimlane",
+              "Node"
+            ],
+            "description": "%configuration.SAS.flowConversionMode%",
+            "enumDescriptions": [
+              "%configuration.SAS.flowConversionModeSwimlane%",
+              "%configuration.SAS.flowConversionModeNode%"
+            ]
+          }
+        }
+      },
+      {
+        "title": "%configuration.title.SAS.codeAndLog%",
+        "order": 1,
+        "type": "object",
+        "properties": {
+          "SAS.log.showOnExecutionStart": {
+            "order": 7,
+            "type": "boolean",
+            "default": true,
+            "description": "%configuration.SAS.log.showOnExecutionStart%"
+          },
+          "SAS.log.showOnExecutionFinish": {
+            "order": 8,
+            "type": "boolean",
+            "default": true,
+            "description": "%configuration.SAS.log.showOnExecutionFinish%"
+          },
+          "SAS.log.clearOnExecutionStart": {
+            "order": 9,
+            "type": "boolean",
+            "default": true,
+            "description": "%configuration.SAS.log.clearOnExecutionStart%"
+          },
+          "SAS.problems.log.enabled": {
+            "type": "boolean",
+            "default": true,
+            "description": "%configuration.SAS.problems.log.enabled%"
+          }
+        }
+      },
+      {
+        "title": "%configuration.title.SAS.results%",
+        "order": 2,
+        "type": "object",
+        "properties": {
           "SAS.results.sideBySide": {
             "order": 2,
             "type": "boolean",
@@ -795,116 +872,18 @@
               }
             }
           },
-          "SAS.problems.log.enabled": {
-            "type": "boolean",
-            "default": true,
-            "description": "%configuration.SAS.problems.log.enabled%"
-          },
-          "SAS.flowConversionMode": {
-            "order": 6,
-            "type": "string",
-            "default": "Swimlane",
-            "enum": [
-              "Swimlane",
-              "Node"
-            ],
-            "description": "%configuration.SAS.flowConversionMode%",
-            "enumDescriptions": [
-              "%configuration.SAS.flowConversionModeSwimlane%",
-              "%configuration.SAS.flowConversionModeNode%"
-            ]
-          },
-          "SAS.log.showOnExecutionStart": {
-            "order": 7,
-            "type": "boolean",
-            "default": true,
-            "description": "%configuration.SAS.log.showOnExecutionStart%"
-          },
-          "SAS.log.showOnExecutionFinish": {
-            "order": 8,
-            "type": "boolean",
-            "default": true,
-            "description": "%configuration.SAS.log.showOnExecutionFinish%"
-          },
-          "SAS.log.clearOnExecutionStart": {
-            "order": 9,
-            "type": "boolean",
-            "default": true,
-            "description": "%configuration.SAS.log.clearOnExecutionStart%"
-          },
-          "SAS.output.saveNextToProgram": {
-            "order": 10,
+          "SAS.notebook.cleanOutput": {
+            "order": 11,
             "type": "boolean",
             "default": false,
-            "markdownDescription": "%configuration.SAS.output.saveNextToProgram%"
-          },
-          "SAS.clinical.contextTemplates": {
-            "order": 10,
-            "type": "array",
-            "default": [],
-            "markdownDescription": "%configuration.SAS.clinical.contextTemplates%",
-            "items": {
-              "type": "object",
-              "required": [
-                "name",
-                "folders"
-              ],
-              "properties": {
-                "name": {
-                  "type": "string"
-                },
-                "description": {
-                  "type": "string"
-                },
-                "folders": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                }
-              }
-            }
-          },
-          "SAS.notebook.export.includeLog": {
-            "order": 10,
-            "type": "boolean",
-            "default": false,
-            "description": "%configuration.SAS.notebook.export.includeLog%"
-          },
-          "SAS.audit.logFile": {
-            "order": 11,
-            "type": "string",
-            "default": "",
-            "scope": "machine",
-            "markdownDescription": "%configuration.SAS.audit.logFile%"
-          },
-          "SAS.workbenchJobs.sasjobPath": {
-            "order": 11,
-            "type": "string",
-            "default": "sasjob",
-            "scope": "machine",
-            "markdownDescription": "%configuration.SAS.workbenchJobs.sasjobPath%"
-          },
-          "SAS.variablesPane.enabled": {
-            "order": 11,
-            "type": "boolean",
-            "default": true,
-            "markdownDescription": "%configuration.SAS.variablesPane.enabled%"
-          },
-          "SAS.dataExplorer.profileSampleThreshold": {
-            "order": 11,
-            "type": "number",
-            "default": 1000000,
-            "minimum": 0,
-            "markdownDescription": "%configuration.SAS.dataExplorer.profileSampleThreshold%"
-          },
-          "SAS.dataExplorer.profileSampleRows": {
-            "order": 11,
-            "type": "number",
-            "default": 100000,
-            "minimum": 1000,
-            "markdownDescription": "%configuration.SAS.dataExplorer.profileSampleRows%"
-          },
+            "description": "%configuration.SAS.notebook.cleanOutput%"
+          }
+        }
+      },
+      {
+        "title": "%configuration.title.SAS.positron%",
+        "order": 3,
+        "properties": {
           "SAS.console.logOutput": {
             "order": 11,
             "type": "array",
@@ -932,6 +911,26 @@
             ],
             "markdownDescription": "%configuration.SAS.console.logOutput%"
           },
+          "SAS.variablesPane.enabled": {
+            "order": 11,
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "%configuration.SAS.variablesPane.enabled%"
+          },
+          "SAS.dataExplorer.profileSampleThreshold": {
+            "order": 11,
+            "type": "number",
+            "default": 1000000,
+            "minimum": 0,
+            "markdownDescription": "%configuration.SAS.dataExplorer.profileSampleThreshold%"
+          },
+          "SAS.dataExplorer.profileSampleRows": {
+            "order": 11,
+            "type": "number",
+            "default": 100000,
+            "minimum": 1000,
+            "markdownDescription": "%configuration.SAS.dataExplorer.profileSampleRows%"
+          },
           "SAS.dataFiles.openWith": {
             "order": 11,
             "type": "string",
@@ -955,13 +954,25 @@
             },
             "scope": "machine",
             "markdownDescription": "%configuration.SAS.localSasPaths%"
-          },
+          }
+        }
+      },
+      {
+        "title": "%configuration.title.SAS.sessionsAndOutput%",
+        "order": 4,
+        "properties": {
           "SAS.session.keepAliveSeconds": {
             "order": 13,
             "type": "number",
             "default": 60,
             "minimum": 0,
             "markdownDescription": "%configuration.SAS.session.keepAliveSeconds%"
+          },
+          "SAS.output.saveNextToProgram": {
+            "order": 10,
+            "type": "boolean",
+            "default": false,
+            "markdownDescription": "%configuration.SAS.output.saveNextToProgram%"
           },
           "SAS.backgroundJobs.computeContext": {
             "order": 14,
@@ -977,6 +988,53 @@
             "patternErrorMessage": "%configuration.SAS.backgroundJobs.keepResultsFor.pattern%",
             "markdownDescription": "%configuration.SAS.backgroundJobs.keepResultsFor%"
           },
+          "SAS.workbenchJobs.sasjobPath": {
+            "order": 11,
+            "type": "string",
+            "default": "sasjob",
+            "scope": "machine",
+            "markdownDescription": "%configuration.SAS.workbenchJobs.sasjobPath%"
+          }
+        }
+      },
+      {
+        "title": "%configuration.title.SAS.clinicalAndLsaf%",
+        "order": 5,
+        "properties": {
+          "SAS.clinical.contextTemplates": {
+            "order": 10,
+            "type": "array",
+            "default": [],
+            "markdownDescription": "%configuration.SAS.clinical.contextTemplates%",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "folders"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "folders": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "SAS.audit.logFile": {
+            "order": 11,
+            "type": "string",
+            "default": "",
+            "scope": "machine",
+            "markdownDescription": "%configuration.SAS.audit.logFile%"
+          },
           "SAS.lsaf.url": {
             "order": 15,
             "type": "string",
@@ -988,7 +1046,13 @@
             "type": "string",
             "default": "",
             "markdownDescription": "%configuration.SAS.lsaf.userId%"
-          },
+          }
+        }
+      },
+      {
+        "title": "%configuration.title.SAS.experimental%",
+        "order": 6,
+        "properties": {
           "SAS.experimental.dataStepDebugger": {
             "order": 17,
             "type": "boolean",
@@ -2427,14 +2491,22 @@
         "when": "editorTextFocus && editorLangId == 'sas'"
       },
       {
-        "when": "focusedView == contentdataprovider",
-        "command": "SAS.content.deleteResource",
-        "key": "delete"
+        "when": "focusedView == librarydataprovider",
+        "command": "SAS.deleteTable",
+        "key": "delete",
+        "mac": "cmd+backspace"
       },
       {
         "when": "focusedView == serverdataprovider",
         "command": "SAS.server.deleteResource",
-        "key": "delete"
+        "key": "delete",
+        "mac": "cmd+backspace"
+      },
+      {
+        "when": "focusedView == contentdataprovider",
+        "command": "SAS.content.deleteResource",
+        "key": "delete",
+        "mac": "cmd+backspace"
       }
     ],
     "submenus": [
@@ -2988,12 +3060,12 @@
         },
         {
           "command": "SAS.downloadTable",
-          "when": "viewItem =~ /table-/ && view == librarydataprovider && SAS.allowDownload",
+          "when": "viewItem =~ /table-/ && view == librarydataprovider && SAS.allowDownload && !listMultiSelection",
           "group": "download@0"
         },
         {
           "command": "SAS.showTableProperties",
-          "when": "viewItem =~ /table-/ && view == librarydataprovider",
+          "when": "viewItem =~ /table-/ && view == librarydataprovider && !listMultiSelection",
           "group": "properties@0"
         },
         {
@@ -5170,10 +5242,12 @@
     "test-positron-api": "node ./tools/run-positron-tests.mjs",
     "test": "npm run test-server && npm run test-client",
     "test-server-bundle": "node ./tools/smoke-server.mjs",
-    "pseudoLocalize": "npx @vscode/l10n-dev export -o ./l10n ./client/src && npx @vscode/l10n-dev generate-pseudo -o ./l10n/ ./l10n/bundle.l10n.json ./package.nls.json",
+    "l10n:export": "npx @vscode/l10n-dev export -o ./l10n ./client/src && node ./tools/sort-l10n-bundle.mjs && prettier --write l10n/bundle.l10n.json",
+    "l10n:check": "npm run l10n:export && git diff --exit-code -- l10n/bundle.l10n.json",
+    "pseudoLocalize": "npm run l10n:export && npx @vscode/l10n-dev generate-pseudo -o ./l10n/ ./l10n/bundle.l10n.json ./package.nls.json",
     "postinstall": "cd client && npm install && cd ../server && npm install && cd ..",
     "copyright:check": "node ./tools/check-copyright.mjs",
-    "locale": "npx @vscode/l10n-dev export -o ./l10n ./client/src && node ./tools/locale.mjs"
+    "locale": "npm run l10n:export && node ./tools/locale.mjs"
   },
   "devDependencies": {
     "@eslint/compat": "2.1.1",
@@ -5193,7 +5267,7 @@
     "esbuild": "^0.28.1",
     "eslint": "^9.39.5",
     "eslint-plugin-react": "^7.37.5",
-    "eslint-plugin-react-hooks": "^7.0.1",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "glob": "^14.0.6",
     "mocha": "^12.0.3",
     "papaparse": "^5.7.1",

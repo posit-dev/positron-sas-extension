@@ -70,6 +70,10 @@ SAS.show(fig, filetype="png")
 
 Using PNG output can significantly reduce the size of the generated graph output and help avoid notebook rendering and performance issues when working with large matplotlib or seaborn visualizations.
 
+### What is the SAS Notebook alternative for the “Refresh Kernel” option in Python Notebooks?
+
+When hovering over your profile (in the footer of VS Code), you should see a "Close Session" option. This will close your current compute session, clear all ongoing processes, and reset any macro variables/function that may have been defined in prior cells. You should then be able to re-run the cell, and it will automatically connect you to a brand new session.
+
 ## Connection issues
 
 ### How do I get my client ID and secret?
@@ -129,6 +133,10 @@ If you need more help, you can enter a GitHub issue by clicking https://github.c
 ### Why am I getting blank errors?
 
 Restart your Positron session.
+
+### Can I open .sas7bdat files in VS Code?
+
+You can open .sas7bdat files located in SAS Server with a Viya Connection Profile. On open, a temporary library will be created for the parent directory, and the file contents will be opened in the default Table Viewer.
 
 ## Problems Panel questions
 

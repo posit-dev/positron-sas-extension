@@ -127,7 +127,7 @@ A profile that signs in through Posit Workbench (`"authentication": "workbench"`
 
 ## Context Properties
 
-In Viya environments, SAS Administrators have the option to specify the `allowDownload` property on the context definition for the SAS Compute Server. This property determines the appearance of the `Download` menu item in these areas:
+In SAS Viya environments, SAS administrators have the option to specify the `allowDownload` property on the context definition for the SAS Compute Server. This Boolean property shows or hides the `Download` menu item in these areas:
 
 - Tables in the Libraries pane.
 

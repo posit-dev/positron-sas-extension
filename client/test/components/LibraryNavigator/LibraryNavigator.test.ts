@@ -4,7 +4,14 @@ import { expect } from "chai";
 import * as sinon from "sinon";
 
 import LibraryNavigator from "../../../src/components/LibraryNavigator";
+import { getTableViewerContextAttributes } from "../../../src/components/LibraryNavigator";
 import PaginatedResultSet from "../../../src/components/LibraryNavigator/PaginatedResultSet";
+import {
+  ConnectionType,
+  isDirectRestProfile,
+} from "../../../src/components/profile";
+import type { RunResult } from "../../../src/connection";
+import { Session } from "../../../src/connection/session";
 import DataViewer from "../../../src/panels/DataViewer";
 import TablePropertiesViewer from "../../../src/panels/TablePropertiesViewer";
 
@@ -16,6 +23,24 @@ interface WebviewMessagePanel {
 
 class RefreshTrackingPanel {
   public readonly refreshData = sinon.spy();
+  public readonly invalidateColumns = sinon.spy();
+  public getPanel() {
+    return undefined;
+  }
+}
+
+class MockSession extends Session {
+  protected async establishConnection(): Promise<void> {}
+
+  protected _run(): Promise<RunResult> {
+    throw new Error("Method not implemented.");
+  }
+
+  protected _close(): Promise<void> | void {}
+
+  public sessionId(): string | undefined {
+    return;
+  }
 }
 
 const createDataViewer = () =>
@@ -25,6 +50,8 @@ const createDataViewer = () =>
     new PaginatedResultSet(async () => ({ data: { rows: [], count: 0 } })),
     () => [],
     () => {},
+    false,
+    async () => ({ modifiedTimeStamp: "2026-11-03T00:00:00" }),
   );
 
 const createTablePropertiesViewer = () =>
@@ -58,7 +85,62 @@ const createTablePropertiesViewer = () =>
     ],
   );
 
+const createNavigatorForSessionChange = (
+  panels: Record<string, unknown>,
+): LibraryNavigator => {
+  const navigator: LibraryNavigator = Object.create(LibraryNavigator.prototype);
+
+  Object.defineProperty(navigator, "libraryDataProvider", {
+    value: {
+      getSubscriptions: () => [],
+    },
+  });
+
+  Object.defineProperty(navigator, "webviewManager", {
+    value: {
+      panels,
+    },
+  });
+
+  return navigator;
+};
+
 describe("LibraryNavigator refresh flow", async function () {
+  it("identifies REST profiles with a server ID as direct connections", () => {
+    expect(
+      isDirectRestProfile({
+        connectionType: ConnectionType.Rest,
+        endpoint: "http://example.test",
+        serverId: "0001",
+      }),
+    ).to.equal(true);
+  });
+
+  it("does not identify REST profiles without a server ID as direct connections", () => {
+    expect(
+      isDirectRestProfile({
+        connectionType: ConnectionType.Rest,
+        endpoint: "http://example.test",
+      }),
+    ).to.equal(false);
+  });
+
+  it("does not request context attributes for direct REST profiles", async () => {
+    const contextAttributes = sinon.stub().resolves({ allowDownload: "false" });
+
+    const attributes = await getTableViewerContextAttributes(
+      {
+        connectionType: ConnectionType.Rest,
+        endpoint: "http://example.test",
+        serverId: "0001",
+      },
+      contextAttributes,
+    );
+
+    expect(attributes).to.equal(undefined);
+    expect(contextAttributes.called).to.equal(false);
+  });
+
   it("DataViewer.refreshData posts panel refresh message", () => {
     const dataViewer = createDataViewer();
     const postMessage = sinon.spy();
@@ -112,5 +194,47 @@ describe("LibraryNavigator refresh flow", async function () {
     expect(tableViewerRefresh.calledOnce).to.equal(true);
     expect(tablePropertiesViewerRefresh.calledOnce).to.equal(true);
     expect(nonTablePanel.refreshData.called).to.equal(false);
+  });
+
+  it("invalidates an open DataViewer when the session changes", () => {
+    const tableViewer = createDataViewer();
+    const invalidateColumns = sinon.stub(tableViewer, "invalidateColumns");
+
+    const navigator = createNavigatorForSessionChange({
+      table: tableViewer,
+    });
+
+    const subscriptions = navigator.getSubscriptions();
+
+    const session = new MockSession();
+
+    session.close();
+
+    expect(invalidateColumns.calledOnce).to.equal(true);
+
+    subscriptions.forEach((subscription) => subscription.dispose());
+  });
+
+  it("does not invalidate non-DataViewer panels when the session changes", () => {
+    const tableViewer = createDataViewer();
+    const invalidateColumns = sinon.stub(tableViewer, "invalidateColumns");
+
+    const nonDataViewer = new RefreshTrackingPanel();
+
+    const navigator = createNavigatorForSessionChange({
+      table: tableViewer,
+      other: nonDataViewer,
+    });
+
+    const subscriptions = navigator.getSubscriptions();
+
+    const session = new MockSession();
+
+    session.close();
+
+    expect(invalidateColumns.calledOnce).to.equal(true);
+    expect(nonDataViewer.invalidateColumns.called).to.equal(false);
+
+    subscriptions.forEach((subscription) => subscription.dispose());
   });
 });

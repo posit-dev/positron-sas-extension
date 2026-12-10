@@ -37,13 +37,14 @@ import {
 } from "../commands/profile";
 import { run, runRegion, runSelected } from "../commands/run";
 import { toggleLineComment } from "../commands/toggleLineComment";
-import { getRestAPIs } from "../components/APIProvider";
+import { getAPI, getRestAPIs } from "../components/APIProvider";
 import { SASAuthProvider } from "../components/AuthProvider";
 import { installCAs } from "../components/CAHelper";
 import ContentNavigator from "../components/ContentNavigator";
 import { ContentSourceType } from "../components/ContentNavigator/types";
 import { setContext } from "../components/ExtensionContext";
 import LibraryNavigator from "../components/LibraryNavigator";
+import { LibraryItem } from "../components/LibraryNavigator/types";
 import {
   ResultPanelSubscriptionProvider,
   SAS_RESULT_PANEL,
@@ -61,7 +62,7 @@ import { sasDiagnostic } from "../components/logViewer/sasDiagnostics";
 import { NotebookController } from "../components/notebook/Controller";
 import { NotebookSerializer } from "../components/notebook/Serializer";
 import { exportNotebook, saveOutput } from "../components/notebook/exporters";
-import { ConnectionType } from "../components/profile";
+import { ConnectionType, hasActiveProfileChanged } from "../components/profile";
 import { isWindowsSSHProfile } from "../connection/ssh/platform";
 import { SasTaskProvider } from "../components/tasks/SasTaskProvider";
 import { SAS_TASK_TYPE } from "../components/tasks/SasTasks";
@@ -116,6 +117,7 @@ export async function activate(context: ExtensionContext) {
   const clientOptions: LanguageClientOptions = {
     // Register the server for sas file
     documentSelector: [{ language: "sas" }],
+    initializationOptions: { supportSASGetLibList: true },
   };
 
   // Create the language client and start the client.
@@ -128,6 +130,53 @@ export async function activate(context: ExtensionContext) {
 
   // Start the client. This will also launch the server
   client.start();
+
+  client.onRequest(
+    "sas/getLibList",
+    async ({
+      libId,
+    }: {
+      libId: string | null;
+    }): Promise<{ id: string; name: string; type: string }[]> => {
+      try {
+        if (libId) {
+          const getTables = getAPI("getTables");
+          if (!getTables) {
+            return [];
+          }
+          const library: LibraryItem = {
+            uid: libId,
+            id: libId,
+            name: libId,
+            type: "library",
+            readOnly: true,
+          };
+          // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+          const tables = (await getTables(library)) as LibraryItem[];
+          return tables.map((table) => ({
+            id: table.id,
+            name: table.name,
+            type: "DATA",
+          }));
+        }
+
+        const getLibraries = getAPI("getLibraries");
+        if (!getLibraries) {
+          return [];
+        }
+        // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+        const libraries = (await getLibraries()) as LibraryItem[];
+        return libraries.map((library) => ({
+          id: library.id,
+          name: library.name,
+          type: "LIBRARY",
+        }));
+      } catch {
+        // no active connection, or the request failed - fall back to no library completions
+        return [];
+      }
+    },
+  );
 
   installCAs();
 
@@ -170,6 +219,8 @@ export async function activate(context: ExtensionContext) {
   window.registerWebviewPanelSerializer(SAS_RESULT_PANEL, {
     deserializeWebviewPanel,
   });
+
+  let previousActiveProfile = profileConfig.getActiveProfileSnapshot();
 
   context.subscriptions.push(
     ...registerDebugger(client),
@@ -225,17 +276,54 @@ export async function activate(context: ExtensionContext) {
     sasContentNavigator.onDidManipulateFile(handleFileUpdated),
     sasServerNavigator.onDidManipulateFile(handleFileUpdated),
     // If configFile setting is changed, update watcher to watch new configuration file
-    workspace.onDidChangeConfiguration((event: ConfigurationChangeEvent) => {
-      if (event.affectsConfiguration("SAS.connectionProfiles")) {
-        triggerProfileUpdate();
-        updateViewSettings();
-      }
-    }),
+    workspace.onDidChangeConfiguration(
+      async (event: ConfigurationChangeEvent) => {
+        if (!event.affectsConfiguration("SAS.connectionProfiles")) {
+          return;
+        }
+
+        const currentActiveProfile = profileConfig.getActiveProfileSnapshot();
+
+        const activeProfileChanged = hasActiveProfileChanged(
+          previousActiveProfile,
+          currentActiveProfile,
+        );
+
+        previousActiveProfile = currentActiveProfile;
+
+        if (activeProfileChanged) {
+          await triggerProfileUpdate();
+          updateViewSettings();
+
+          const activeProfile = profileConfig.getProfileByName(
+            profileConfig.getActiveProfile(),
+          );
+
+          if (
+            activeProfile?.connectionType === ConnectionType.IOM ||
+            activeProfile?.connectionType === ConnectionType.COM
+          ) {
+            await Promise.all([
+              commands.executeCommand(
+                "setContext",
+                "SAS.librariesDisplayed",
+                true,
+              ),
+              commands.executeCommand(
+                "setContext",
+                "SAS.serverDisplayed",
+                true,
+              ),
+            ]);
+          }
+        }
+      },
+    ),
     workspace.registerNotebookSerializer(
       "sas-notebook",
       new NotebookSerializer(),
     ),
-    new NotebookController(),
+    new NotebookController(client),
     commands.registerCommand("SAS.notebook.new", newSASNotebook),
     commands.registerCommand("SAS.file.new", newSASFile),
     commands.registerCommand("SAS.notebook.export", () =>
@@ -270,8 +358,10 @@ export async function activate(context: ExtensionContext) {
   updateStatusBarItem();
 
   profileConfig.migrateLegacyProfiles();
-  triggerProfileUpdate();
-  updateViewSettings();
+
+  triggerProfileUpdate().then(() => {
+    updateViewSettings();
+  });
 
   // Initialize Positron integration if running in Positron
   if (isPositron()) {
@@ -417,7 +507,7 @@ function updateViewSettings(): void {
   );
 }
 
-function triggerProfileUpdate(): void {
+async function triggerProfileUpdate(): Promise<void> {
   commands.executeCommand("SAS.close", true);
   const profileList = profileConfig.getAllProfiles();
   const activeProfileName = profileConfig.getActiveProfile();
@@ -459,8 +549,11 @@ function triggerProfileUpdate(): void {
     // Only clear a stale name: writing "" when it is already "" rewrote
     // settings.json on every profile change, racing with other writers.
     if (activeProfileName) {
-      profileConfig.updateActiveProfileSetting("");
+      await profileConfig.updateActiveProfileSetting("");
     }
+
+    updateStatusBarItem();
+
     commands.executeCommand(
       "setContext",
       "SAS.connectionType",
