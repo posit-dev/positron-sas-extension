@@ -28,6 +28,11 @@ import { bindUserDescription } from "../components/effectiveUserView";
 import { openCommand } from "../positron/dataFileEditorFallback";
 import { RepositoryDecorator } from "./RepositoryDecorator";
 import { RepositoryModel } from "./RepositoryModel";
+import {
+  isDetectedClinicalAdmin,
+  onDidChangeDetectedClinicalAdmin,
+  repositoryHeader,
+} from "./admin";
 import { CLINICAL_SCHEME, VIEW_ID } from "./const";
 import { isClosed } from "./contexts";
 import { Messages, errorMessage } from "./messages";
@@ -85,10 +90,17 @@ export class RepositoryDataProvider
       canSelectMany: true,
       showCollapseAll: false,
     });
-    // The Clinical Repository runs as the account signed in to SAS Viya.
+    // The Clinical Repository runs as the account signed in to SAS Viya;
+    // administrators (ClinicalAdministrators in the token) are marked.
     this.userDescription = bindUserDescription(
       this.treeView,
-      (users) => users?.account?.user,
+      (users) =>
+        repositoryHeader(
+          users?.account?.user,
+          isDetectedClinicalAdmin(),
+          l10n.t("Administrator"),
+        ),
+      [onDidChangeDetectedClinicalAdmin],
     );
   }
 
