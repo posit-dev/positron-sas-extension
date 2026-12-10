@@ -8,6 +8,10 @@ import {
   adminErrorKind,
   adminRequestConfig,
   isClinicalAdmin,
+  isDetectedClinicalAdmin,
+  onDidChangeDetectedClinicalAdmin,
+  repositoryHeader,
+  setDetectedClinicalAdmin,
   tokenAuthorities,
 } from "../../src/clinical/admin";
 
@@ -121,5 +125,40 @@ describe("clinical administration", () => {
       expect(adminErrorKind(new Error("boom"))).to.be.undefined;
       expect(adminErrorKind(undefined)).to.be.undefined;
     });
+  });
+});
+
+describe("Clinical Repository header", () => {
+  it("shows the user, marked when they are an administrator", () => {
+    expect(repositoryHeader("michael", false)).to.equal("michael");
+    expect(repositoryHeader("michael", true)).to.equal(
+      "michael · Administrator",
+    );
+    expect(repositoryHeader("michael", true, "Admin")).to.equal(
+      "michael · Admin",
+    );
+  });
+
+  it("shows nothing or the mark alone while the user is unknown", () => {
+    expect(repositoryHeader(undefined, false)).to.equal(undefined);
+    expect(repositoryHeader(undefined, true)).to.equal("Administrator");
+  });
+});
+
+describe("detected administrator state", () => {
+  afterEach(() => setDetectedClinicalAdmin(false));
+
+  it("tells listeners only when the value changes", () => {
+    let changes = 0;
+    const listener = onDidChangeDetectedClinicalAdmin(() => changes++);
+    setDetectedClinicalAdmin(false);
+    expect(changes).to.equal(0);
+    setDetectedClinicalAdmin(true);
+    setDetectedClinicalAdmin(true);
+    expect(changes).to.equal(1);
+    expect(isDetectedClinicalAdmin()).to.equal(true);
+    listener.dispose();
+    setDetectedClinicalAdmin(false);
+    expect(changes).to.equal(1);
   });
 });
