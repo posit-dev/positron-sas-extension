@@ -13,8 +13,17 @@ import {
 
 import { profileConfig } from "../commands/profile";
 import { getAuthLog } from "../connection/rest/auth";
-import { SASAuthProvider, getSignedInAccount } from "./AuthProvider";
-import { ProfileUsers, effectiveUserName, userStore } from "./effectiveUser";
+import {
+  SASAuthProvider,
+  getSignedInAccessToken,
+  getSignedInAccount,
+} from "./AuthProvider";
+import {
+  ProfileUsers,
+  effectiveUserName,
+  isSasAdministratorToken,
+  userStore,
+} from "./effectiveUser";
 import { ConnectionType } from "./profile";
 
 /**
@@ -41,22 +50,28 @@ export async function refreshSignedInUser(): Promise<void> {
     // The provider knows the current account; VS Code's cache can lag behind
     // it after a user switch.
     const known = getSignedInAccount();
-    const account =
-      known ??
-      (
-        await authentication.getSession(SASAuthProvider.id, [], {
+    const cached = known
+      ? undefined
+      : await authentication.getSession(SASAuthProvider.id, [], {
           silent: true,
-        })
-      )?.account;
+        });
+    const account = known ?? cached?.account;
+    const sasAdministrator = isSasAdministratorToken(
+      known ? getSignedInAccessToken() : cached?.accessToken,
+    );
     log.info(
       account
-        ? `Signed in as ${account.id}${known ? "" : " (from VS Code's session cache)"}`
+        ? `Signed in as ${account.id}${sasAdministrator ? " (acting as SAS administrator)" : ""}${known ? "" : " (from VS Code's session cache)"}`
         : "Not signed in",
     );
     userStore.setAccount(
       profileName,
       account
-        ? { user: account.id, name: account.label || undefined }
+        ? {
+            user: account.id,
+            name: account.label || undefined,
+            ...(sasAdministrator ? { sasAdministrator } : {}),
+          }
         : undefined,
     );
   } catch {

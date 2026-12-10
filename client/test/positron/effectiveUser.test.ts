@@ -192,3 +192,16 @@ describe("UserStore", () => {
     expect(changes).to.equal(0);
   });
 });
+
+describe("effective user: SAS administrator note", () => {
+  it("says when the sign-in acts as SAS administrator", () => {
+    const text = describeUsers(
+      { account: { user: "michael", sasAdministrator: true } },
+      "michael",
+    );
+    expect(text.notes.join(" ")).to.include("SAS administrator");
+    expect(
+      describeUsers({ account: { user: "michael" } }, "michael").notes,
+    ).to.deep.equal([]);
+  });
+});

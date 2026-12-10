@@ -98,7 +98,7 @@ export class RepositoryDataProvider
         repositoryHeader(
           users?.account?.user,
           isDetectedClinicalAdmin(),
-          l10n.t("Administrator"),
+          l10n.t("CA Admin"),
         ),
       [onDidChangeDetectedClinicalAdmin],
     );
