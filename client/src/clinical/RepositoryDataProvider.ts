@@ -24,6 +24,7 @@ import {
   window,
 } from "vscode";
 
+import { bindUserDescription } from "../components/effectiveUserView";
 import { openCommand } from "../positron/dataFileEditorFallback";
 import { RepositoryDecorator } from "./RepositoryDecorator";
 import { RepositoryModel } from "./RepositoryModel";
@@ -71,6 +72,7 @@ export class RepositoryDataProvider
     this._onDidChangeFile.event;
 
   readonly treeView: TreeView<RepositoryItem>;
+  private readonly userDescription: Disposable;
 
   constructor(
     private readonly model: RepositoryModel,
@@ -83,6 +85,11 @@ export class RepositoryDataProvider
       canSelectMany: true,
       showCollapseAll: false,
     });
+    // The Clinical Repository runs as the account signed in to SAS Viya.
+    this.userDescription = bindUserDescription(
+      this.treeView,
+      (users) => users?.account?.user,
+    );
   }
 
   refresh(): void {
@@ -277,6 +284,7 @@ export class RepositoryDataProvider
   }
 
   dispose(): void {
+    this.userDescription.dispose();
     this.treeView.dispose();
     this._onDidChangeTreeData.dispose();
     this._onDidChangeFile.dispose();
