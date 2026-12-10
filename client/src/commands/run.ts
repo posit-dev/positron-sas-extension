@@ -26,10 +26,12 @@ import {
   logText,
   saveProgramOutput,
 } from "../components/programOutput";
+import { ConnectionType } from "../components/profile";
 import { SASCodeDocument } from "../components/utils/SASCodeDocument";
 import { getCodeDocumentConstructionParameters } from "../components/utils/SASCodeDocumentHelper";
 import { isOutputHtmlEnabled } from "../components/utils/settings";
 import { ErrorRepresentation, LogLine, getSession } from "../connection";
+import { viewConnectionType } from "../connection/ssh/platform";
 import { isPositron } from "../positron";
 import { runEditorInConsole } from "../positron/runInConsole";
 import { useRunStore } from "../store";
@@ -138,6 +140,18 @@ async function runCode(selected?: boolean, uri?: Uri) {
   setFileName(fileName);
 
   await session.setup();
+
+  const activeProfile = profileConfig.getProfileByName(
+    profileConfig.getActiveProfile(),
+  );
+
+  const viewType = viewConnectionType(activeProfile);
+  if (viewType === ConnectionType.IOM || viewType === ConnectionType.COM) {
+    await Promise.all([
+      commands.executeCommand("setContext", "SAS.librariesDisplayed", true),
+      commands.executeCommand("setContext", "SAS.serverDisplayed", true),
+    ]);
+  }
 
   await window.withProgress(
     {
