@@ -4,7 +4,7 @@
 
 ### Bug Fixes
 
-- **SAS: Switch User** in Posit Workbench now works. With the Workbench token of a SAS Viya integration, the switch ends the browser sessions of SAS Logon and the identity provider, opens the Workbench homepage, and continues by itself once you have signed out of the integration (**Settings**, **Managed Credentials**) and in again as another user, with no code to copy. Before, the switch signed in with SAS Logon, and a client that redirects to `positron://posit.positron-sas` (`"clientId"` in the profile) sent the code to a desktop application that isn't there, so the sign-in never finished. **Use SAS Logon** in the confirmation still signs in with SAS Logon; in a browser that uses the built-in client, which shows an authorization code to paste into Positron. Positron on your computer is unchanged
+- **SAS: Switch User** in Posit Workbench now works. With the Workbench token of a SAS Viya integration, the switch ends the browser sessions of SAS Logon and the identity provider (you confirm the logout on the provider's page and click **Continue**), opens the Workbench homepage, and continues by itself once you have signed out of the integration (**Settings**, **Managed Credentials**) and in again as another user, with no code to copy. Before, the switch signed in with SAS Logon, and a client that redirects to `positron://posit.positron-sas` (`"clientId"` in the profile) sent the code to a desktop application that isn't there, so the sign-in never finished. **Use SAS Logon** in the confirmation still signs in with SAS Logon; in a browser that uses the built-in client, which shows an authorization code to paste into Positron. Positron on your computer is unchanged
 
 ## 1.8.0 - 2026-12-10
 

@@ -316,7 +316,7 @@ export function switchConsequences(options: {
   if (options.workbenchToken) {
     lines.push(
       t(
-        "This profile signs in through Posit Workbench. Positron opens the Workbench homepage next: sign out of the SAS Viya integration there (Settings, Managed Credentials) and sign in to it again as the user you want. Positron continues by itself.",
+        "This profile signs in through Posit Workbench. After the logout, Positron opens the Workbench homepage: sign out of the SAS Viya integration there (Settings, Managed Credentials) and sign in to it again as the user you want. Positron continues by itself.",
       ),
       t(
         "To sign in with SAS Logon instead, choose Use SAS Logon: it shows an authorization code to paste into Positron, until you reload the window. The Workbench credentials stay as they are.",

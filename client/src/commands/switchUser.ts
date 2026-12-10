@@ -69,10 +69,9 @@ export async function switchUser(): Promise<void> {
   // With the logout page's redirect, the browser returns to Positron by
   // itself and the sign-in goes on without a click. The provider has to list
   // Positron's address for that; otherwise the user comes back on their own.
-  // (Not with a Workbench token: the sign-in then goes through Workbench.)
   const workbench = usesWorkbenchToken();
   const callback =
-    idpLogouts.length === 1 && !workbench
+    idpLogouts.length === 1
       ? postLogoutReturnUri(
           (
             await env.asExternalUri(
@@ -133,30 +132,37 @@ export async function switchUser(): Promise<void> {
     );
   }
 
-  if (viaWorkbench) {
-    if (!(await reauthorizeInWorkbench(before, previousToken))) {
-      return;
-    }
-  } else if (returned) {
+  if (returned) {
     if ((await returned) !== "returned") {
       return;
     }
+  } else if (viaWorkbench && idpLogouts.length === 0) {
+    // Nothing to confirm in the browser besides SAS Logon's own logout.
   } else {
-    const signIn = l10n.t("Sign In");
+    // The identity provider's logout page asks for a click (Keycloak: "Do you
+    // want to log out?"). Signing in before that brings the same user back.
+    const proceed = viaWorkbench ? l10n.t("Continue") : l10n.t("Sign In");
     const next = await window.showInformationMessage(
-      idpLogouts.length > 0
+      viaWorkbench
         ? l10n.t(
-            "You are signed out of SAS Logon in your browser. Confirm the logout on your identity provider's page too, then come back here and sign in as the user you want.",
+            "You are signed out of SAS Logon in your browser. Confirm the logout on your identity provider's page too (click Logout there), then continue here. Positron opens the Workbench homepage next.",
           )
-        : l10n.t(
-            "You are signed out of SAS Logon in your browser. Sign in again as the user you want.",
-          ),
+        : idpLogouts.length > 0
+          ? l10n.t(
+              "You are signed out of SAS Logon in your browser. Confirm the logout on your identity provider's page too, then come back here and sign in as the user you want.",
+            )
+          : l10n.t(
+              "You are signed out of SAS Logon in your browser. Sign in again as the user you want.",
+            ),
       { modal: true },
-      signIn,
+      proceed,
     );
-    if (next !== signIn) {
+    if (next !== proceed) {
       return;
     }
+  }
+  if (viaWorkbench && !(await reauthorizeInWorkbench(before, previousToken))) {
+    return;
   }
 
   let after: string | undefined;
