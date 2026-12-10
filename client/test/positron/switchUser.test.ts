@@ -3,7 +3,10 @@
 import { expect } from "chai";
 
 import {
-  identityProviderLogoutUrls,
+  discoveryUrls,
+  identityProviderLinks,
+  keycloakLogoutUrl,
+  logoutFromDiscovery,
   logoutUrl,
   postLogoutReturnUri,
   redirectAccepted,
@@ -57,34 +60,135 @@ describe("switch user", () => {
     const keycloakLink =
       '<a href="https://keycloak.example.com/realms/pharma/protocol/openid-connect/auth?client_id=sas-viya-logon&amp;response_type=code&amp;redirect_uri=https%3A%2F%2Fviya.example.com%2FSASLogon%2Flogin%2Fcallback%2Fkeycloak&amp;state=abc" class="url">Sign in with Keycloak</a>';
 
-    it("derives the Keycloak logout page from the login page", () => {
-      const html = `<html><a href="/SASLogon/login">Sign in</a>${keycloakLink}</html>`;
-      expect(identityProviderLogoutUrls(html)).to.deep.equal([
-        "https://keycloak.example.com/realms/pharma/protocol/openid-connect/logout?client_id=sas-viya-logon",
+    const keycloakAuth =
+      "https://keycloak.example.com/realms/pharma/protocol/openid-connect/auth";
+    const linkOf = (html: string) =>
+      identityProviderLinks(html).map((url) => `${url.origin}${url.pathname}`);
+
+    it("finds the sign-in links of OIDC providers on the login page", () => {
+      const entra =
+        '<a href="https://login.microsoftonline.com/t1/oauth2/v2.0/authorize?client_id=c&amp;response_type=code">Entra</a>';
+      const html = `<html><a href="/SASLogon/login">Sign in</a>${keycloakLink}${entra}</html>`;
+      expect(linkOf(html)).to.deep.equal([
+        keycloakAuth,
+        "https://login.microsoftonline.com/t1/oauth2/v2.0/authorize",
       ]);
+      expect(
+        identityProviderLinks(keycloakLink)[0].searchParams.get("client_id"),
+      ).to.equal("sas-viya-logon");
     });
 
     it("lists each provider once", () => {
-      expect(
-        identityProviderLogoutUrls(keycloakLink + keycloakLink),
-      ).to.have.length(1);
+      expect(identityProviderLinks(keycloakLink + keycloakLink)).to.have.length(
+        1,
+      );
     });
 
     it("finds none on a page without such a link", () => {
-      expect(identityProviderLogoutUrls("")).to.deep.equal([]);
+      expect(identityProviderLinks("")).to.deep.equal([]);
       expect(
-        identityProviderLogoutUrls(
-          '<a href="/SASLogon/login">x</a><a href="not a url">y</a><a href="javascript:void(0)">z</a>',
+        identityProviderLinks(
+          '<a href="/SASLogon/login">x</a><a href="not a url">y</a><a href="javascript:void(0)">z</a>' +
+            // A SAML provider's link leads to SASLogon, without client_id.
+            '<a href="https://viya.example.com/SASLogon/saml/discovery?idp=x">s</a>' +
+            '<a href="https://example.com/help?client_id=c">h</a>',
         ),
       ).to.deep.equal([]);
     });
 
     it("ignores other schemes", () => {
       expect(
-        identityProviderLogoutUrls(
-          '<a href="ftp://h/realms/r/protocol/openid-connect/auth?client_id=c">x</a>',
+        identityProviderLinks(
+          '<a href="ftp://h/realms/r/protocol/openid-connect/auth?client_id=c&response_type=code">x</a>',
         ),
       ).to.deep.equal([]);
+    });
+
+    it("looks for the discovery document at the issuer", () => {
+      const at = (link: string) => discoveryUrls(new URL(link));
+      expect(at(`${keycloakAuth}?client_id=c`)[2]).to.equal(
+        "https://keycloak.example.com/realms/pharma/.well-known/openid-configuration",
+      );
+      expect(
+        at("https://login.microsoftonline.com/t1/oauth2/v2.0/authorize")[0],
+      ).to.equal(
+        "https://login.microsoftonline.com/t1/v2.0/.well-known/openid-configuration",
+      );
+      expect(at("https://dev.okta.com/oauth2/default/v1/authorize")).to.include(
+        "https://dev.okta.com/oauth2/default/.well-known/openid-configuration",
+      );
+      expect(at("https://tenant.auth0.com/authorize")).to.deep.equal([
+        "https://tenant.auth0.com/.well-known/openid-configuration",
+      ]);
+    });
+
+    it("takes the logout page from a discovery document of the link", () => {
+      const link = new URL(`${keycloakAuth}?client_id=sas-viya-logon`);
+      const document = {
+        authorization_endpoint: keycloakAuth,
+        end_session_endpoint:
+          "https://keycloak.example.com/realms/pharma/protocol/openid-connect/logout",
+      };
+      expect(logoutFromDiscovery(document, link)).to.equal(
+        "https://keycloak.example.com/realms/pharma/protocol/openid-connect/logout?client_id=sas-viya-logon",
+      );
+      const okta = new URL(
+        "https://dev.okta.com/oauth2/default/v1/authorize?client_id=o1&response_type=code",
+      );
+      expect(
+        logoutFromDiscovery(
+          {
+            authorization_endpoint:
+              "https://dev.okta.com/oauth2/default/v1/authorize",
+            end_session_endpoint:
+              "https://dev.okta.com/oauth2/default/v1/logout",
+          },
+          okta,
+        ),
+      ).to.equal("https://dev.okta.com/oauth2/default/v1/logout?client_id=o1");
+    });
+
+    it("refuses a discovery document that does not fit", () => {
+      const link = new URL(`${keycloakAuth}?client_id=c`);
+      // Another issuer on the same host.
+      expect(
+        logoutFromDiscovery(
+          {
+            authorization_endpoint:
+              "https://keycloak.example.com/realms/other/protocol/openid-connect/auth",
+            end_session_endpoint: "https://keycloak.example.com/logout",
+          },
+          link,
+        ),
+      ).to.equal(undefined);
+      // No logout page (Google), or one that is not a web address.
+      expect(
+        logoutFromDiscovery({ authorization_endpoint: keycloakAuth }, link),
+      ).to.equal(undefined);
+      expect(
+        logoutFromDiscovery(
+          {
+            authorization_endpoint: keycloakAuth,
+            end_session_endpoint: "file:///etc/passwd",
+          },
+          link,
+        ),
+      ).to.equal(undefined);
+      expect(logoutFromDiscovery("<html>", link)).to.equal(undefined);
+      expect(logoutFromDiscovery(null, link)).to.equal(undefined);
+    });
+
+    it("derives Keycloak's logout page when discovery fails", () => {
+      expect(
+        keycloakLogoutUrl(identityProviderLinks(keycloakLink)[0]),
+      ).to.equal(
+        "https://keycloak.example.com/realms/pharma/protocol/openid-connect/logout?client_id=sas-viya-logon",
+      );
+      expect(
+        keycloakLogoutUrl(
+          new URL("https://tenant.auth0.com/authorize?client_id=c"),
+        ),
+      ).to.equal(undefined);
     });
 
     it("tells the user which hosts it opens", () => {

@@ -20,18 +20,25 @@ const decodeEntities = (text: string): string =>
     .replace(/&#x2F;/gi, "/")
     .replace(/&#39;/g, "'");
 
+const isHttp = (url: URL): boolean => /^https?:$/.test(url.protocol);
+
+/** An address without its query or fragment, and without a trailing slash. */
+const endpointOf = (url: URL): string =>
+  `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
+
 /**
- * The logout pages of the identity providers that SASLogon's login page links
- * to. A provider keeps a browser session of its own, so after SASLogon's
- * logout the next click on its button signs the same user back in without
- * asking (seen with Keycloak, 2026-12-10). Keycloak shows a confirmation page
- * at its logout endpoint; confirming it ends that session.
+ * The OIDC sign-in links of the identity providers that SASLogon's login page
+ * offers: absolute links to an authorization request (with `client_id` and
+ * `response_type`), one per authorization endpoint.
  *
- * Only Keycloak-style OIDC providers are recognised, by their authorize link
- * (`.../protocol/openid-connect/auth?client_id=...`).
+ * A provider keeps a browser session of its own, so after SASLogon's logout
+ * the next click on its button signs the same user back in without asking
+ * (seen with Keycloak, 2026-12-10). Its logout page ends that session.
+ *
+ * SAML providers are not found: their links lead to SASLogon itself.
  */
-export function identityProviderLogoutUrls(loginPageHtml: string): string[] {
-  const urls = new Set<string>();
+export function identityProviderLinks(loginPageHtml: string): URL[] {
+  const links = new Map<string, URL>();
   const hrefs = loginPageHtml.matchAll(/href\s*=\s*"([^"]+)"/gi);
   for (const [, raw] of hrefs) {
     let link: URL;
@@ -40,30 +47,111 @@ export function identityProviderLogoutUrls(loginPageHtml: string): string[] {
     } catch {
       continue;
     }
-    const marker = "/protocol/openid-connect/auth";
-    if (!/^https?:$/.test(link.protocol) || !link.pathname.endsWith(marker)) {
-      continue;
+    if (
+      isHttp(link) &&
+      link.searchParams.has("client_id") &&
+      link.searchParams.has("response_type") &&
+      !links.has(endpointOf(link))
+    ) {
+      links.set(endpointOf(link), link);
     }
-    const logout = new URL(link.origin);
-    logout.pathname =
-      link.pathname.slice(0, -marker.length) +
-      "/protocol/openid-connect/logout";
-    const clientId = link.searchParams.get("client_id");
-    if (clientId) {
-      logout.searchParams.set("client_id", clientId);
-    }
-    urls.add(logout.toString());
   }
-  return [...urls];
+  return [...links.values()];
 }
 
 /**
- * The address Keycloak sends the browser back to after the logout: Positron's
+ * Where the provider's discovery document may be, most likely first. The
+ * issuer is a prefix of the authorization endpoint's path for Keycloak
+ * (`/realms/r/protocol/openid-connect/auth`), Okta (`/oauth2/default/v1/
+ * authorize`), Auth0, PingFederate and Google. Microsoft Entra ID has the
+ * issuer `/{tenant}/v2.0` for the endpoint `/{tenant}/oauth2/v2.0/authorize`.
+ */
+export function discoveryUrls(authorize: URL): string[] {
+  const segments = authorize.pathname.split("/").filter(Boolean);
+  const issuers: string[] = [];
+  const entra = segments.indexOf("oauth2");
+  if (entra > 0 && segments[entra + 1] === "v2.0") {
+    issuers.push(`/${[...segments.slice(0, entra), "v2.0"].join("/")}`);
+  }
+  for (let n = segments.length - 1; n >= 0; n--) {
+    issuers.push(n > 0 ? `/${segments.slice(0, n).join("/")}` : "");
+  }
+  return issuers.map(
+    (issuer) => `${authorize.origin}${issuer}/.well-known/openid-configuration`,
+  );
+}
+
+/**
+ * The provider's logout page from its discovery document
+ * (`end_session_endpoint`, OpenID Connect RP-Initiated Logout), when the
+ * document belongs to the sign-in link: its `authorization_endpoint` is the
+ * link's address. `client_id` lets the provider check a post logout redirect
+ * without an ID token, which only SASLogon has.
+ */
+export function logoutFromDiscovery(
+  document: unknown,
+  authorize: URL,
+): string | undefined {
+  if (
+    !document ||
+    typeof document !== "object" ||
+    !("authorization_endpoint" in document) ||
+    !("end_session_endpoint" in document)
+  ) {
+    return undefined;
+  }
+  const auth = document.authorization_endpoint;
+  const endSession = document.end_session_endpoint;
+  if (typeof auth !== "string" || typeof endSession !== "string") {
+    return undefined;
+  }
+  try {
+    if (endpointOf(new URL(auth)) !== endpointOf(authorize)) {
+      return undefined;
+    }
+    const logout = new URL(endSession);
+    if (!isHttp(logout)) {
+      return undefined;
+    }
+    return withClientId(logout, authorize);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Keycloak's logout page, derived from its sign-in link, for when its
+ * discovery document can't be read: `.../protocol/openid-connect/auth`
+ * becomes `.../protocol/openid-connect/logout`. Undefined for other links.
+ */
+export function keycloakLogoutUrl(authorize: URL): string | undefined {
+  const marker = "/protocol/openid-connect/auth";
+  if (!isHttp(authorize) || !authorize.pathname.endsWith(marker)) {
+    return undefined;
+  }
+  const logout = new URL(authorize.origin);
+  logout.pathname =
+    authorize.pathname.slice(0, -marker.length) +
+    "/protocol/openid-connect/logout";
+  return withClientId(logout, authorize);
+}
+
+function withClientId(logout: URL, authorize: URL): string {
+  const clientId = authorize.searchParams.get("client_id");
+  if (clientId) {
+    logout.searchParams.set("client_id", clientId);
+  }
+  return logout.toString();
+}
+
+/**
+ * The address the identity provider sends the browser back to after the
+ * logout: Positron's
  * callback without the window number it adds (`?windowId=6`).
  *
  * The browser is opened through `env.openExternal`, which writes every `?` of
  * a link as `%3F` and then `encodeURI` doubles the `%`. A `?` inside the
- * nested address therefore reaches Keycloak as `%253F` and the redirect
+ * nested address therefore reaches the provider as `%253F` and the redirect
  * breaks, so the address can't carry a query. Without the window number,
  * Positron hands the link to its last active window. Returns undefined when
  * something other than the window number is left that would be mangled.
@@ -82,9 +170,10 @@ export function postLogoutReturnUri(callback: string): string | undefined {
 }
 
 /**
- * A Keycloak logout URL that sends the browser to `redirectUri` once the
- * logout is confirmed (`state` comes back with it). Keycloak only accepts an
- * address listed under the client's "Valid post logout redirect URIs".
+ * A logout URL that sends the browser to `redirectUri` once the logout is
+ * confirmed (`state` comes back with it). The provider only accepts an
+ * address registered for the client (in Keycloak: "Valid post logout redirect
+ * URIs").
  */
 export function withPostLogoutRedirect(
   logout: string,
@@ -98,11 +187,13 @@ export function withPostLogoutRedirect(
 }
 
 /**
- * Whether Keycloak accepted the redirect address. Asked without a Keycloak
- * session, it redirects at once to an address it accepts and answers 400
- * ("Invalid redirect uri") for one it does not. The address it redirects to
- * is a normalised form of the one sent: `positron://host?windowId=6` comes
- * back as `positron://host/?windowId=6&state=...`.
+ * Whether the identity provider accepted the redirect address. Asked without
+ * a session, Keycloak redirects at once to an address it accepts and answers
+ * 400 ("Invalid redirect uri") for one it does not. The address it redirects
+ * to is a normalised form of the one sent: `positron://host?windowId=6` comes
+ * back as `positron://host/?windowId=6&state=...`. Anything but a redirect to
+ * the address, such as a page that asks which account to sign out (Microsoft
+ * Entra ID), counts as not accepted: then the user comes back by themselves.
  */
 export function redirectAccepted(
   status: number,
@@ -123,7 +214,7 @@ export function redirectAccepted(
     ) {
       return false;
     }
-    // Keycloak adds `state`; everything it was given must come back.
+    // The provider adds `state`; everything it was given must come back.
     for (const [key, value] of wanted.searchParams) {
       if (to.searchParams.get(key) !== value) {
         return false;

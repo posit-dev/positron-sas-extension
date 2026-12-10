@@ -107,19 +107,21 @@ Switching users:
 
 - closes the profile's SAS console and its SAS session, because they belong to the user who signs out (variables and `WORK` tables in it are lost);
 - signs you out of SAS Logon in your browser, which also signs you out of other SAS applications in that browser, because SAS Logon keeps its own session and would otherwise sign the same user straight back in;
-- when the SAS Logon login page offers a Keycloak sign-in, also opens Keycloak's logout page, where you confirm the logout, because Keycloak keeps a browser session of its own and would otherwise sign the same user back in when you click its button (see [Return to Positron after the Keycloak logout](#return-to-positron-after-the-keycloak-logout)); and
+- when the SAS Logon login page offers a sign-in with an OpenID Connect identity provider, such as Keycloak, Microsoft Entra ID or Okta, also opens the provider's logout page, where you confirm the logout, because the provider keeps a browser session of its own and would otherwise sign the same user back in when you click its button (see [Return to Positron after the identity provider logout](#return-to-positron-after-the-identity-provider-logout)); and
 - asks you to sign in again, then starts a console for the new user.
 
-If the browser signs you in as the same user without asking, the extension says so. That happens when an identity provider keeps a browser session that the extension doesn't know how to end. Only Keycloak is recognised; for Microsoft Entra ID, Okta or another provider, sign out of it in your browser first, then switch again.
+The extension finds the logout page in the provider's OpenID configuration (`/.well-known/openid-configuration`, its `end_session_endpoint`), and for Keycloak falls back to the realm's standard logout address. It has been tested with Keycloak; other providers that publish an `end_session_endpoint` work the same way.
 
-### Return to Positron after the Keycloak logout
+If the browser signs you in as the same user without asking, the extension says so. That happens when an identity provider keeps a browser session that the extension doesn't know how to end: a SAML provider, whose sign-in link leads to SAS Logon itself, or a provider that publishes no logout page, such as Google. Sign out of it in your browser first, then switch again. The **SAS Authentication** output channel logs which logout pages the extension found.
 
-Without further setup, you come back to Positron yourself after you confirm the Keycloak logout, and click **Sign In**. To make Positron continue by itself, a Keycloak administrator adds the address of Positron to the **Valid post logout redirect URIs** of the client that SAS Logon uses for Keycloak (in the Keycloak admin console: **Clients**, the client named in the Keycloak sign-in link of the SAS Logon login page, `sas-viya-logon` in a typical SAS Viya deployment, **Settings**):
+### Return to Positron after the identity provider logout
+
+Without further setup, you come back to Positron yourself after you confirm the logout, and click **Sign In**. To make Positron continue by itself, an administrator of the identity provider registers the address of Positron as a post logout redirect URI of the client that SAS Logon uses for the provider, the client named (`client_id`) in the provider's sign-in link on the SAS Logon login page. In Keycloak, that is the client's **Valid post logout redirect URIs** (in the admin console: **Clients**, the client, `sas-viya-logon` in a typical SAS Viya deployment, **Settings**). The address is:
 
 - Positron on your computer: `positron://posit.positron-sas`. The extension leaves out the window number that Positron adds to this address, so that the logout returns to the window Positron considers active, normally the one you just used.
 - Positron inside Posit Workbench: the address that the **SAS Authentication** output channel reports. When you run **SAS: Switch User**, it logs either "The identity provider returns to ... after the logout" or "The identity provider does not accept ... as a post logout redirect URI". The second line contains the exact address to add.
 
-The extension tests this before it opens the browser, so it uses the redirect only when Keycloak accepts it, and otherwise asks you to click **Sign In** as before. The same works for VS Code with `vscode://posit.positron-sas`.
+The extension tests this before it opens the browser, so it uses the redirect only when the provider sends the browser straight back to that address, and otherwise asks you to click **Sign In** as before. Providers that first ask which account to sign out, such as Microsoft Entra ID, or that need an ID token for the redirect, such as Okta, fail this test, and you click **Sign In** yourself. The same works for VS Code with `vscode://posit.positron-sas`.
 
 A profile that signs in through Posit Workbench (`"authentication": "workbench"`, or `"auto"` inside Workbench) switches to SAS Logon until you reload the window. The Workbench credentials stay as they are. Other connection types (SSH, local SAS, IOM, COM) have no account to switch: change the `username` in the profile.
 
