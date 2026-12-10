@@ -76,6 +76,53 @@ With a Posit Workbench token, the extension keeps the token in memory only and g
 }
 ```
 
+## Sign In Without Copying the Code
+
+With the built-in client (`vscode`), SAS Logon ends the browser sign-in on a page that shows an authorization code, and you copy it into the box that Positron opens. A client whose redirect address is the extension skips that step: SAS Logon sends the browser to `positron://posit.positron-sas`, Positron opens, and the extension takes the code itself.
+
+Ask your SAS administrator to register a client like this (the SAS Logon client API, `POST /SASLogon/oauth/clients`):
+
+| Setting                  | Value                                                                  |
+| ------------------------ | ---------------------------------------------------------------------- |
+| `authorized_grant_types` | `authorization_code`, `refresh_token`                                  |
+| `allowpublic`            | `true` (the extension signs in with PKCE and sends no secret)          |
+| client secret            | set explicitly to an **empty string** (see below)                      |
+| `redirect_uri`           | `positron://posit.positron-sas`, **and no other address**              |
+| `scope`                  | `openid`, `uaa.user`, **without `*`** (see below)                      |
+| `autoapprove`            | `true`                                                                 |
+
+Setting `allowpublic` is not enough. SAS Logon only accepts the token request of a client without a secret when the client's secret is an empty string, as it is for the built-in `vscode` client. A client created without any secret answers the extension's token request with `401 invalid_client` ("Missing credentials"), even though the browser part of the sign-in worked. Create the client with `"client_secret": ""`, or set it afterwards with `PUT /SASLogon/oauth/clients/<id>/secret` and the body `{"secret": ""}`. To check, send a token request for a made-up code (`grant_type=authorization_code`, `code=x`, a `code_verifier` and the `client_id`, with an empty `client_secret`): a working client answers `400 invalid_grant`, and a client that is not public answers `401`.
+
+Leave `*` out of the scopes. With `*`, the client also requests the assumable group `SASAdministrators`, and SAS Logon asks its members to opt in to it on an "Authorize Access" page, once per browser session. That page is a form, and Chrome does not follow the redirect into Positron that the form answers with, because SAS Logon only allows forms to lead back to SAS Logon itself (`form-action 'self'`). The sign-in then hangs until the browser tab is reloaded. Other group memberships still reach the token without `*`. Members of `SASAdministrators` don't get the opt-in with this client; to act as `SASAdministrators`, sign in with the built-in client (remove `clientId`).
+
+The redirect address has to be the only one, because the extension doesn't send a `redirect_uri` and SAS Logon only picks one for a client that has exactly one. Then set `"clientId"` in the connection profile to the new client's id and leave `clientSecret` out. Positron asks once whether the extension may open the link; tick **Do not ask me again for this extension**.
+
+If the client's redirect address is wrong, SAS Logon has nowhere to send the code and the sign-in doesn't finish; remove `clientId` to use the built-in client again. When several Positron windows are open, the link goes to the window that was active last, which is normally the one you signed in from.
+
+## Sign In as Another User
+
+To work as another SAS Viya user, for example an administrator account, run **SAS: Switch User**, click **Switch User** in the tooltip of the status bar item, or open the **...** menu in the title bar of **SAS Content** or **Clinical Repository**. The status bar item and those views show who you are signed in as.
+
+Switching users:
+
+- closes the profile's SAS console and its SAS session, because they belong to the user who signs out (variables and `WORK` tables in it are lost);
+- signs you out of SAS Logon in your browser, which also signs you out of other SAS applications in that browser, because SAS Logon keeps its own session and would otherwise sign the same user straight back in;
+- when the SAS Logon login page offers a Keycloak sign-in, also opens Keycloak's logout page, where you confirm the logout, because Keycloak keeps a browser session of its own and would otherwise sign the same user back in when you click its button (see [Return to Positron after the Keycloak logout](#return-to-positron-after-the-keycloak-logout)); and
+- asks you to sign in again, then starts a console for the new user.
+
+If the browser signs you in as the same user without asking, the extension says so. That happens when an identity provider keeps a browser session that the extension doesn't know how to end. Only Keycloak is recognised; for Microsoft Entra ID, Okta or another provider, sign out of it in your browser first, then switch again.
+
+### Return to Positron after the Keycloak logout
+
+Without further setup, you come back to Positron yourself after you confirm the Keycloak logout, and click **Sign In**. To make Positron continue by itself, a Keycloak administrator adds the address of Positron to the **Valid post logout redirect URIs** of the client that SAS Logon uses for Keycloak (in the Keycloak admin console: **Clients**, the client named in the Keycloak sign-in link of the SAS Logon login page, `sas-viya-logon` in a typical SAS Viya deployment, **Settings**):
+
+- Positron on your computer: `positron://posit.positron-sas`. The extension leaves out the window number that Positron adds to this address, so that the logout returns to the window Positron considers active, normally the one you just used.
+- Positron inside Posit Workbench: the address that the **SAS Authentication** output channel reports. When you run **SAS: Switch User**, it logs either "The identity provider returns to ... after the logout" or "The identity provider does not accept ... as a post logout redirect URI". The second line contains the exact address to add.
+
+The extension tests this before it opens the browser, so it uses the redirect only when Keycloak accepts it, and otherwise asks you to click **Sign In** as before. The same works for VS Code with `vscode://posit.positron-sas`.
+
+A profile that signs in through Posit Workbench (`"authentication": "workbench"`, or `"auto"` inside Workbench) switches to SAS Logon until you reload the window. The Workbench credentials stay as they are. Other connection types (SSH, local SAS, IOM, COM) have no account to switch: change the `username` in the profile.
+
 ## Context Properties
 
 In Viya environments, SAS Administrators have the option to specify the `allowDownload` property on the context definition for the SAS Compute Server. This property determines the appearance of the `Download` menu item in these areas:

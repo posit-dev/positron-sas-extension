@@ -19,6 +19,7 @@ import {
   window,
 } from "vscode";
 
+import { bindUserDescription } from "../components/effectiveUserView";
 import { JobNotFoundError } from "./JobsModel";
 import type { JobsBackend } from "./backend";
 import { JOBS_PAGE_LIMIT, JOBS_VIEW_ID, REFRESH_INTERVAL_MS } from "./const";
@@ -76,6 +77,7 @@ export class JobsDataProvider implements TreeDataProvider<JobNode>, Disposable {
     });
     this.disposables.push(
       this.treeView,
+      bindUserDescription(this.treeView),
       this.changed,
       this.treeView.onDidChangeVisibility(() => this.updateTimer()),
     );

@@ -1030,6 +1030,12 @@
         "category": "SAS"
       },
       {
+        "command": "SAS.switchUser",
+        "title": "%commands.SAS.switchUser%",
+        "category": "SAS",
+        "icon": "$(account)"
+      },
+      {
         "command": "SAS.addProfile",
         "title": "%commands.SAS.addProfile%",
         "category": "SAS"
@@ -2472,6 +2478,16 @@
           "group": "navigation@1"
         },
         {
+          "command": "SAS.switchUser",
+          "when": "view == contentdataprovider && SAS.connectionType == rest",
+          "group": "account@0"
+        },
+        {
+          "command": "SAS.switchUser",
+          "when": "view == clinicalrepositorydataprovider",
+          "group": "account@0"
+        },
+        {
           "command": "SAS.server.refreshContent",
           "when": "view == serverdataprovider",
           "group": "navigation@0"
@@ -3622,6 +3638,10 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "SAS.switchUser",
+          "when": "SAS.connectionType == rest"
+        },
         {
           "command": "SAS.flow.openStepCode",
           "when": "false"
