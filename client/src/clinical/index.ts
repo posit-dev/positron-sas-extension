@@ -24,6 +24,7 @@ import {
 import * as os from "os";
 
 import { AccessActions } from "./AccessActions";
+import { AccessReport } from "./AccessReport";
 import { AdminActions } from "./AdminActions";
 import { AdminDataProvider, AdminNode, asNode } from "./AdminDataProvider";
 import { AuditHistory } from "./AuditHistory";
@@ -36,6 +37,7 @@ import { RepositoryModel } from "./RepositoryModel";
 import { SearchDataProvider } from "./SearchDataProvider";
 import { SignFiles } from "./SignFiles";
 import { SignatureHistory, SignatureTarget } from "./SignatureHistory";
+import { TemplateActions } from "./TemplateActions";
 import {
   VersionFileSystemProvider,
   VersionHistoryProvider,
@@ -152,6 +154,13 @@ export class ClinicalRepository {
     const access = new AccessActions(model, output, () =>
       repository.showDetails(repository.current),
     );
+    const accessReport = new AccessReport(model, output);
+    const templates = new TemplateActions(
+      model,
+      output,
+      () => repository.refreshAll(),
+      (item) => adminActions.setUpManager(item),
+    );
     const enableSignatures = new EnableSignatures(model, output);
     const signer = new SignFiles(
       model,
@@ -239,6 +248,7 @@ export class ClinicalRepository {
         }
       }),
       adminView,
+      accessReport,
       search.treeView.onDidChangeSelection((event) =>
         repository.onSelectionChanged(event.selection),
       ),
@@ -304,6 +314,18 @@ export class ClinicalRepository {
       commands.registerCommand(
         "SAS.clinical.deleteContext",
         (item: RepositoryItem) => contextActions.deleteContext(item),
+      ),
+      commands.registerCommand(
+        "SAS.clinical.showAccessReport",
+        (item: RepositoryItem) => accessReport.show(item),
+      ),
+      commands.registerCommand(
+        "SAS.clinical.exportAccessReport",
+        (item: RepositoryItem) => accessReport.export(item),
+      ),
+      commands.registerCommand(
+        "SAS.clinical.newContextFromTemplate",
+        (item: RepositoryItem) => templates.newFromTemplate(item),
       ),
       commands.registerCommand("SAS.clinical.admin.refresh", () =>
         adminView.refresh(),

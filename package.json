@@ -838,6 +838,33 @@
             "default": false,
             "markdownDescription": "%configuration.SAS.output.saveNextToProgram%"
           },
+          "SAS.clinical.contextTemplates": {
+            "order": 10,
+            "type": "array",
+            "default": [],
+            "markdownDescription": "%configuration.SAS.clinical.contextTemplates%",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "folders"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "folders": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
           "SAS.notebook.export.includeLog": {
             "order": 10,
             "type": "boolean",
@@ -1550,6 +1577,21 @@
       {
         "command": "SAS.clinical.changeOwner",
         "title": "%commands.SAS.clinical.changeOwner%",
+        "category": "SAS Clinical Acceleration"
+      },
+      {
+        "command": "SAS.clinical.showAccessReport",
+        "title": "%commands.SAS.clinical.showAccessReport%",
+        "category": "SAS Clinical Acceleration"
+      },
+      {
+        "command": "SAS.clinical.exportAccessReport",
+        "title": "%commands.SAS.clinical.exportAccessReport%",
+        "category": "SAS Clinical Acceleration"
+      },
+      {
+        "command": "SAS.clinical.newContextFromTemplate",
+        "title": "%commands.SAS.clinical.newContextFromTemplate%",
         "category": "SAS Clinical Acceleration"
       },
       {
@@ -3073,6 +3115,21 @@
           "group": "7_access@3"
         },
         {
+          "command": "SAS.clinical.showAccessReport",
+          "when": "(view == clinicalrepositorydataprovider || view == clinicalsearchprovider) && viewItem =~ /;hasMembership;/ && SAS.clinical.isAdmin && !listMultiSelection",
+          "group": "7_access@4"
+        },
+        {
+          "command": "SAS.clinical.exportAccessReport",
+          "when": "(view == clinicalrepositorydataprovider || view == clinicalsearchprovider) && viewItem =~ /;hasMembership;/ && SAS.clinical.isAdmin && !listMultiSelection",
+          "group": "7_access@5"
+        },
+        {
+          "command": "SAS.clinical.newContextFromTemplate",
+          "when": "(view == clinicalrepositorydataprovider || view == clinicalsearchprovider) && viewItem =~ /;canAddContext;/ && viewItem =~ /;canWrite;/ && !listMultiSelection",
+          "group": "1_new@2"
+        },
+        {
           "command": "SAS.clinical.admin.newRole",
           "when": "view == clinicaladminprovider && viewItem =~ /;adminRolesFolder;/",
           "group": "1_roles@0"
@@ -4224,6 +4281,18 @@
         {
           "when": "false",
           "command": "SAS.clinical.changeOwner"
+        },
+        {
+          "when": "false",
+          "command": "SAS.clinical.showAccessReport"
+        },
+        {
+          "when": "false",
+          "command": "SAS.clinical.exportAccessReport"
+        },
+        {
+          "when": "false",
+          "command": "SAS.clinical.newContextFromTemplate"
         },
         {
           "when": "false",

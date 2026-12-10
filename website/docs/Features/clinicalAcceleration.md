@@ -447,6 +447,28 @@ The **Clinical Administration** view, for administrators, lists the roles and gr
 
 You need the **Manage Roles** privilege in the context, and the extension tells you when you don't have it. Someone who has that privilege but is not an administrator does not see the view: use SAS Clinical Acceleration Repository for it.
 
+### Create a context from a template
+
+Right-click a context and select **New Context from Template...** to create a context and its folders in one step. Choose the kind of context, give it a name and choose a folder layout. The extension lists the folders it will create and asks you to confirm. Afterwards it offers **Add a Manager Role**, because a new context has no roles.
+
+The first layout is built in: **Basic layout** creates `data/sdtm`, `data/adam`, `programs`, `outputs` and `documentation`. To offer your team's own layouts, list them in the `SAS.clinical.contextTemplates` setting:
+
+```json
+"SAS.clinical.contextTemplates": [
+  {
+    "name": "SDTM and ADaM",
+    "description": "Datasets, programs and outputs",
+    "folders": ["data/sdtm", "data/adam", "programs/tables", "outputs"]
+  }
+]
+```
+
+Each folder is a path inside the new context. The extension creates the folders above the one it is making first. If one of them cannot be created, the extension says which, and the ones before it stay.
+
+### Access report
+
+Administrators can right-click a context and select **Show Access Report...** to see in one page who can see and change what in it: the members, the roles with their privileges and members, the groups, and the permissions. You choose whether to include the contexts inside it (at most 30 contexts, because each one takes several requests to the server). The report opens in the Viewer. Anything the server does not let you read is marked **Not available to you** instead of failing the report. **Export Access Report...** saves the report as an HTML file, or the same facts as a CSV file with one row per fact.
+
 ### Delete a context
 
 Administrators can delete a context with **Delete Context for Good...**. Unlike a file or folder, a context is **not** moved to a recycle bin: it is gone for good, together with its folders and files, its roles and its groups. The extension asks you to confirm twice: first in a warning that names what is lost, then by typing the name of the context.
