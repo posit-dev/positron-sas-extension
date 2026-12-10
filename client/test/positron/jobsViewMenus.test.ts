@@ -14,8 +14,15 @@ interface MenuEntry {
   group?: string;
 }
 
+// Walk up to the extension manifest: this runs both from client/test
+// (ts-node) and from client/out/test (VS Code host), and client/ has its own
+// package.json without contributions.
+let root = __dirname;
+while (!fs.existsSync(path.join(root, "package.nls.json"))) {
+  root = path.dirname(root);
+}
 const pkg = JSON.parse(
-  fs.readFileSync(path.join(__dirname, "../../../package.json"), "utf8"),
+  fs.readFileSync(path.join(root, "package.json"), "utf8"),
 );
 const menus: Record<string, MenuEntry[]> = pkg.contributes.menus;
 const views: Record<string, { id: string }[]> = pkg.contributes.views;
