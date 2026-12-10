@@ -21,6 +21,22 @@ commands to run from a tool, so guide the user through the steps and say what
 each one does. The server enforces every rule; if it refuses something, the
 extension shows the server's reason in plain words.
 
+## Where to find what
+
+Say exactly where something is shown; don't guess:
+
+- **Members of a context** (users and groups): **Manage Members...** on the
+  context, or the **Members** row of **Clinical Repository Properties**.
+  **Manage Members...** shows and changes membership only; it does not show
+  roles or privileges.
+- **Roles** (with their privileges and members) and **groups**: the **Clinical
+  Administration** view, for the context selected in the Clinical Repository.
+  Administrators only.
+- **What the user may do in a context**: **Clinical Repository Properties >
+  Your privileges**.
+- **Who can see and change what, in one page**: **Show Access Report...**
+  (administrators).
+
 ## Who sees what
 
 - **Administrators** are members of the `ClinicalAdministrators` group. The
@@ -56,6 +72,9 @@ layout: it goes under an indication.
   the person who created it. The message after **New Context...** offers **Add a
   Manager Role** (a role with every privilege, with the user as its member).
   Without a role, closing the context fails for lack of **Manage State**.
+- **Only members of the context above can be added to a context inside it.**
+  To give someone access to a project, add them to its organization first, then
+  to the project. An empty list in **Manage Members...** usually means this.
 - **Only members of a context can hold a role** there. Add people with **Manage
   Members...** first, then **Add Members...** on the role.
 - **Closing a context closes the contexts inside it.** Reopening asks whether to
