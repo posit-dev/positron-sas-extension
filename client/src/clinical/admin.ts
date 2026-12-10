@@ -58,6 +58,46 @@ export function isClinicalAdmin(accessToken?: string): boolean {
   return tokenAuthorities(accessToken).includes(CLINICAL_ADMINISTRATORS);
 }
 
+type Listener = () => void;
+let detectedAdmin = false;
+const adminListeners = new Set<Listener>();
+
+/** Whether the signed-in user was last detected as an administrator. */
+export function isDetectedClinicalAdmin(): boolean {
+  return detectedAdmin;
+}
+
+/** Record the detection result (from the repository probe) and tell listeners. */
+export function setDetectedClinicalAdmin(value: boolean): void {
+  if (value !== detectedAdmin) {
+    detectedAdmin = value;
+    adminListeners.forEach((listener) => listener());
+  }
+}
+
+export function onDidChangeDetectedClinicalAdmin(listener: Listener): {
+  dispose(): void;
+} {
+  adminListeners.add(listener);
+  return { dispose: () => adminListeners.delete(listener) };
+}
+
+/**
+ * The Clinical Repository header: the signed-in user, marked when the token
+ * makes them an administrator (`ClinicalAdministrators`), so the detection
+ * that gates the administration commands is visible.
+ */
+export function repositoryHeader(
+  user: string | undefined,
+  admin: boolean,
+  adminLabel = "Administrator",
+): string | undefined {
+  if (!admin) {
+    return user;
+  }
+  return user ? `${user} · ${adminLabel}` : adminLabel;
+}
+
 /** What the server's refusals of administrative requests mean. */
 export type AdminErrorKind =
   /** 145021: the action needs administrator mode and the user is no admin. */
