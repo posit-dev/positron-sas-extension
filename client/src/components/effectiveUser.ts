@@ -5,6 +5,7 @@
 // account: a second Viya account, a run-as compute context, an ssh profile
 // with another username, an ITC/IOM login. Nothing here imports `vscode`, so
 // the logic is unit-testable.
+import { tokenClaim } from "./tokenClaims";
 
 /** The account signed in to SAS Viya (and Clinical Acceleration). */
 export interface AccountUser {
@@ -12,6 +13,27 @@ export interface AccountUser {
   user: string;
   /** The display name, when it differs from the id. */
   name?: string;
+  /**
+   * Acting as a SAS administrator: the user opted in to the assumable group
+   * SASAdministrators when signing in, so the token's scopes carry it.
+   */
+  sasAdministrator?: boolean;
+}
+
+/** The assumable group of SAS Viya administrators. */
+export const SAS_ADMINISTRATORS = "SASAdministrators";
+
+/**
+ * Whether a SAS Logon token acts as SAS administrator. SASAdministrators is an
+ * assumable group: it is a scope of the token only when the user opted in at
+ * sign-in, so membership alone doesn't make this true.
+ */
+export function isSasAdministratorToken(
+  accessToken: string | undefined,
+): boolean {
+  return tokenClaim(accessToken, "scope", { splitString: true }).includes(
+    SAS_ADMINISTRATORS,
+  );
 }
 
 /** The user SAS reports for a running session (&SYSUSERID). */
@@ -39,6 +61,21 @@ export function effectiveUserName(
   users: ProfileUsers | undefined,
 ): string | undefined {
   return users?.session?.user || users?.account?.user || undefined;
+}
+
+/**
+ * The header of the SAS Viya views: the effective user, marked when the
+ * sign-in acts as SAS administrator.
+ */
+export function viyaHeader(
+  users: ProfileUsers | undefined,
+  adminLabel = "Viya Admin",
+): string | undefined {
+  const user = effectiveUserName(users);
+  if (!users?.account?.sasAdministrator) {
+    return user;
+  }
+  return user ? `${user} · ${adminLabel}` : adminLabel;
 }
 
 /** Whether the effective user is not the local account. */
@@ -93,6 +130,13 @@ export function describeUsers(
   if (accountDiffersFromSession(users)) {
     rows.push([t("Signed in as"), users?.account?.user ?? ""]);
     notes.push(t("SAS runs as a different user than the one signed in."));
+  }
+  if (users?.account?.sasAdministrator) {
+    notes.push(
+      t(
+        "Viya Admin: this sign-in acts as SAS administrator (SASAdministrators was chosen when signing in).",
+      ),
+    );
   }
   if (differsFromLocal(users, localUser)) {
     notes.push(t("This is not your local account."));

@@ -157,9 +157,7 @@ describe("clinical administration", () => {
 describe("Clinical Repository header", () => {
   it("shows the user, marked when they are an administrator", () => {
     expect(repositoryHeader("michael", false)).to.equal("michael");
-    expect(repositoryHeader("michael", true)).to.equal(
-      "michael · Administrator",
-    );
+    expect(repositoryHeader("michael", true)).to.equal("michael · CA Admin");
     expect(repositoryHeader("michael", true, "Admin")).to.equal(
       "michael · Admin",
     );
@@ -167,7 +165,7 @@ describe("Clinical Repository header", () => {
 
   it("shows nothing or the mark alone while the user is unknown", () => {
     expect(repositoryHeader(undefined, false)).to.equal(undefined);
-    expect(repositoryHeader(undefined, true)).to.equal("Administrator");
+    expect(repositoryHeader(undefined, true)).to.equal("CA Admin");
   });
 });
 

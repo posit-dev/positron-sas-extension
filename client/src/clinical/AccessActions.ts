@@ -17,6 +17,7 @@ import {
   Principal,
   diffPermissions,
   isSpecialPrincipal,
+  parentContextName,
   principalLabel,
   withoutMembers,
 } from "./access";
@@ -120,7 +121,14 @@ export class AccessActions {
       members,
     );
     if (candidates.length === 0) {
-      window.showInformationMessage(Messages.MembersNoCandidates);
+      // A context inside another can only take that context's members, so an
+      // empty list there usually means "add them to the context above first".
+      const parent = parentContextName(item.path);
+      window.showInformationMessage(
+        parent
+          ? l10n.t(Messages.MembersOnlyFromParent, { parent, name: item.name })
+          : Messages.MembersNoCandidates,
+      );
       return [];
     }
     return this.pickMany(
@@ -286,7 +294,7 @@ export class AccessActions {
         !existing.some((entry) => entry.principal.id === candidate.id),
     );
     if (candidates.length === 0) {
-      window.showInformationMessage(Messages.MembersNoCandidates);
+      window.showInformationMessage(Messages.AdminNeedsMembers);
       return;
     }
     const pick = await window.showQuickPick(candidates.map(toPick), {

@@ -39,6 +39,7 @@ import { promisify } from "util";
 import { profileConfig } from "../../commands/profile";
 import { getResourceId, isStudioFlowId } from "../../connection/rest/util";
 import { SubscriptionProvider } from "../SubscriptionProvider";
+import { viyaHeader } from "../effectiveUser";
 import { bindUserDescription } from "../effectiveUserView";
 import { ViyaProfile } from "../profile";
 import { ContentModel } from "./ContentModel";
@@ -201,7 +202,9 @@ class ContentDataProvider
     return [
       this._treeView,
       this._dropEditProvider,
-      bindUserDescription(this._treeView),
+      bindUserDescription(this._treeView, (users) =>
+        viyaHeader(users, l10n.t("Viya Admin")),
+      ),
     ];
   }
 
