@@ -4,6 +4,7 @@
 
 ### Features
 
+- **SAS Content** and **SAS Server** show **SAS Administrator** after your name when your SAS Viya sign-in acts as SAS administrator, that is when you chose `SASAdministrators` while signing in (SAS Logon asks members of that group). The status bar tooltip says so too. The **Clinical Repository** already marks Clinical Acceleration administrators the same way
 - **Manage Members...** on a context inside another now says why nobody can be added: only members of the context above can be added, so add them there first. It said "No more users or groups to add were found", which looked like a failed search. **Edit Permissions...** says that only members of the context can be given permissions
 
 - **New Context from Template...** creates a context and a folder layout in one step: a built-in basic layout (`data/sdtm`, `data/adam`, `programs`, `outputs`, `documentation`), or the layouts listed in the new `SAS.clinical.contextTemplates` setting. **Show Access Report...** shows administrators, in the Viewer, who can see and change what in a context: its members, its roles with their privileges and members, its groups and its permissions, for the context or also the contexts inside it. **Export Access Report...** saves it as HTML or CSV. Posit Assistant also gets a skill for administering SAS Clinical Acceleration. Not yet checked with SAS Clinical Acceleration accounts other than an administrator's ([#270](https://github.com/posit-dev/positron-sas-extension/issues/270))

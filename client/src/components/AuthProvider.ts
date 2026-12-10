@@ -108,6 +108,11 @@ export function getSignedInAccount():
   return activeProvider?.signedInAccount();
 }
 
+/** The access token of that session, without a request. */
+export function getSignedInAccessToken(): string | undefined {
+  return activeProvider?.signedInAccessToken();
+}
+
 /** Whether the active profile's session is a Posit Workbench token. */
 export function usesWorkbenchToken(): boolean {
   return activeProvider?.usesWorkbenchToken() ?? false;
@@ -170,6 +175,16 @@ export class SASAuthProvider implements AuthenticationProvider, Disposable {
     }
     return this._lastSession?.id === profileName
       ? this._lastSession.account
+      : undefined;
+  }
+
+  signedInAccessToken(): string | undefined {
+    const profileName = profileConfig.getActiveProfile();
+    if (this._workbench?.profileName === profileName) {
+      return this._workbench.session.accessToken;
+    }
+    return this._lastSession?.id === profileName
+      ? this._lastSession.accessToken
       : undefined;
   }
 

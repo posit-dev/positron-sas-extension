@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import { isAxiosError } from "axios";
 
+import { tokenClaim } from "../components/tokenClaims";
+
 /**
  * Administration of SAS Clinical Acceleration has two modes that exclude each
  * other (verified on a server):
@@ -31,26 +33,7 @@ export function adminRequestConfig(): { headers: Record<string, string> } {
  * server decides what the user may do. This only decides what to offer.
  */
 export function tokenAuthorities(accessToken?: string): string[] {
-  const payload = accessToken?.split(".")[1];
-  if (!payload) {
-    return [];
-  }
-  try {
-    const claims: unknown = JSON.parse(
-      Buffer.from(payload, "base64url").toString("utf8"),
-    );
-    if (claims && typeof claims === "object" && "authorities" in claims) {
-      const { authorities } = claims;
-      if (Array.isArray(authorities)) {
-        return authorities.filter(
-          (authority): authority is string => typeof authority === "string",
-        );
-      }
-    }
-  } catch {
-    // Not a JWT (an opaque token): no groups can be read from it.
-  }
-  return [];
+  return tokenClaim(accessToken, "authorities");
 }
 
 /** True when the token says the user is a Clinical Acceleration administrator. */
