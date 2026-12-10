@@ -7,6 +7,7 @@ import {
   ADMIN_AUTHORIZATION_HEADER,
   adminErrorKind,
   adminRequestConfig,
+  isAdminModeFixable,
   isClinicalAdmin,
   isDetectedClinicalAdmin,
   onDidChangeDetectedClinicalAdmin,
@@ -117,6 +118,9 @@ describe("clinical administration", () => {
       expect(adminErrorKind(refusal(400, { errorCode: 145111 }))).to.equal(
         "closedItem",
       );
+      expect(adminErrorKind(refusal(403, { errorCode: 145193 }))).to.equal(
+        "noAdminPermission",
+      );
     });
 
     it("leaves other errors alone", () => {
@@ -127,6 +131,25 @@ describe("clinical administration", () => {
         .undefined;
       expect(adminErrorKind(new Error("boom"))).to.be.undefined;
       expect(adminErrorKind(undefined)).to.be.undefined;
+    });
+  });
+
+  describe("isAdminModeFixable", () => {
+    it("is true for the refusals administrator mode resolves", () => {
+      for (const kind of [
+        "adminRequired",
+        "noAdminPermission",
+        "privilegeMissing",
+      ] as const) {
+        expect(isAdminModeFixable(kind)).to.be.true;
+      }
+    });
+
+    it("is false for the others, where a repeat would not help", () => {
+      // The header is refused inside a context, and a closed item stays closed.
+      expect(isAdminModeFixable("adminNotAllowed")).to.be.false;
+      expect(isAdminModeFixable("closedItem")).to.be.false;
+      expect(isAdminModeFixable(undefined)).to.be.false;
     });
   });
 });

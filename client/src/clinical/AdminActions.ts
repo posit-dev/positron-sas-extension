@@ -386,7 +386,13 @@ export class AdminActions {
   /** False, with a message, when the user is known not to manage roles. */
   private async mayManageRoles(context: RepositoryItem): Promise<boolean> {
     const privileges = await this.model.getPrivileges(context.id);
-    if (privileges && !privileges.manageRoles) {
+    // An administrator needs no role on a top-level context: the server
+    // allows it in administrator mode.
+    if (
+      privileges &&
+      !privileges.manageRoles &&
+      !(await this.model.canUseAdminMode(context))
+    ) {
       window.showWarningMessage(Messages.AdminPrivilegeMissing);
       return false;
     }

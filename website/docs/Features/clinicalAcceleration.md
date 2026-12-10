@@ -403,6 +403,8 @@ The server returns the manifest of a run only while its `.cmnf` file is unchange
 
 Some actions are for administrators of SAS Clinical Acceleration, meaning members of the `ClinicalAdministrators` group. The extension reads that from your SAS Viya sign-in and shows these actions only to administrators. Other actions on contexts (organizations, business units, projects, studies and so on) depend on the privileges that roles give you in that context, and the extension shows them to anyone who can write there. In both cases the server decides: if it refuses an action, the message says why.
 
+An administrator can also change the members, roles and permissions of an organization or business unit that they do not own and hold no role in. The extension tries the change as it is, and when the server refuses it, repeats it in administrator mode, which is only available for those top-level contexts.
+
 ### Create a context
 
 Administrators see **New Context...** in the title bar of the **Clinical Repository** view. It creates an organization or a business unit at the top level. To create a context inside another one, right-click the context and select **New Context...**. The extension offers only the kinds that the server allows there. In a standard installation, an organization holds projects, and a project holds analyses. A business unit holds therapeutic areas and drugs, a drug holds indications, an indication holds studies, and a study holds deliveries. Folders and files can go in any of them with **New Folder** and **Upload**.
@@ -431,13 +433,13 @@ Right-click a context and select **Manage Members...** to add or remove its memb
 
 Administrators can right-click a context and select **Edit Permissions...** to change the permissions on it. Select who to change (the owner, the members, or a user or group with its own entry), then set **Read**, **Write**, **Delete** and **Admin** to **Allow**, **Not set** or **Deny** in turn. **Add a user or group...** gives a member an entry of their own, and **Remove this entry** removes one. The extension lists each change and asks you to confirm, because a wrong permission can stop people from working in the context.
 
-**Change Owner...** makes another user the owner of the context.
+**Change Owner...** makes another user the owner of the context. The new owner must already be a member of the context, so the extension offers only the members; add someone with **Manage Members...** first.
 
 ### Roles and groups
 
 A **role** gives its members privileges in a context, such as closing it (Manage State), changing its members (Manage Membership) or deleting things for good (Permanently Delete Items). A **group** collects users, so that they can be given roles and permissions together. Both belong to one context.
 
-The **Clinical Administration** view, for administrators, lists the roles and groups of the context you select in the **Clinical Repository** view. A role shows its privileges and members; a group shows its members. A role that comes from a context above is marked **inherited**: change it in the context where it was created.
+The **Clinical Administration** view, for administrators, lists the roles and groups of the context you select in the **Clinical Repository** view. A role shows its privileges and members; a group shows its members. The view lists the roles created in the selected context. A role also gives its members their privileges in the contexts inside it, but it appears only in the context where it was created: select that context to change it.
 
 - **New Role...**: right-click **Roles**. Give it a name and an optional description, then choose **Manager: every privilege**, or select the privileges one by one.
 - **Edit Privileges...**: right-click a role to change its privileges.
@@ -489,4 +491,8 @@ A server can still refuse an action, such as a check-out without write permissio
 
 - The views use the active SAS Viya profile. Switch profiles to work with another server.
 - The views do not detect changes made by other users or other applications. Click **Refresh** to see them.
-- You cannot restore deleted items or change permissions. Use SAS Clinical Acceleration for those tasks.
+- You cannot restore deleted files and folders from the recycle bin. Use the Manage Data Repository application of SAS Clinical Acceleration for that.
+- You can change the permissions of a context (organization, study and so on), but not those of a single file or folder.
+- Administration covers contexts, their members, roles, groups, permissions and owner. It does not cover the users themselves (they come from SAS Viya), the signature reasons and roles (an administrator sets them on the server), clinical workflows, or the configuration of SAS Clinical Acceleration. Use SAS Clinical Acceleration Repository for those.
+- A person who holds the **Manage Roles** privilege but is not an administrator does not see the **Clinical Administration** view.
+- The administration commands were checked against SAS Clinical Acceleration with an administrator account. Other accounts, and servers set up differently, can behave differently: the server decides what each person may do, and the message from the server says why when it refuses.

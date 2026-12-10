@@ -58,8 +58,14 @@ export class AccessActions {
   async manageMembers(item: RepositoryItem): Promise<void> {
     // The server enforces the privilege. Only stop early when it is known to
     // be missing.
+    // An administrator needs no role on a top-level context: the server
+    // allows it in administrator mode.
     const privileges = await this.model.getPrivileges(item.id);
-    if (privileges && !privileges.manageMembership) {
+    if (
+      privileges &&
+      !privileges.manageMembership &&
+      !(await this.model.canUseAdminMode(item))
+    ) {
       window.showWarningMessage(Messages.MembersPrivilegeMissing);
       return;
     }
@@ -387,19 +393,13 @@ export class AccessActions {
   /** Make another user the owner of an item. */
   async changeOwner(item: RepositoryItem): Promise<void> {
     try {
-      const search = await window.showInputBox({
-        title: Messages.ChangeOwnerTitle,
-        prompt: Messages.MembersSearchPrompt,
-        ignoreFocusOut: true,
-      });
-      if (search === undefined) {
-        return;
-      }
-      const candidates = (
-        await this.model.getMemberCandidates(item.id, search)
-      ).filter((candidate) => candidate.typeId === "user");
+      // The owner must be a member of the context: the server answers any
+      // other choice with an error (500) that says so only in its details.
+      const candidates = (await this.model.getMembers(item.id)).filter(
+        (member) => member.typeId === "user" && member.id !== item.owner,
+      );
       if (candidates.length === 0) {
-        window.showInformationMessage(Messages.MembersNoCandidates);
+        window.showInformationMessage(Messages.ChangeOwnerNoMembers);
         return;
       }
       const pick = await window.showQuickPick(candidates.map(toPick), {

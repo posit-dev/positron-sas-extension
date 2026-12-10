@@ -23,7 +23,12 @@ import {
   parsePrincipals,
 } from "./access";
 import { getActionToken, pollActionStatus } from "./actionStatus";
-import { adminErrorKind, adminRequestConfig, isClinicalAdmin } from "./admin";
+import {
+  adminErrorKind,
+  adminRequestConfig,
+  isAdminModeFixable,
+  isClinicalAdmin,
+} from "./admin";
 import { buildAuditEntriesUrl } from "./auditQuery";
 import {
   AUDIT_ACTIONS,
@@ -472,11 +477,12 @@ export class RepositoryModel {
   }
 
   /**
-   * Run a request that changes who has access. It is first sent as it is;
-   * when the server says it is for administrators (error 145021) and the user
-   * is one, it is sent again in administrator mode. Where a request needs the
-   * header depends on the context, and the header is refused where it is not
-   * needed (error 145022), so it is not sent unless the server asks.
+   * Run a request that changes who has access. It is first sent as it is.
+   * When the server refuses it in a way administrator mode resolves (see
+   * `isAdminModeFixable`) and the user is an administrator, it is sent again
+   * in administrator mode. The header is refused inside a context (error
+   * 145022), so it is not sent unless the server asks; and if the repeat
+   * fails too, the first refusal is the one reported.
    */
   private async withAdminFallback<T>(
     run: (config: { headers: Record<string, string> }) => Promise<T>,
@@ -484,11 +490,25 @@ export class RepositoryModel {
     try {
       return await run({ headers: {} });
     } catch (error) {
-      if (adminErrorKind(error) === "adminRequired" && (await this.isAdmin())) {
-        return run(adminRequestConfig());
+      if (isAdminModeFixable(adminErrorKind(error)) && (await this.isAdmin())) {
+        try {
+          return await run(adminRequestConfig());
+        } catch {
+          throw error;
+        }
       }
       throw error;
     }
+  }
+
+  /**
+   * Whether an administrator can act on this item in administrator mode:
+   * only a top-level context, where it replaces the privileges a role gives.
+   * Callers then leave the server to decide instead of stopping on a
+   * privilege the administrator does not hold.
+   */
+  async canUseAdminMode(item: RepositoryItem): Promise<boolean> {
+    return (await this.isTopLevel(item)) && (await this.isAdmin());
   }
 
   /** The users and groups that are members of a context. */
