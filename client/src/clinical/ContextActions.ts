@@ -46,6 +46,8 @@ export class ContextActions {
     private readonly refresh: () => void,
     /** Called after a context was deleted, to close what showed it. */
     private readonly onDeleted: (item: RepositoryItem) => Promise<void>,
+    /** Called when the user asks, after creating a context, for its first role. */
+    private readonly onSetUpRole: (item: RepositoryItem) => Promise<void>,
   ) {}
 
   /**
@@ -88,15 +90,22 @@ export class ContextActions {
       return;
     }
     try {
-      await this.model.createContext(parent, name, type.id);
+      const created = await this.model.createContext(parent, name, type.id);
       const message = l10n.t(Messages.ContextCreationSuccess, {
         type: type.name,
         name,
         location,
       });
       this.output.info(message);
-      window.showInformationMessage(message);
       this.refresh();
+      // A new context has no roles, so offer the first one at once.
+      const choice = await window.showInformationMessage(
+        message,
+        Messages.SetUpRoleAction,
+      );
+      if (choice === Messages.SetUpRoleAction) {
+        await this.onSetUpRole(created);
+      }
     } catch (error) {
       this.fail(
         l10n.t(Messages.ContextCreationError, {

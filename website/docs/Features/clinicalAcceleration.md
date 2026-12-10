@@ -407,7 +407,7 @@ Some actions are for administrators of SAS Clinical Acceleration, meaning member
 
 Administrators see **New Context...** in the title bar of the **Clinical Repository** view. It creates an organization or a business unit at the top level. To create a context inside another one, right-click the context and select **New Context...**. The extension offers only the kinds that the server allows there. In a standard installation, an organization holds projects, and a project holds analyses. A business unit holds therapeutic areas and drugs, a drug holds indications, an indication holds studies, and a study holds deliveries. Folders and files can go in any of them with **New Folder** and **Upload**.
 
-A new context has no roles, so nobody has privileges in it yet: the person who created it owns it, but cannot, for example, close it. Add a role in SAS Clinical Acceleration Repository.
+A new context has no roles, so nobody has privileges in it yet: the person who created it owns it, but cannot, for example, close it. The message that follows the creation offers **Add a Manager Role**, which creates a role named Manager with every privilege and adds you to it. You can also do this later: right-click the context and select **Add a Manager Role...**, or work with [roles and groups](#roles-and-groups).
 
 ### Rename a context
 
@@ -432,6 +432,20 @@ Right-click a context and select **Manage Members...** to add or remove its memb
 Administrators can right-click a context and select **Edit Permissions...** to change the permissions on it. Select who to change (the owner, the members, or a user or group with its own entry), then set **Read**, **Write**, **Delete** and **Admin** to **Allow**, **Not set** or **Deny** in turn. **Add a user or group...** gives a member an entry of their own, and **Remove this entry** removes one. The extension lists each change and asks you to confirm, because a wrong permission can stop people from working in the context.
 
 **Change Owner...** makes another user the owner of the context.
+
+### Roles and groups
+
+A **role** gives its members privileges in a context, such as closing it (Manage State), changing its members (Manage Membership) or deleting things for good (Permanently Delete Items). A **group** collects users, so that they can be given roles and permissions together. Both belong to one context.
+
+The **Clinical Administration** view, for administrators, lists the roles and groups of the context you select in the **Clinical Repository** view. A role shows its privileges and members; a group shows its members. A role that comes from a context above is marked **inherited**: change it in the context where it was created.
+
+- **New Role...**: right-click **Roles**. Give it a name and an optional description, then choose **Manager: every privilege**, or select the privileges one by one.
+- **Edit Privileges...**: right-click a role to change its privileges.
+- **Add Members...**: add users to a role or a group. Only members of the context can hold a role: add other users to the context first with **Manage Members...**.
+- **Remove Member...**: right-click a member to take it out of the role or group.
+- **New Group...** and **Delete Group...**, **Delete Role...**: create and delete groups, and delete roles. Deleting a role takes the privileges it gave away from its members, so the extension asks first.
+
+You need the **Manage Roles** privilege in the context, and the extension tells you when you don't have it. Someone who has that privilege but is not an administrator does not see the view: use SAS Clinical Acceleration Repository for it.
 
 ### Delete a context
 

@@ -51,12 +51,19 @@ export const buildMembershipUrl = (contextId: string): string =>
   `/clinicalRepository/memberships/${encodeURIComponent(contextId)}`;
 
 /** Users and groups that can be added to a context; `search` narrows them. */
-export function buildCandidatesUrl(
+export const buildCandidatesUrl = (
   contextId: string,
   search: string | undefined,
   limit: number,
+): string => candidatesUrl(buildMembersUrl(contextId), search, limit);
+
+/** The candidates of any members collection (context, role or group). */
+export function candidatesUrl(
+  membersUrl: string,
+  search: string | undefined,
+  limit: number,
 ): string {
-  let url = `${buildMembersUrl(contextId)}/candidates?limit=${limit}`;
+  let url = `${membersUrl}/candidates?limit=${limit}`;
   // The filter language has no escape for a quote, and names have none.
   const text = search?.replace(/'/g, "").trim();
   if (text) {

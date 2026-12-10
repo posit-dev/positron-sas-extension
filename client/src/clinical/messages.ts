@@ -16,6 +16,68 @@ import type { SigningStatus } from "./types";
 import type { CheckInBlock, ValidationError } from "./utils";
 
 export const Messages = {
+  AdminNoContext: l10n.t(
+    "Select a context in the Clinical Repository to see its roles and groups.",
+  ),
+  AdminRoles: l10n.t("Roles"),
+  AdminGroups: l10n.t("Groups"),
+  AdminPrivileges: l10n.t("Privileges"),
+  AdminMembers: l10n.t("Members"),
+  AdminInherited: l10n.t("inherited"),
+  AdminLoadError: l10n.t("Unable to read the roles and groups. {message}"),
+  AdminNeedsMembers: l10n.t(
+    "Only members of the context can be added here. Add them to the context first with Manage Members.",
+  ),
+  AdminPrivilegeMissing: l10n.t(
+    "You do not have the Manage Roles privilege here, so the server will not change roles or groups. Ask an administrator.",
+  ),
+  NewRoleTitle: l10n.t("New Role"),
+  NewRoleNamePrompt: l10n.t("Enter the name of the new role."),
+  NewRoleDescriptionPrompt: l10n.t("Enter an optional description."),
+  NewRoleTemplateAll: l10n.t("Manager: every privilege"),
+  NewRoleTemplateChoose: l10n.t("Choose the privileges..."),
+  NewRoleTemplatePrompt: l10n.t("Which privileges should the role have?"),
+  RolePickPrivileges: l10n.t("Select the privileges of the role {name}."),
+  RoleCreated: l10n.t('Created the role "{name}" in "{context}".'),
+  RoleCreateError: l10n.t('Unable to create the role "{name}". {message}'),
+  RolePrivilegesChanged: l10n.t('Changed the privileges of the role "{name}".'),
+  RolePrivilegesError: l10n.t(
+    'Unable to change the privileges of the role "{name}". {message}',
+  ),
+  RolePrivilegesNothing: l10n.t("The privileges are unchanged."),
+  RoleDeleteAction: l10n.t("Delete"),
+  RoleDeleteConfirm: l10n.t('Delete the role "{name}"?'),
+  RoleDeleteDetail: l10n.t(
+    "Its members lose the privileges it gives them in this context.",
+  ),
+  RoleDeleted: l10n.t('Deleted the role "{name}".'),
+  RoleDeleteError: l10n.t('Unable to delete the role "{name}". {message}'),
+  SetUpRoleAction: l10n.t("Add a Manager Role"),
+  SetUpRoleDone: l10n.t(
+    'Created the role "{name}" in "{context}" with every privilege{added}.',
+  ),
+  SetUpRoleAddedYou: l10n.t(" and added you to it"),
+  SetUpRoleNotAdded: l10n.t(
+    'Created the role "{name}", but could not add you to it. {message}',
+  ),
+  SetUpRoleError: l10n.t('Unable to set up the role in "{context}". {message}'),
+  NewGroupTitle: l10n.t("New Group"),
+  NewGroupNamePrompt: l10n.t("Enter the name of the new group."),
+  GroupCreated: l10n.t('Created the group "{name}" in "{context}".'),
+  GroupCreateError: l10n.t('Unable to create the group "{name}". {message}'),
+  GroupDeleteConfirm: l10n.t('Delete the group "{name}"?'),
+  GroupDeleteDetail: l10n.t(
+    "Its members stay in the context, but lose what the group gave them.",
+  ),
+  GroupDeleted: l10n.t('Deleted the group "{name}".'),
+  GroupDeleteError: l10n.t('Unable to delete the group "{name}". {message}'),
+  AdminMembersPick: l10n.t("Select who to add to {name}."),
+  AdminMembersRemoveConfirm: l10n.t('Remove {member} from "{name}"?'),
+  AdminMembersAddConfirm: l10n.t('Add {count} member(s) to "{name}"?'),
+  AdminMembersChanged: l10n.t('Updated the members of "{name}".'),
+  AdminMembersError: l10n.t(
+    'Unable to update the members of "{name}". {message}',
+  ),
   ManageMembersTitle: l10n.t("Manage Members"),
   MembersAddAction: l10n.t("Add members..."),
   MembersRemoveAction: l10n.t("Remove members..."),
