@@ -9,6 +9,7 @@ import {
   logoutFromDiscovery,
   logoutUrl,
   postLogoutReturnUri,
+  profileForSasLogon,
   redirectAccepted,
   returnedFromLogout,
   sameAccount,
@@ -17,6 +18,32 @@ import {
 } from "../../src/components/switchUser";
 
 describe("switch user", () => {
+  it("signs in with the built-in client where a redirect to Positron can't arrive", () => {
+    const profile = {
+      endpoint: "https://viya.example.com",
+      clientId: "vscode-positron",
+      clientSecret: "",
+    };
+    expect(profileForSasLogon(profile, { browser: true })).to.deep.equal({
+      endpoint: "https://viya.example.com",
+    });
+    // A computer keeps the client; the profile itself is not changed.
+    expect(profileForSasLogon(profile, { browser: false })).to.equal(profile);
+    expect(profile.clientId).to.equal("vscode-positron");
+  });
+
+  it("says that the code is pasted when signing in from a browser", () => {
+    const paste = (browser: boolean, workbenchToken: boolean) =>
+      switchConsequences({
+        workbenchToken,
+        browser,
+        runningConsole: false,
+      }).filter((line) => line.includes("authorization code"));
+    expect(paste(true, true)).to.have.length(1);
+    expect(paste(false, true)).to.have.length(0);
+    expect(paste(true, false)).to.have.length(0);
+  });
+
   it("builds the SASLogon logout URL", () => {
     expect(logoutUrl("https://viya.example.com")).to.equal(
       "https://viya.example.com/SASLogon/logout.do",
