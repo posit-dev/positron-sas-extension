@@ -88,10 +88,12 @@ Ask your SAS administrator to register a client like this (the SAS Logon client 
 | `allowpublic`            | `true` (the extension signs in with PKCE and sends no secret)          |
 | client secret            | set explicitly to an **empty string** (see below)                      |
 | `redirect_uri`           | `positron://posit.positron-sas`, **and no other address**              |
-| `scope`                  | the same as the `vscode` client, for example `openid`, `uaa.user`, `*` |
+| `scope`                  | `openid`, `uaa.user`, **without `*`** (see below)                      |
 | `autoapprove`            | `true`                                                                 |
 
 Setting `allowpublic` is not enough. SAS Logon only accepts the token request of a client without a secret when the client's secret is an empty string, as it is for the built-in `vscode` client. A client created without any secret answers the extension's token request with `401 invalid_client` ("Missing credentials"), even though the browser part of the sign-in worked. Create the client with `"client_secret": ""`, or set it afterwards with `PUT /SASLogon/oauth/clients/<id>/secret` and the body `{"secret": ""}`. To check, send a token request for a made-up code (`grant_type=authorization_code`, `code=x`, a `code_verifier` and the `client_id`, with an empty `client_secret`): a working client answers `400 invalid_grant`, and a client that is not public answers `401`.
+
+Leave `*` out of the scopes. With `*`, the client also requests the assumable group `SASAdministrators`, and SAS Logon asks its members to opt in to it on an "Authorize Access" page, once per browser session. That page is a form, and Chrome does not follow the redirect into Positron that the form answers with, because SAS Logon only allows forms to lead back to SAS Logon itself (`form-action 'self'`). The sign-in then hangs until the browser tab is reloaded. Other group memberships still reach the token without `*`. Members of `SASAdministrators` don't get the opt-in with this client; to act as `SASAdministrators`, sign in with the built-in client (remove `clientId`).
 
 The redirect address has to be the only one, because the extension doesn't send a `redirect_uri` and SAS Logon only picks one for a client that has exactly one. Then set `"clientId"` in the connection profile to the new client's id and leave `clientSecret` out. Positron asks once whether the extension may open the link; tick **Do not ask me again for this extension**.
 
