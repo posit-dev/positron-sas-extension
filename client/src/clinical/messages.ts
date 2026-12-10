@@ -112,6 +112,9 @@ export const Messages = {
   MembersPickToAdd: l10n.t("Select the users and groups to add to {name}."),
   MembersPickToRemove: l10n.t("Select the members to remove from {name}."),
   MembersNoCandidates: l10n.t("No more users or groups to add were found."),
+  MembersOnlyFromParent: l10n.t(
+    'Only members of "{parent}" can be added to "{name}". Add them to "{parent}" first.',
+  ),
   MembersNone: l10n.t("{name} has no members."),
   MembersConfirmAdd: l10n.t("Add {count} member(s) to {name}?"),
   MembersConfirmRemove: l10n.t("Remove {count} member(s) from {name}?"),

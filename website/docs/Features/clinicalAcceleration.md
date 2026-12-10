@@ -429,6 +429,8 @@ Select a context to see its access in the **Clinical Repository Properties** vie
 
 Right-click a context and select **Manage Members...** to add or remove its members. Choose **Add members...** to search users and groups by part of their name (or leave the search empty to list the first ones) and select the ones to add. Choose **Remove members...** to select current members to remove. The extension lists what it is about to do and asks you to confirm. You need the **Manage Membership** privilege, which a role in the context gives you.
 
+A context inside another can only take members of the context above it. To give someone access to a project, add them to its organization first, then to the project. If nobody is left to add, the extension says which context to add them to first.
+
 ### Edit permissions and change the owner
 
 Administrators can right-click a context and select **Edit Permissions...** to change the permissions on it. Select who to change (the owner, the members, or a user or group with its own entry), then set **Read**, **Write**, **Delete** and **Admin** to **Allow**, **Not set** or **Deny** in turn. **Add a user or group...** gives a member an entry of their own, and **Remove this entry** removes one. The extension lists each change and asks you to confirm, because a wrong permission can stop people from working in the context.

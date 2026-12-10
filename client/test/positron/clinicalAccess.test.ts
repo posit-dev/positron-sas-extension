@@ -14,6 +14,7 @@ import {
   deniedPermissions,
   diffPermissions,
   isSpecialPrincipal,
+  parentContextName,
   parseAcl,
   parsePrincipals,
   principalLabel,
@@ -252,5 +253,17 @@ describe("clinical access", () => {
       });
       expect(buildPermissionsUpdate({})).to.deep.equal({ version: 1 });
     });
+  });
+});
+
+describe("parentContextName", () => {
+  it("names the context a context is in", () => {
+    expect(parentContextName("/PositDemo/SAS-Demo")).to.equal("PositDemo");
+    expect(parentContextName("/Org/Project/Analysis")).to.equal("Project");
+  });
+
+  it("has none at the top level", () => {
+    expect(parentContextName("/PositDemo")).to.equal(undefined);
+    expect(parentContextName("/")).to.equal(undefined);
   });
 });

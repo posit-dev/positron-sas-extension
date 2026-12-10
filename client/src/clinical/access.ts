@@ -72,6 +72,16 @@ export function candidatesUrl(
   return url;
 }
 
+/**
+ * The name of the context a context is in, from its repository path, or
+ * undefined at the top level. Only that context's members can be added to a
+ * context inside it.
+ */
+export function parentContextName(path: string): string | undefined {
+  const segments = path.split("/").filter((segment) => segment !== "");
+  return segments.length > 1 ? segments[segments.length - 2] : undefined;
+}
+
 /** Candidates that are not members yet, by id. */
 export const withoutMembers = (
   candidates: Principal[],
