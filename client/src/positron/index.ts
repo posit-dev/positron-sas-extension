@@ -390,7 +390,7 @@ export function startSasConsole(): Promise<boolean> {
  * after the switch (a Quarto cell) waits for this console instead of starting
  * another.
  */
-function startConsoleForProfile(profile: string): Promise<boolean> {
+export function startConsoleForProfile(profile: string): Promise<boolean> {
   const api = getPositronApi();
   if (!api) {
     return Promise.resolve(false);
@@ -472,6 +472,31 @@ export function registerConsoleSession(session: SASLanguageRuntimeSession): void
  * Called when a SAS console session stops. Clears the active session only if
  * it is this one, so stopping one console leaves another console active.
  */
+/**
+ * End the SAS consoles of a profile (a user switch: their SAS session belongs
+ * to the user who signed out). Returns how many it ended.
+ */
+export async function endConsolesForProfile(profile: string): Promise<number> {
+  const api = getPositronApi();
+  if (!api) {
+    return 0;
+  }
+  const ids = [...consoleSessions.values()]
+    .filter((session) => session.profileName === profile)
+    .map((session) => session.sessionId);
+  for (const id of ids) {
+    await api.runtime.deleteSession(id);
+  }
+  return ids.length;
+}
+
+/** Whether the profile has a SAS console in this window. */
+export function hasConsoleForProfile(profile: string): boolean {
+  return [...consoleSessions.values()].some(
+    (session) => session.profileName === profile,
+  );
+}
+
 /** The ids of this window's SAS consoles. */
 export function consoleSessionIds(): string[] {
   return [...consoleSessions.keys()];

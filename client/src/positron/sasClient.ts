@@ -1,6 +1,8 @@
 // Copyright © 2026, Posit Software, PBC. All Rights Reserved.
 // SPDX-License-Identifier: Apache-2.0
 
+import type { SessionUser } from "../components/effectiveUser";
+
 /** Sentinel markers wrapping silent execution output to isolate it from log noise. */
 const SENTINEL_START = "~~SAS_START~~";
 const SENTINEL_END = "~~SAS_END~~";
@@ -634,6 +636,25 @@ function parseStringStats(output: string, count: number): StringStats[] {
  * code lines appear in the log BEFORE the sentinel and are never captured as
  * data.
  */
+/** SAS code that reports who the session runs as (parsed by parseSessionUser). */
+export const SESSION_USER_CODE = `
+${SAVE_OPTIONS}
+%put ${SENTINEL_START};
+%put SASUSER=&sysuserid|&syshostname|&sysscp;
+%put ${SENTINEL_END};
+${RESTORE_OPTIONS}
+`;
+
+/** Read the SASUSER record that SESSION_USER_CODE writes. */
+export function parseSessionUser(output: string): SessionUser | undefined {
+  const [record] = parsePrefixedRecords(output, "SASUSER");
+  const [user, host, os] = record ?? [];
+  if (!user) {
+    return undefined;
+  }
+  return { user, host: host || undefined, os: os || undefined };
+}
+
 export class SasClient {
   private readonly columnCache = new Map<string, Promise<ColumnInfo[]>>();
   private readonly foreground: QueuedJob[] = [];
@@ -1452,6 +1473,11 @@ ${queried
   /** Return the GLOBAL and AUTOMATIC macro variables and the WORK tables. */
   async getSessionSnapshot(): Promise<SessionSnapshot> {
     return parseSessionSnapshot(await this.execute(SNAPSHOT_CODE));
+  }
+
+  /** Who the SAS session runs as (&SYSUSERID), which can differ from the local user. */
+  async getSessionUser(): Promise<SessionUser | undefined> {
+    return parseSessionUser(await this.execute(SESSION_USER_CODE, "background"));
   }
 
   /** Delete GLOBAL macro variables. */
