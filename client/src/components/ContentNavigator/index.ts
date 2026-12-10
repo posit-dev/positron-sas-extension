@@ -18,6 +18,7 @@ import {
 
 import { profileConfig } from "../../commands/profile";
 import { viewConnectionType } from "../../connection/ssh/platform";
+import { isPositron } from "../../positron";
 import { openResource } from "../../positron/dataFileEditorFallback";
 import { getGlobalStorageUri } from "../ExtensionContext";
 import LibraryAdapterFactory from "../LibraryNavigator/LibraryAdapterFactory";
@@ -147,7 +148,11 @@ class ContentNavigator implements SubscriptionProvider {
           }
           const extension =
             resource.name?.split(".").pop()?.toLowerCase() || "";
-          if (extension === "sas7bdat") {
+          // In Positron, datasets open in the Data Explorer through the SAS
+          // session (#141), whatever the connection; see defaultOpenResource.
+          // Upstream's table viewer, which only serves SAS Server on SAS
+          // Viya, is for VS Code.
+          if (extension === "sas7bdat" && !isPositron()) {
             await this.openDataset(resource);
             return;
           }

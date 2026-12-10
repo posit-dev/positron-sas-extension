@@ -138,6 +138,8 @@ Restart your Positron session.
 
 You can open .sas7bdat files located in SAS Server with a Viya Connection Profile. On open, a temporary library will be created for the parent directory, and the file contents will be opened in the default Table Viewer.
 
+In Positron, a .sas7bdat file in SAS Content or SAS Server opens in the [Data Explorer](./Features/positron.md#data-explorer) through the SAS session instead, for every connection type.
+
 ## Problems Panel questions
 
 ### Can I change the sort order of the messages in the Problems panel?
