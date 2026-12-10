@@ -1,23 +1,17 @@
 // Copyright © 2026, Posit Software, PBC. All Rights Reserved.
 // SPDX-License-Identifier: Apache-2.0
-import {
-  ProgressLocation,
-  UIKind,
-  Uri,
-  commands,
-  env,
-  l10n,
-  window,
-} from "vscode";
+import { ProgressLocation, Uri, commands, env, l10n, window } from "vscode";
 
 import axios from "axios";
 import { randomUUID } from "crypto";
 
 import { profileConfig } from "../commands/profile";
 import {
+  getSignedInAccessToken,
   getViyaSession,
   signOutForUserSwitch,
   usesWorkbenchToken,
+  waitForWorkbenchReauthorization,
 } from "../components/AuthProvider";
 import { getExtensionId } from "../components/ExtensionContext";
 import { userStore } from "../components/effectiveUser";
@@ -35,6 +29,7 @@ import {
   sameAccount,
   switchConsequences,
   withPostLogoutRedirect,
+  workbenchHomeUrl,
 } from "../components/switchUser";
 import { getAuthLog } from "../connection/rest/auth";
 import {
@@ -74,8 +69,10 @@ export async function switchUser(): Promise<void> {
   // With the logout page's redirect, the browser returns to Positron by
   // itself and the sign-in goes on without a click. The provider has to list
   // Positron's address for that; otherwise the user comes back on their own.
+  // (Not with a Workbench token: the sign-in then goes through Workbench.)
+  const workbench = usesWorkbenchToken();
   const callback =
-    idpLogouts.length === 1
+    idpLogouts.length === 1 && !workbench
       ? postLogoutReturnUri(
           (
             await env.asExternalUri(
@@ -87,10 +84,9 @@ export async function switchUser(): Promise<void> {
   const returnsToPositron =
     !!callback && (await postLogoutRedirectAccepted(idpLogouts[0], callback));
   const switchLabel = l10n.t("Switch User");
-  const workbench = usesWorkbenchToken();
+  const sasLogonLabel = l10n.t("Use SAS Logon");
   const detail = switchConsequences({
     workbenchToken: workbench,
-    browser: env.uiKind === UIKind.Web,
     runningConsole: hasConsoleForProfile(profileName),
     identityProviders: idpLogouts.map((url) => new URL(url).host),
     returnsToPositron,
@@ -104,15 +100,19 @@ export async function switchUser(): Promise<void> {
       : l10n.t("Sign in as another user?"),
     { modal: true, detail },
     switchLabel,
+    ...(workbench ? [sasLogonLabel] : []),
   );
-  if (choice !== switchLabel) {
+  if (choice !== switchLabel && choice !== sasLogonLabel) {
     return;
   }
+  // A Workbench token is replaced by signing in to the integration again.
+  const viaWorkbench = workbench && choice === switchLabel;
+  const previousToken = getSignedInAccessToken();
 
   // The SAS session belongs to the user who signs out.
   await endConsolesForProfile(profileName);
   await commands.executeCommand("SAS.close", true);
-  await signOutForUserSwitch();
+  await signOutForUserSwitch({ sasLogon: workbench && !viaWorkbench });
 
   const state = randomUUID();
   // Listen before the browser can return.
@@ -133,7 +133,11 @@ export async function switchUser(): Promise<void> {
     );
   }
 
-  if (returned) {
+  if (viaWorkbench) {
+    if (!(await reauthorizeInWorkbench(before, previousToken))) {
+      return;
+    }
+  } else if (returned) {
     if ((await returned) !== "returned") {
       return;
     }
@@ -181,6 +185,62 @@ export async function switchUser(): Promise<void> {
   }
   // Start a console for the new user, as a profile switch does.
   void startConsoleForProfile(profileName);
+}
+
+/**
+ * Posit Workbench holds the token of the SAS Viya integration. Open the
+ * Workbench homepage, where the user signs out of the integration and in again
+ * as another account, and wait for the new token. False when the user gave up.
+ */
+async function reauthorizeInWorkbench(
+  before: string | undefined,
+  previousToken: string | undefined,
+): Promise<boolean> {
+  const log = getAuthLog();
+  let home: string | undefined;
+  try {
+    home = workbenchHomeUrl(
+      (await env.asExternalUri(Uri.parse("http://localhost:8787/"))).toString(
+        true,
+      ),
+    );
+  } catch (error) {
+    log.warn(
+      `Could not work out the Posit Workbench address: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+  if (home) {
+    log.info(`Opening the Posit Workbench homepage ${home}`);
+    await env.openExternal(Uri.parse(home));
+  }
+  const result = await window.withProgress(
+    {
+      location: ProgressLocation.Notification,
+      title: home
+        ? l10n.t(
+            "Sign out of the SAS Viya integration in Posit Workbench (Settings, Managed Credentials) and sign in again as the user you want. Positron continues from there.",
+          )
+        : l10n.t(
+            "Open the Posit Workbench homepage, sign out of the SAS Viya integration (Settings, Managed Credentials) and sign in again as the user you want. Positron continues from there.",
+          ),
+      cancellable: true,
+    },
+    (_progress, token) =>
+      waitForWorkbenchReauthorization({
+        before,
+        previousToken,
+        cancelled: () => token.isCancellationRequested,
+      }),
+  );
+  log.info(`Posit Workbench sign-in: ${result}`);
+  if (result === "timeout") {
+    void window.showWarningMessage(
+      l10n.t(
+        "The sign-in in Posit Workbench did not finish in time. Run SAS: Switch User again, or sign in to SAS.",
+      ),
+    );
+  }
+  return result === "signedIn";
 }
 
 /**

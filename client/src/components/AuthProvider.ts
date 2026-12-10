@@ -19,15 +19,17 @@ import {
 
 import { profileConfig } from "../commands/profile";
 import { ConnectionType, ViyaProfile } from "../components/profile";
-import { profileForSasLogon } from "../components/switchUser";
+import { profileForSasLogon, sameAccount } from "../components/switchUser";
 import { getAuthLog, getTokens, refreshToken } from "../connection/rest/auth";
 import { getApiConfig } from "../connection/rest/common";
 import { getCurrentUser } from "../connection/rest/identities";
 import {
+  ReauthorizationResult,
   WorkbenchAuthErrorReason,
   WorkbenchAuthOutcome,
   integrationLabel,
   resolveWorkbenchAuth,
+  waitForNewToken,
 } from "../connection/rest/workbenchAuth";
 import { getSecretStorage } from "./ExtensionContext";
 
@@ -123,11 +125,32 @@ export function usesWorkbenchToken(): boolean {
 
 /**
  * Sign out of the active profile for a user switch: forget its session
- * without touching other profiles' sessions, and sign in with SAS Logon
- * rather than the Workbench token the next time.
+ * without touching other profiles' sessions. With `sasLogon`, a profile that
+ * uses a Workbench token signs in with SAS Logon the next time; otherwise it
+ * waits for the user to sign in to the Workbench integration again
+ * (`waitForWorkbenchReauthorization`).
  */
-export async function signOutForUserSwitch(): Promise<void> {
-  await activeProvider?.signOutForUserSwitch();
+export async function signOutForUserSwitch(
+  options: { sasLogon?: boolean } = {},
+): Promise<void> {
+  await activeProvider?.signOutForUserSwitch(options);
+}
+
+/**
+ * After `signOutForUserSwitch` of a profile with a Workbench token, wait for
+ * the user to sign in to the Workbench integration again as another account.
+ * `before` is the user id before the switch and `previousToken` the access
+ * token. On "signedIn" the session is available without another prompt.
+ */
+export async function waitForWorkbenchReauthorization(options: {
+  before?: string;
+  previousToken?: string;
+  cancelled: () => boolean;
+}): Promise<ReauthorizationResult> {
+  return (
+    (await activeProvider?.waitForWorkbenchReauthorization(options)) ??
+    "cancelled"
+  );
 }
 
 export class SASAuthProvider implements AuthenticationProvider, Disposable {
@@ -195,14 +218,45 @@ export class SASAuthProvider implements AuthenticationProvider, Disposable {
     return this._workbench?.profileName === profileConfig.getActiveProfile();
   }
 
-  async signOutForUserSwitch(): Promise<void> {
+  async signOutForUserSwitch(
+    options: { sasLogon?: boolean } = {},
+  ): Promise<void> {
     const profileName = profileConfig.getActiveProfile();
-    if (this.usesWorkbenchToken()) {
+    if (this.usesWorkbenchToken() && options.sasLogon) {
       this._useSasLogon.add(profileName);
     }
     await this.removeSession(profileName, true);
     // A silent removal leaves the context alone: nobody is signed in now.
     commands.executeCommand("setContext", "SAS.authorized", false);
+  }
+
+  async waitForWorkbenchReauthorization(options: {
+    before?: string;
+    previousToken?: string;
+    cancelled: () => boolean;
+  }): Promise<ReauthorizationResult> {
+    const profile = profileConfig.getActiveProfileDetail().profile;
+    if (profile.connectionType !== ConnectionType.Rest) {
+      return "cancelled";
+    }
+    const profileName = profileConfig.getActiveProfile();
+    const result = await waitForNewToken({
+      resolve: () => this.resolveWorkbench(profile, profileName),
+      previous: options.previousToken,
+      isOtherAccount: async (accessToken) => {
+        const user = await getCurrentUser({
+          endpoint: profile.endpoint,
+          accessToken,
+        });
+        return !sameAccount(options.before, user.id);
+      },
+      cancelled: options.cancelled,
+    });
+    if (result === "signedIn") {
+      // The session comes from the new token from here on.
+      this._workbenchSignedOut.delete(profileName);
+    }
+    return result;
   }
 
   dispose(): void {

@@ -15,6 +15,7 @@ import {
   sameAccount,
   switchConsequences,
   withPostLogoutRedirect,
+  workbenchHomeUrl,
 } from "../../src/components/switchUser";
 
 describe("switch user", () => {
@@ -24,24 +25,40 @@ describe("switch user", () => {
       clientId: "vscode-positron",
       clientSecret: "",
     };
-    expect(profileForSasLogon(profile, { browser: true })).to.deep.equal({
-      endpoint: "https://viya.example.com",
-    });
+    const used = profileForSasLogon(profile, { browser: true });
+    expect(used.endpoint).to.equal("https://viya.example.com");
+    expect(used.clientId).to.equal(undefined);
+    expect(used.clientSecret).to.equal(undefined);
     // A computer keeps the client; the profile itself is not changed.
     expect(profileForSasLogon(profile, { browser: false })).to.equal(profile);
     expect(profile.clientId).to.equal("vscode-positron");
   });
 
-  it("says that the code is pasted when signing in from a browser", () => {
-    const paste = (browser: boolean, workbenchToken: boolean) =>
-      switchConsequences({
-        workbenchToken,
-        browser,
-        runningConsole: false,
-      }).filter((line) => line.includes("authorization code"));
-    expect(paste(true, true)).to.have.length(1);
-    expect(paste(false, true)).to.have.length(0);
-    expect(paste(true, false)).to.have.length(0);
+  it("tells a Workbench token user how the switch goes", () => {
+    const lines = (workbenchToken: boolean) =>
+      switchConsequences({ workbenchToken, runningConsole: false });
+    expect(
+      lines(true).filter((l) => l.includes("Managed Credentials")),
+    ).to.have.length(1);
+    expect(
+      lines(true).filter((l) => l.includes("Use SAS Logon")),
+    ).to.have.length(1);
+    expect(lines(false).filter((l) => l.includes("Workbench"))).to.have.length(
+      0,
+    );
+  });
+
+  it("finds the Workbench homepage from a proxied address", () => {
+    expect(
+      workbenchHomeUrl("https://posit.example.com/s/ab12/p/3f9c/"),
+    ).to.equal("https://posit.example.com/");
+    expect(
+      workbenchHomeUrl("https://posit.example.com:8443/s/x/p/1/"),
+    ).to.equal("https://posit.example.com:8443/");
+    // Not proxied: Positron on a computer, or something that isn't a web page.
+    expect(workbenchHomeUrl("http://localhost:8787/")).to.equal(undefined);
+    expect(workbenchHomeUrl("http://127.0.0.1:8787/")).to.equal(undefined);
+    expect(workbenchHomeUrl("not a url")).to.equal(undefined);
   });
 
   it("builds the SASLogon logout URL", () => {
@@ -69,9 +86,10 @@ describe("switch user", () => {
       workbenchToken: true,
       runningConsole: true,
     });
-    expect(all).to.have.length(4);
+    expect(all).to.have.length(5);
     expect(all[0]).to.match(/console is closed/);
     expect(all[3]).to.match(/Posit Workbench/);
+    expect(all[4]).to.match(/Use SAS Logon/);
   });
 
   it("translates through the function it is given", () => {

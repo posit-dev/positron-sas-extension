@@ -257,15 +257,30 @@ export function profileForSasLogon<
   if (!options.browser || (!profile.clientId && !profile.clientSecret)) {
     return profile;
   }
-  const { clientId: _clientId, clientSecret: _clientSecret, ...rest } = profile;
-  return rest as T;
+  return { ...profile, clientId: undefined, clientSecret: undefined };
+}
+
+/**
+ * The address of the Posit Workbench homepage, from the address that
+ * `env.asExternalUri` gives for a port on this machine (a proxied address on
+ * the Workbench server). Undefined when the address is not proxied.
+ */
+export function workbenchHomeUrl(external: string): string | undefined {
+  try {
+    const url = new URL(external);
+    const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+    if (local || !/^https?:$/.test(url.protocol)) {
+      return undefined;
+    }
+    return `${url.protocol}//${url.host}/`;
+  } catch {
+    return undefined;
+  }
 }
 
 /** What the confirmation says the switch does. */
 export function switchConsequences(options: {
   workbenchToken: boolean;
-  /** Positron runs in a browser (Posit Workbench). */
-  browser?: boolean;
   runningConsole: boolean;
   /** Hosts of identity providers whose logout page the switch opens. */
   identityProviders?: string[];
@@ -301,16 +316,12 @@ export function switchConsequences(options: {
   if (options.workbenchToken) {
     lines.push(
       t(
-        "This profile signs in through Posit Workbench. Switching signs in with SAS Logon instead, until you reload the window. The Workbench credentials stay as they are.",
+        "This profile signs in through Posit Workbench. Positron opens the Workbench homepage next: sign out of the SAS Viya integration there (Settings, Managed Credentials) and sign in to it again as the user you want. Positron continues by itself.",
+      ),
+      t(
+        "To sign in with SAS Logon instead, choose Use SAS Logon: it shows an authorization code to paste into Positron, until you reload the window. The Workbench credentials stay as they are.",
       ),
     );
-    if (options.browser) {
-      lines.push(
-        t(
-          "After you sign in, SAS Logon shows an authorization code: copy it and paste it into Positron.",
-        ),
-      );
-    }
   }
   return lines;
 }

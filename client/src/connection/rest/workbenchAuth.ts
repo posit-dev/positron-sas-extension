@@ -438,3 +438,48 @@ export async function resolveWorkbenchAuth(
     return fail("rpcFailed", detail);
   }
 }
+
+export type ReauthorizationResult = "signedIn" | "cancelled" | "timeout";
+
+/**
+ * Wait until the user has signed in to the integration again with another
+ * account. Workbench keeps one token per integration, so this is a new token
+ * after the integration was signed out, or one for a different user.
+ */
+export async function waitForNewToken(options: {
+  resolve: () => Promise<WorkbenchAuthOutcome>;
+  /** The access token before the switch. */
+  previous?: string;
+  /** Whether the token belongs to another account than before. */
+  isOtherAccount: (accessToken: string) => Promise<boolean>;
+  cancelled: () => boolean;
+  intervalMs?: number;
+  timeoutMs?: number;
+  sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
+}): Promise<ReauthorizationResult> {
+  const interval = options.intervalMs ?? 3000;
+  const now = options.now ?? Date.now;
+  const sleep =
+    options.sleep ??
+    ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const deadline = now() + (options.timeoutMs ?? 10 * 60 * 1000);
+  let signedOut = false;
+  while (!options.cancelled()) {
+    if (now() >= deadline) {
+      return "timeout";
+    }
+    const outcome = await options.resolve().catch(() => undefined);
+    if (outcome?.kind === "signInRequired") {
+      signedOut = true;
+    } else if (
+      outcome?.kind === "token" &&
+      outcome.token.accessToken !== options.previous &&
+      (signedOut || (await options.isOtherAccount(outcome.token.accessToken)))
+    ) {
+      return "signedIn";
+    }
+    await sleep(interval);
+  }
+  return "cancelled";
+}

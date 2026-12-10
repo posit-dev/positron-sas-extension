@@ -8,6 +8,7 @@ import { tmpdir } from "os";
 import { join } from "path";
 
 import {
+  WorkbenchAuthOutcome,
   WorkbenchIntegration,
   detectWorkbench,
   findIntegration,
@@ -19,6 +20,7 @@ import {
   resolveWorkbenchAuth,
   rpc,
   sasLogonTokenUrl,
+  waitForNewToken,
 } from "../../src/connection/rest/workbenchAuth";
 
 interface Recorded {
@@ -702,5 +704,79 @@ describe("workbenchAuth", () => {
         "HTTP 404 from /oauth_token",
       );
     });
+  });
+});
+
+describe("waitForNewToken", () => {
+  const integration = { uid: "abc" };
+  const token = (accessToken: string): WorkbenchAuthOutcome => ({
+    kind: "token",
+    integration,
+    token: { accessToken },
+  });
+  const signInRequired: WorkbenchAuthOutcome = {
+    kind: "signInRequired",
+    integration,
+  };
+
+  /** Plays the outcomes in order, then the last one for good. */
+  function run(
+    outcomes: WorkbenchAuthOutcome[],
+    other: (accessToken: string) => boolean,
+    cancelAfter = Infinity,
+  ) {
+    let polls = 0;
+    return waitForNewToken({
+      resolve: async () => outcomes[Math.min(polls++, outcomes.length - 1)],
+      previous: "old",
+      isOtherAccount: async (accessToken) => other(accessToken),
+      cancelled: () => polls >= cancelAfter,
+      sleep: async () => {},
+    });
+  }
+
+  it("takes a new token after the integration was signed out", async () => {
+    // The same account signing in again also counts: the user did sign out.
+    expect(
+      await run([token("old"), signInRequired, token("new")], () => false),
+    ).to.equal("signedIn");
+  });
+
+  it("takes a new token of another account without a sign-out", async () => {
+    expect(await run([token("old"), token("new")], () => true)).to.equal(
+      "signedIn",
+    );
+  });
+
+  it("ignores a refreshed token of the same account", async () => {
+    expect(await run([token("refreshed")], () => false, 5)).to.equal(
+      "cancelled",
+    );
+  });
+
+  it("keeps waiting while the old token is there or Workbench fails", async () => {
+    expect(
+      await run(
+        [token("old"), { kind: "sasLogon" }, token("old")],
+        () => true,
+        6,
+      ),
+    ).to.equal("cancelled");
+  });
+
+  it("stops at the deadline", async () => {
+    let time = 0;
+    const result = await waitForNewToken({
+      resolve: async () => token("old"),
+      previous: "old",
+      isOtherAccount: async () => true,
+      cancelled: () => false,
+      timeoutMs: 1000,
+      sleep: async () => {
+        time += 400;
+      },
+      now: () => time,
+    });
+    expect(result).to.equal("timeout");
   });
 });
