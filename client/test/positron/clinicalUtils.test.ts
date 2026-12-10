@@ -1015,27 +1015,42 @@ describe("validators", () => {
 });
 
 describe("parsePrivileges", () => {
+  const none = {
+    enableVersioning: false,
+    manageVersioning: false,
+    signFiles: false,
+    manageState: false,
+    manageMembership: false,
+    manageRoles: false,
+    permanentlyDelete: false,
+  };
+
   it("reads the versioning and signing privileges", () => {
     expect(
       parsePrivileges(["PRIVILEGE_ENABLE_VERSIONING", "PRIVILEGE_X"]),
-    ).to.deep.equal({
-      enableVersioning: true,
-      manageVersioning: false,
-      signFiles: false,
-    });
+    ).to.deep.equal({ ...none, enableVersioning: true });
     expect(
       parsePrivileges({
         items: ["privilege_manage_versioning", "PRIVILEGE_SIGN_FILE"],
       }),
+    ).to.deep.equal({ ...none, manageVersioning: true, signFiles: true });
+    expect(parsePrivileges([])).to.deep.equal(none);
+  });
+
+  it("reads the administration privileges", () => {
+    expect(
+      parsePrivileges([
+        "PRIVILEGE_MANAGE_STATE",
+        "PRIVILEGE_MANAGE_MEMBERSHIP",
+        "PRIVILEGE_MANAGE_ROLES",
+        "PRIVILEGE_PERMANENTLY_DELETE",
+      ]),
     ).to.deep.equal({
-      enableVersioning: false,
-      manageVersioning: true,
-      signFiles: true,
-    });
-    expect(parsePrivileges([])).to.deep.equal({
-      enableVersioning: false,
-      manageVersioning: false,
-      signFiles: false,
+      ...none,
+      manageState: true,
+      manageMembership: true,
+      manageRoles: true,
+      permanentlyDelete: true,
     });
   });
 

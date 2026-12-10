@@ -176,7 +176,7 @@ export function parsePermissionNames(data: unknown): string[] | undefined {
 export const parseWritePermission = (data: unknown): boolean | undefined =>
   parsePermissionNames(data)?.includes("WRITE");
 
-/** The versioning privileges in a privileges response, if recognisable. */
+/** The privileges in a privileges response, if recognisable. */
 export function parsePrivileges(data: unknown): ItemPrivileges | undefined {
   const names = parsePermissionNames(data);
   return (
@@ -184,6 +184,10 @@ export function parsePrivileges(data: unknown): ItemPrivileges | undefined {
       enableVersioning: names.includes("PRIVILEGE_ENABLE_VERSIONING"),
       manageVersioning: names.includes("PRIVILEGE_MANAGE_VERSIONING"),
       signFiles: names.includes("PRIVILEGE_SIGN_FILE"),
+      manageState: names.includes("PRIVILEGE_MANAGE_STATE"),
+      manageMembership: names.includes("PRIVILEGE_MANAGE_MEMBERSHIP"),
+      manageRoles: names.includes("PRIVILEGE_MANAGE_ROLES"),
+      permanentlyDelete: names.includes("PRIVILEGE_PERMANENTLY_DELETE"),
     }
   );
 }

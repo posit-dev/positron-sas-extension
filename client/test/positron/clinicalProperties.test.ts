@@ -236,6 +236,10 @@ describe("buildPropertyRows", () => {
             enableVersioning: true,
             manageVersioning: true,
             signFiles: true,
+            manageState: false,
+            manageMembership: false,
+            manageRoles: false,
+            permanentlyDelete: false,
           },
         }).privileges,
       ).to.equal("privilegeEnable, privilegeManage");
@@ -245,6 +249,10 @@ describe("buildPropertyRows", () => {
             enableVersioning: false,
             manageVersioning: false,
             signFiles: true,
+            manageState: false,
+            manageMembership: false,
+            manageRoles: false,
+            permanentlyDelete: false,
           },
         }).privileges,
       ).to.equal("noPermissions");
