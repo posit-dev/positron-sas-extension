@@ -12,6 +12,7 @@ import * as connection from "../../../src/connection";
 import { Session } from "../../../src/connection/session";
 import DataViewer from "../../../src/panels/DataViewer";
 import { WebViewManager } from "../../../src/panels/WebviewManager";
+import { isolateCommands } from "../../isolatedCommands";
 
 class MockSession extends Session {
   protected async establishConnection(): Promise<void> {}
@@ -40,6 +41,8 @@ describe("Dataset tab labels and session changes", () => {
   }));
 
   beforeEach(() => {
+    // The extension is active in the test host and owns SAS.viewTable.
+    isolateCommands();
     sinon.stub(connection, "getSession").returns(new MockSession());
     sinon.stub(DataViewer.prototype, "render").returnsThis();
     manager = new WebViewManager();

@@ -14,6 +14,7 @@ import type { RunResult } from "../../../src/connection";
 import { Session } from "../../../src/connection/session";
 import DataViewer from "../../../src/panels/DataViewer";
 import TablePropertiesViewer from "../../../src/panels/TablePropertiesViewer";
+import { isolateCommands } from "../../isolatedCommands";
 
 interface WebviewMessagePanel {
   webview: {
@@ -106,6 +107,15 @@ const createNavigatorForSessionChange = (
 };
 
 describe("LibraryNavigator refresh flow", async function () {
+  // The extension is active in the test host and owns SAS.viewTable.
+  beforeEach(() => {
+    isolateCommands();
+  });
+
+  afterEach(() => {
+    sinon.restore();
+  });
+
   it("identifies REST profiles with a server ID as direct connections", () => {
     expect(
       isDirectRestProfile({
