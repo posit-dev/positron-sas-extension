@@ -4,6 +4,7 @@
 
 ### Features
 
+- The job lists are now one view per container. **Jobs** in the **SAS** container groups **Background Jobs**, **SAS Jobs** and **Schedules**, and **Clinical Jobs** in the **Clinical Acceleration** container groups **Runs** and **Schedules**. Click a group to open or close its list. The buttons that were in each view's title bar are on its group row: hover over the row, or right-click it. **Refresh** in the view's title bar reloads every list. With a SAS 9.4 or local SAS profile, which has background jobs only, the **Jobs** view lists them without a group
 - **SAS Content** and **SAS Server** show **Viya Admin** after your name when your SAS Viya sign-in acts as SAS administrator, that is when you chose `SASAdministrators` while signing in (SAS Logon asks members of that group). The status bar tooltip says so too. The **Clinical Repository** marks Clinical Acceleration administrators the same way, now as **CA Admin**
 - **Manage Members...** on a context inside another now says why nobody can be added: only members of the context above can be added, so add them there first. It said "No more users or groups to add were found", which looked like a failed search. **Edit Permissions...** says that only members of the context can be given permissions
 

@@ -13,12 +13,11 @@ import {
   TreeDataProvider,
   TreeItem,
   TreeItemCollapsibleState,
-  TreeView,
   commands,
   l10n,
-  window,
 } from "vscode";
 
+import type { TreeHost } from "../../components/groupedTree";
 import { SHOW_ALL_SCHEDULES_KEY } from "../const";
 import { formatDate } from "../properties";
 import type { JobsModel } from "./JobsModel";
@@ -33,8 +32,6 @@ import {
 } from "./schedules";
 import type { ParameterValue, Schedule } from "./types";
 
-export const SCHEDULES_VIEW_ID = "clinicaljobschedulesprovider";
-
 export type ScheduleNode =
   | { kind: "schedule"; schedule: Schedule }
   | { kind: "job"; schedule: Schedule }
@@ -48,7 +45,7 @@ export class SchedulesDataProvider
 {
   private readonly changed = new EventEmitter<ScheduleNode | undefined>();
   readonly onDidChangeTreeData = this.changed.event;
-  private readonly treeView: TreeView<ScheduleNode>;
+  private readonly attached: Disposable;
   /** Whether other users' schedules are listed too. */
   private showAll = false;
   private userId: string | undefined;
@@ -57,11 +54,10 @@ export class SchedulesDataProvider
     private readonly model: JobsModel,
     private readonly log: (message: string) => void,
     private readonly currentUser: () => Promise<string | undefined>,
+    /** The Clinical Jobs view this list is shown in. */
+    private readonly host: TreeHost<ScheduleNode>,
   ) {
-    this.treeView = window.createTreeView(SCHEDULES_VIEW_ID, {
-      treeDataProvider: this,
-      showCollapseAll: true,
-    });
+    this.attached = host.attach(this);
   }
 
   refresh(): void {
@@ -71,7 +67,7 @@ export class SchedulesDataProvider
   /** List everyone's schedules, or only the user's. */
   setShowAll(show: boolean): void {
     this.showAll = show;
-    this.treeView.description = show ? JobMessages.AllUsers : undefined;
+    this.host.setDescription(show ? JobMessages.AllUsers : undefined);
     void commands.executeCommand("setContext", SHOW_ALL_SCHEDULES_KEY, show);
     this.changed.fire(undefined);
   }
@@ -178,7 +174,7 @@ export class SchedulesDataProvider
   }
 
   dispose(): void {
-    this.treeView.dispose();
+    this.attached.dispose();
     this.changed.dispose();
   }
 

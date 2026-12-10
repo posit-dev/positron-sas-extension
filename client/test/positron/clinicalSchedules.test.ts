@@ -382,7 +382,7 @@ describe("schedule owners", () => {
     const menus: { command: string; when: string }[] = pkg.contributes.menus[
       "view/item/context"
     ].filter((m: { when?: string }) =>
-      (m.when ?? "").includes("view == clinicaljobschedulesprovider"),
+      (m.when ?? "").includes("view == clinicaljobsview"),
     );
     const shown = (contextValue: string) =>
       menus

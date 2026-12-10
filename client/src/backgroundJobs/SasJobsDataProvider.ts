@@ -13,18 +13,16 @@ import {
   ThemeIcon,
   TreeDataProvider,
   TreeItem,
-  TreeView,
   l10n,
   window,
 } from "vscode";
 
+import type { TreeHost } from "../components/groupedTree";
 import type { JobsModel } from "./JobsModel";
 import { CREATED_BY_PROPERTY, JOBS_PAGE_LIMIT } from "./const";
 import { BackgroundJobMessages, backgroundJobErrorMessage } from "./messages";
 import { folderPath, promptableParameters } from "./parameters";
 import type { JobDefinition } from "./types";
-
-export const SAS_JOBS_VIEW_ID = "sasjobsprovider";
 
 export type SasJobNode =
   | { kind: "definition"; definition: JobDefinition }
@@ -42,7 +40,6 @@ export class SasJobsDataProvider
 {
   private readonly changed = new EventEmitter<SasJobNode | undefined>();
   readonly onDidChangeTreeData = this.changed.event;
-  readonly treeView: TreeView<SasJobNode>;
   private definitions: JobDefinition[] = [];
   private hasMore = false;
   private loaded = false;
@@ -54,12 +51,10 @@ export class SasJobsDataProvider
   constructor(
     private readonly model: JobsModel,
     private readonly log: (message: string) => void,
+    /** The Jobs view this list is shown in. */
+    host: TreeHost<SasJobNode>,
   ) {
-    this.treeView = window.createTreeView(SAS_JOBS_VIEW_ID, {
-      treeDataProvider: this,
-      canSelectMany: true,
-    });
-    this.disposables.push(this.treeView, this.changed);
+    this.disposables.push(host.attach(this), this.changed);
   }
 
   refresh(): void {

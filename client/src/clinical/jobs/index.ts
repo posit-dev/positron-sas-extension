@@ -18,12 +18,14 @@ import {
   workspace,
 } from "vscode";
 
+import { GroupedTreeView, isGroupRow } from "../../components/groupedTree";
 import {
   type RepositoryModel,
   getActiveViyaEndpoint,
 } from "../RepositoryModel";
 import { getWorkspaceUri } from "../WorkspaceDataProvider";
 import type { WorkspaceModel } from "../WorkspaceModel";
+import { JOBS_VIEW_ID } from "../const";
 import { toInputValidator } from "../messages";
 import { formatDate } from "../properties";
 import type { RepositoryItem, WorkspaceItem } from "../types";
@@ -36,7 +38,6 @@ import { JobsModel } from "./JobsModel";
 import { type LoadedManifest, ManifestReports } from "./ManifestReports";
 import { promptSchedule } from "./ScheduleWizard";
 import {
-  SCHEDULES_VIEW_ID,
   type ScheduleNode,
   SchedulesDataProvider,
 } from "./SchedulesDataProvider";
@@ -80,7 +81,25 @@ export function registerClinicalJobs(
     async () =>
       `${getActiveViyaEndpoint() ?? ""}|${(await currentUser()) ?? ""}`,
   );
-  const view = new JobsDataProvider(model, log, hidden);
+  // One view, "Clinical Jobs", with the runs and the schedules as groups.
+  const jobsView = new GroupedTreeView(JOBS_VIEW_ID, {
+    canSelectMany: true,
+    showCollapseAll: true,
+  });
+  const runsGroup = jobsView.addSection<JobNode>({
+    id: "runs",
+    label: JobMessages.GroupRuns,
+    icon: "run-all",
+    expanded: true,
+    isAvailable: () => true,
+  });
+  const schedulesGroup = jobsView.addSection<ScheduleNode>({
+    id: "schedules",
+    label: JobMessages.GroupSchedules,
+    icon: "calendar",
+    isAvailable: () => true,
+  });
+  const view = new JobsDataProvider(model, log, hidden, runsGroup);
   const reports = new ManifestReports(model, output);
   const runner = new JobRunner(
     model,
@@ -96,7 +115,12 @@ export function registerClinicalJobs(
   );
 
   const programs = new ProgramJobs(model, runner, output, refreshTrees);
-  const schedules = new SchedulesDataProvider(model, log, currentUser);
+  const schedules = new SchedulesDataProvider(
+    model,
+    log,
+    currentUser,
+    schedulesGroup,
+  );
 
   /** The runs a command acts on: the clicked one, or the whole selection. */
   const runsOf = (node: JobNode, selected?: JobNode[]): Submission[] =>
@@ -230,14 +254,16 @@ export function registerClinicalJobs(
   const disposables: Disposable[] = [
     view,
     schedules,
+    jobsView,
     commands.registerCommand("SAS.clinical.schedules.refresh", () =>
       schedules.refresh(),
     ),
     commands.registerCommand(
       "SAS.clinical.schedule.new",
-      async (target: RunTarget) => {
+      async (invokedOn: RunTarget) => {
         // A job item or editor; else the active editor if it is a job; else
-        // ask (the view's + button).
+        // ask (the + button of the Schedules group).
+        const target = isGroupRow(invokedOn) ? undefined : invokedOn;
         const job =
           jobResource(target) ?? (target ? undefined : await pickJob());
         if (!job) {
@@ -290,7 +316,7 @@ export function registerClinicalJobs(
           JobMessages.ShowSchedules,
         );
         if (choice) {
-          await commands.executeCommand(`${SCHEDULES_VIEW_ID}.focus`);
+          await jobsView.focusSection("schedules");
         }
       },
     ),
@@ -458,6 +484,11 @@ export function registerClinicalJobs(
       },
     ),
     commands.registerCommand("SAS.clinical.jobs.refresh", () => view.refresh()),
+    // The Clinical Jobs view's own Refresh: runs and schedules.
+    commands.registerCommand("SAS.clinical.jobsView.refresh", () => {
+      view.refresh();
+      schedules.refresh();
+    }),
     commands.registerCommand("SAS.clinical.jobs.loadMore", () =>
       view.loadMore(),
     ),

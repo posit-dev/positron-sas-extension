@@ -23,7 +23,8 @@ export const JOB_REQUEST_MEDIA_TYPE =
 export const JOB_MEDIA_TYPE = "application/vnd.sas.job.execution.job+json";
 export const FOLDER_MEDIA_TYPE = "application/vnd.sas.content.folder+json";
 
-export const JOBS_VIEW_ID = "sasbackgroundjobsprovider";
+/** The Jobs view: background jobs, SAS jobs and schedules as groups. */
+export const JOBS_VIEW_ID = "sasjobsview";
 
 export const JOBS_AVAILABLE_CONTEXT_KEY = "SAS.backgroundJobsAvailable";
 export const DEFINITIONS_AVAILABLE_CONTEXT_KEY = "SAS.jobDefinitionsAvailable";

@@ -1984,6 +1984,18 @@
         "icon": "$(refresh)"
       },
       {
+        "command": "SAS.jobs.refresh",
+        "title": "%commands.SAS.refresh%",
+        "category": "SAS",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "SAS.clinical.jobsView.refresh",
+        "title": "%commands.SAS.refresh%",
+        "category": "SAS",
+        "icon": "$(refresh)"
+      },
+      {
         "command": "SAS.backgroundJobs.loadMore",
         "title": "%commands.SAS.backgroundJobs.loadMore%",
         "category": "SAS"
@@ -2486,29 +2498,19 @@
       ],
       "view/title": [
         {
-          "command": "SAS.sasJobSchedules.new",
-          "when": "view == sasjobschedulesprovider",
-          "group": "navigation@0"
-        },
-        {
-          "command": "SAS.sasJobSchedules.refresh",
-          "when": "view == sasjobschedulesprovider",
-          "group": "navigation@1"
-        },
-        {
-          "command": "SAS.sasJobs.refresh",
-          "when": "view == sasjobsprovider",
-          "group": "navigation@0"
-        },
-        {
-          "command": "SAS.backgroundJobs.refresh",
-          "when": "view == sasbackgroundjobsprovider",
+          "command": "SAS.jobs.refresh",
+          "when": "view == sasjobsview",
           "group": "navigation@0"
         },
         {
           "command": "SAS.backgroundJobs.chooseComputeContext",
-          "when": "view == sasbackgroundjobsprovider",
+          "when": "view == sasjobsview",
           "group": "1_settings@0"
+        },
+        {
+          "command": "SAS.clinical.jobsView.refresh",
+          "when": "view == clinicaljobsview",
+          "group": "navigation@0"
         },
         {
           "command": "SAS.console.chooseLogOutput",
@@ -2529,51 +2531,6 @@
           "command": "SAS.evaluateMacroExpression",
           "when": "view == workbench.panel.positronVariables && SAS.consoleForeground",
           "group": "navigation"
-        },
-        {
-          "command": "SAS.clinical.jobs.clearFinished",
-          "when": "view == clinicaljobsprovider",
-          "group": "navigation@1"
-        },
-        {
-          "command": "SAS.clinical.jobs.showHidden",
-          "when": "view == clinicaljobsprovider && !SAS.clinical.showHiddenRuns",
-          "group": "navigation@2"
-        },
-        {
-          "command": "SAS.clinical.jobs.hideHidden",
-          "when": "view == clinicaljobsprovider && SAS.clinical.showHiddenRuns",
-          "group": "navigation@2"
-        },
-        {
-          "command": "SAS.clinical.jobs.restoreAll",
-          "when": "view == clinicaljobsprovider",
-          "group": "1_hidden@0"
-        },
-        {
-          "command": "SAS.clinical.schedules.showAll",
-          "when": "view == clinicaljobschedulesprovider && !SAS.clinical.showAllSchedules",
-          "group": "navigation@2"
-        },
-        {
-          "command": "SAS.clinical.schedules.showMine",
-          "when": "view == clinicaljobschedulesprovider && SAS.clinical.showAllSchedules",
-          "group": "navigation@2"
-        },
-        {
-          "command": "SAS.clinical.schedules.refresh",
-          "when": "view == clinicaljobschedulesprovider",
-          "group": "navigation@0"
-        },
-        {
-          "command": "SAS.clinical.schedule.new",
-          "when": "view == clinicaljobschedulesprovider",
-          "group": "navigation@1"
-        },
-        {
-          "command": "SAS.clinical.jobs.refresh",
-          "when": "view == clinicaljobsprovider",
-          "group": "navigation@0"
         },
         {
           "command": "SAS.content.refreshContent",
@@ -2780,123 +2737,248 @@
       ],
       "view/item/context": [
         {
+          "command": "SAS.backgroundJobs.refresh",
+          "when": "view == sasjobsview && viewItem =~ /;jobsGroup;background;/",
+          "group": "inline@0"
+        },
+        {
+          "command": "SAS.backgroundJobs.refresh",
+          "when": "view == sasjobsview && viewItem =~ /;jobsGroup;background;/",
+          "group": "0_group@0"
+        },
+        {
+          "command": "SAS.sasJobs.refresh",
+          "when": "view == sasjobsview && viewItem =~ /;jobsGroup;sasJobs;/",
+          "group": "inline@0"
+        },
+        {
+          "command": "SAS.sasJobs.refresh",
+          "when": "view == sasjobsview && viewItem =~ /;jobsGroup;sasJobs;/",
+          "group": "0_group@0"
+        },
+        {
+          "command": "SAS.sasJobSchedules.new",
+          "when": "view == sasjobsview && viewItem =~ /;jobsGroup;schedules;/",
+          "group": "inline@0"
+        },
+        {
+          "command": "SAS.sasJobSchedules.refresh",
+          "when": "view == sasjobsview && viewItem =~ /;jobsGroup;schedules;/",
+          "group": "inline@1"
+        },
+        {
+          "command": "SAS.sasJobSchedules.new",
+          "when": "view == sasjobsview && viewItem =~ /;jobsGroup;schedules;/",
+          "group": "0_group@0"
+        },
+        {
+          "command": "SAS.sasJobSchedules.refresh",
+          "when": "view == sasjobsview && viewItem =~ /;jobsGroup;schedules;/",
+          "group": "0_group@1"
+        },
+        {
+          "command": "SAS.clinical.jobs.refresh",
+          "when": "view == clinicaljobsview && viewItem =~ /;jobsGroup;runs;/",
+          "group": "inline@0"
+        },
+        {
+          "command": "SAS.clinical.jobs.clearFinished",
+          "when": "view == clinicaljobsview && viewItem =~ /;jobsGroup;runs;/",
+          "group": "inline@1"
+        },
+        {
+          "command": "SAS.clinical.jobs.showHidden",
+          "when": "view == clinicaljobsview && viewItem =~ /;jobsGroup;runs;/ && !SAS.clinical.showHiddenRuns",
+          "group": "inline@2"
+        },
+        {
+          "command": "SAS.clinical.jobs.hideHidden",
+          "when": "view == clinicaljobsview && viewItem =~ /;jobsGroup;runs;/ && SAS.clinical.showHiddenRuns",
+          "group": "inline@2"
+        },
+        {
+          "command": "SAS.clinical.jobs.refresh",
+          "when": "view == clinicaljobsview && viewItem =~ /;jobsGroup;runs;/",
+          "group": "0_group@0"
+        },
+        {
+          "command": "SAS.clinical.jobs.clearFinished",
+          "when": "view == clinicaljobsview && viewItem =~ /;jobsGroup;runs;/",
+          "group": "0_group@1"
+        },
+        {
+          "command": "SAS.clinical.jobs.showHidden",
+          "when": "view == clinicaljobsview && viewItem =~ /;jobsGroup;runs;/ && !SAS.clinical.showHiddenRuns",
+          "group": "0_group@2"
+        },
+        {
+          "command": "SAS.clinical.jobs.hideHidden",
+          "when": "view == clinicaljobsview && viewItem =~ /;jobsGroup;runs;/ && SAS.clinical.showHiddenRuns",
+          "group": "0_group@2"
+        },
+        {
+          "command": "SAS.clinical.jobs.restoreAll",
+          "when": "view == clinicaljobsview && viewItem =~ /;jobsGroup;runs;/",
+          "group": "1_hidden@0"
+        },
+        {
+          "command": "SAS.clinical.schedule.new",
+          "when": "view == clinicaljobsview && viewItem =~ /;jobsGroup;schedules;/",
+          "group": "inline@0"
+        },
+        {
+          "command": "SAS.clinical.schedules.refresh",
+          "when": "view == clinicaljobsview && viewItem =~ /;jobsGroup;schedules;/",
+          "group": "inline@1"
+        },
+        {
+          "command": "SAS.clinical.schedules.showAll",
+          "when": "view == clinicaljobsview && viewItem =~ /;jobsGroup;schedules;/ && !SAS.clinical.showAllSchedules",
+          "group": "inline@2"
+        },
+        {
+          "command": "SAS.clinical.schedules.showMine",
+          "when": "view == clinicaljobsview && viewItem =~ /;jobsGroup;schedules;/ && SAS.clinical.showAllSchedules",
+          "group": "inline@2"
+        },
+        {
+          "command": "SAS.clinical.schedule.new",
+          "when": "view == clinicaljobsview && viewItem =~ /;jobsGroup;schedules;/",
+          "group": "0_group@0"
+        },
+        {
+          "command": "SAS.clinical.schedules.refresh",
+          "when": "view == clinicaljobsview && viewItem =~ /;jobsGroup;schedules;/",
+          "group": "0_group@1"
+        },
+        {
+          "command": "SAS.clinical.schedules.showAll",
+          "when": "view == clinicaljobsview && viewItem =~ /;jobsGroup;schedules;/ && !SAS.clinical.showAllSchedules",
+          "group": "0_group@2"
+        },
+        {
+          "command": "SAS.clinical.schedules.showMine",
+          "when": "view == clinicaljobsview && viewItem =~ /;jobsGroup;schedules;/ && SAS.clinical.showAllSchedules",
+          "group": "0_group@2"
+        },
+        {
           "command": "SAS.sasJob.schedule",
-          "when": "view == sasjobsprovider && SAS.jobSchedulingAvailable && viewItem =~ /;sasjob;/",
+          "when": "view == sasjobsview && SAS.jobSchedulingAvailable && viewItem =~ /;sasjob;/",
           "group": "inline@1"
         },
         {
           "command": "SAS.sasJob.schedule",
-          "when": "view == sasjobsprovider && SAS.jobSchedulingAvailable && viewItem =~ /;sasjob;/",
+          "when": "view == sasjobsview && SAS.jobSchedulingAvailable && viewItem =~ /;sasjob;/",
           "group": "1_run@2"
         },
         {
           "command": "SAS.sasJobSchedule.runNow",
-          "when": "view == sasjobschedulesprovider && viewItem =~ /;sasschedule;/",
+          "when": "view == sasjobsview && viewItem =~ /;sasschedule;/",
           "group": "inline@0"
         },
         {
           "command": "SAS.sasJobSchedule.runNow",
-          "when": "view == sasjobschedulesprovider && viewItem =~ /;sasschedule;/",
+          "when": "view == sasjobsview && viewItem =~ /;sasschedule;/",
           "group": "1_run@0"
         },
         {
           "command": "SAS.sasJobSchedule.disable",
-          "when": "view == sasjobschedulesprovider && viewItem =~ /;enabled;/",
+          "when": "view == sasjobsview && viewItem =~ /;enabled;/",
           "group": "2_state@0"
         },
         {
           "command": "SAS.sasJobSchedule.enable",
-          "when": "view == sasjobschedulesprovider && viewItem =~ /;disabled;/",
+          "when": "view == sasjobsview && viewItem =~ /;disabled;/",
           "group": "2_state@0"
         },
         {
           "command": "SAS.sasJobSchedule.copyId",
-          "when": "view == sasjobschedulesprovider && viewItem =~ /;sasschedule;/",
+          "when": "view == sasjobsview && viewItem =~ /;sasschedule;/",
           "group": "3_copy@0"
         },
         {
           "command": "SAS.sasJobSchedule.delete",
-          "when": "view == sasjobschedulesprovider && viewItem =~ /;sasschedule;/",
+          "when": "view == sasjobsview && viewItem =~ /;sasschedule;/",
           "group": "4_delete@0"
         },
         {
           "command": "SAS.sasJob.run",
-          "when": "view == sasjobsprovider && viewItem =~ /;sasjob;/",
+          "when": "view == sasjobsview && viewItem =~ /;sasjob;/",
           "group": "inline@0"
         },
         {
           "command": "SAS.sasJob.run",
-          "when": "view == sasjobsprovider && viewItem =~ /;sasjob;/",
+          "when": "view == sasjobsview && viewItem =~ /;sasjob;/",
           "group": "1_run@0"
         },
         {
           "command": "SAS.sasJob.runWithDefaults",
-          "when": "view == sasjobsprovider && viewItem =~ /;hasParameters;/",
+          "when": "view == sasjobsview && viewItem =~ /;hasParameters;/",
           "group": "1_run@1"
         },
         {
           "command": "SAS.sasJob.showCode",
-          "when": "view == sasjobsprovider && viewItem =~ /;sasjob;/",
+          "when": "view == sasjobsview && viewItem =~ /;sasjob;/",
           "group": "2_open@0"
         },
         {
           "command": "SAS.sasJob.copyUri",
-          "when": "view == sasjobsprovider && viewItem =~ /;sasjob;/",
+          "when": "view == sasjobsview && viewItem =~ /;sasjob;/",
           "group": "3_copy@0"
         },
         {
           "command": "SAS.sasJob.delete",
-          "when": "view == sasjobsprovider && viewItem =~ /;sasjob;/",
+          "when": "view == sasjobsview && viewItem =~ /;sasjob;/",
           "group": "4_delete@0"
         },
         {
           "command": "SAS.backgroundJob.cancel",
-          "when": "view == sasbackgroundjobsprovider && viewItem =~ /;bgjob;.*;active;/",
+          "when": "view == sasjobsview && viewItem =~ /;bgjob;.*;active;/",
           "group": "inline@0"
         },
         {
           "command": "SAS.backgroundJob.openLog",
-          "when": "view == sasbackgroundjobsprovider && viewItem =~ /;hasLog;/",
+          "when": "view == sasjobsview && viewItem =~ /;hasLog;/",
           "group": "inline@1"
         },
         {
           "command": "SAS.backgroundJob.openLog",
-          "when": "view == sasbackgroundjobsprovider && viewItem =~ /;hasLog;/",
+          "when": "view == sasjobsview && viewItem =~ /;hasLog;/",
           "group": "1_open@0"
         },
         {
           "command": "SAS.backgroundJob.openResults",
-          "when": "view == sasbackgroundjobsprovider && viewItem =~ /;hasResults;/",
+          "when": "view == sasjobsview && viewItem =~ /;hasResults;/",
           "group": "1_open@1"
         },
         {
           "command": "SAS.backgroundJob.openAllResults",
-          "when": "view == sasbackgroundjobsprovider && viewItem =~ /;bgjob;.*;done;/",
+          "when": "view == sasjobsview && viewItem =~ /;bgjob;.*;done;/",
           "group": "1_open@2"
         },
         {
           "command": "SAS.backgroundJob.showCode",
-          "when": "view == sasbackgroundjobsprovider && viewItem =~ /;hasCode;/",
+          "when": "view == sasjobsview && viewItem =~ /;hasCode;/",
           "group": "1_open@3"
         },
         {
           "command": "SAS.backgroundJob.runAgain",
-          "when": "view == sasbackgroundjobsprovider && viewItem =~ /;bgjob;.*;done;/",
+          "when": "view == sasjobsview && viewItem =~ /;bgjob;.*;done;/",
           "group": "2_run@0"
         },
         {
           "command": "SAS.backgroundJob.cancel",
-          "when": "view == sasbackgroundjobsprovider && viewItem =~ /;bgjob;.*;active;/",
+          "when": "view == sasjobsview && viewItem =~ /;bgjob;.*;active;/",
           "group": "2_run@1"
         },
         {
           "command": "SAS.backgroundJob.copyId",
-          "when": "view == sasbackgroundjobsprovider && viewItem =~ /;bgjob;/",
+          "when": "view == sasjobsview && viewItem =~ /;bgjob;/",
           "group": "3_copy@0"
         },
         {
           "command": "SAS.backgroundJob.delete",
-          "when": "view == sasbackgroundjobsprovider && viewItem =~ /;bgjob;.*;done;/",
+          "when": "view == sasjobsview && viewItem =~ /;bgjob;.*;done;/",
           "group": "4_delete@0"
         },
         {
@@ -3401,97 +3483,97 @@
         },
         {
           "command": "SAS.clinical.schedule.runNow",
-          "when": "view == clinicaljobschedulesprovider && viewItem =~ /;schedule;/ && viewItem =~ /;mine;/",
+          "when": "view == clinicaljobsview && viewItem =~ /;schedule;/ && viewItem =~ /;mine;/",
           "group": "inline@0"
         },
         {
           "command": "SAS.clinical.schedule.disable",
-          "when": "view == clinicaljobschedulesprovider && viewItem =~ /;schedule;/ && viewItem =~ /;mine;/ && viewItem =~ /;enabled;/",
+          "when": "view == clinicaljobsview && viewItem =~ /;schedule;/ && viewItem =~ /;mine;/ && viewItem =~ /;enabled;/",
           "group": "inline@1"
         },
         {
           "command": "SAS.clinical.schedule.enable",
-          "when": "view == clinicaljobschedulesprovider && viewItem =~ /;schedule;/ && viewItem =~ /;mine;/ && viewItem =~ /;disabled;/",
+          "when": "view == clinicaljobsview && viewItem =~ /;schedule;/ && viewItem =~ /;mine;/ && viewItem =~ /;disabled;/",
           "group": "inline@1"
         },
         {
           "command": "SAS.clinical.schedule.runNow",
-          "when": "view == clinicaljobschedulesprovider && viewItem =~ /;schedule;/ && viewItem =~ /;mine;/",
+          "when": "view == clinicaljobsview && viewItem =~ /;schedule;/ && viewItem =~ /;mine;/",
           "group": "0_run@0"
         },
         {
           "command": "SAS.clinical.schedule.edit",
-          "when": "view == clinicaljobschedulesprovider && viewItem =~ /;schedule;/ && viewItem =~ /;mine;/",
+          "when": "view == clinicaljobsview && viewItem =~ /;schedule;/ && viewItem =~ /;mine;/",
           "group": "1_edit@0"
         },
         {
           "command": "SAS.clinical.schedule.disable",
-          "when": "view == clinicaljobschedulesprovider && viewItem =~ /;schedule;/ && viewItem =~ /;mine;/ && viewItem =~ /;enabled;/",
+          "when": "view == clinicaljobsview && viewItem =~ /;schedule;/ && viewItem =~ /;mine;/ && viewItem =~ /;enabled;/",
           "group": "1_edit@1"
         },
         {
           "command": "SAS.clinical.schedule.enable",
-          "when": "view == clinicaljobschedulesprovider && viewItem =~ /;schedule;/ && viewItem =~ /;mine;/ && viewItem =~ /;disabled;/",
+          "when": "view == clinicaljobsview && viewItem =~ /;schedule;/ && viewItem =~ /;mine;/ && viewItem =~ /;disabled;/",
           "group": "1_edit@1"
         },
         {
           "command": "SAS.clinical.schedule.delete",
-          "when": "view == clinicaljobschedulesprovider && viewItem =~ /;schedule;/ && viewItem =~ /;mine;/",
+          "when": "view == clinicaljobsview && viewItem =~ /;schedule;/ && viewItem =~ /;mine;/",
           "group": "2_delete@0"
         },
         {
           "command": "SAS.clinical.schedule.copyId",
-          "when": "view == clinicaljobschedulesprovider && viewItem =~ /;schedule;/",
+          "when": "view == clinicaljobsview && viewItem =~ /;schedule;/",
           "group": "3_copy@0"
         },
         {
           "command": "SAS.clinical.job.openLog",
-          "when": "view == clinicaljobsprovider && viewItem =~ /;run;/ && viewItem =~ /;done;/",
+          "when": "view == clinicaljobsview && viewItem =~ /;run;/ && viewItem =~ /;done;/",
           "group": "inline@1"
         },
         {
           "command": "SAS.clinical.job.cancel",
-          "when": "view == clinicaljobsprovider && viewItem =~ /;run;/ && viewItem =~ /;active;/",
+          "when": "view == clinicaljobsview && viewItem =~ /;run;/ && viewItem =~ /;active;/",
           "group": "inline@1"
         },
         {
           "command": "SAS.clinical.job.openLog",
-          "when": "view == clinicaljobsprovider && viewItem =~ /;run;/ && viewItem =~ /;done;/",
+          "when": "view == clinicaljobsview && viewItem =~ /;run;/ && viewItem =~ /;done;/",
           "group": "1_open@0"
         },
         {
           "command": "SAS.clinical.job.openResults",
-          "when": "view == clinicaljobsprovider && viewItem =~ /;run;/ && viewItem =~ /;done;/",
+          "when": "view == clinicaljobsview && viewItem =~ /;run;/ && viewItem =~ /;done;/",
           "group": "1_open@1"
         },
         {
           "command": "SAS.clinical.job.openJob",
-          "when": "view == clinicaljobsprovider && viewItem =~ /;run;/",
+          "when": "view == clinicaljobsview && viewItem =~ /;run;/",
           "group": "1_open@2"
         },
         {
           "command": "SAS.clinical.job.runAgain",
-          "when": "view == clinicaljobsprovider && viewItem =~ /;run;/ && viewItem =~ /;done;/",
+          "when": "view == clinicaljobsview && viewItem =~ /;run;/ && viewItem =~ /;done;/",
           "group": "2_run@0"
         },
         {
           "command": "SAS.clinical.job.cancel",
-          "when": "view == clinicaljobsprovider && viewItem =~ /;run;/ && viewItem =~ /;active;/",
+          "when": "view == clinicaljobsview && viewItem =~ /;run;/ && viewItem =~ /;active;/",
           "group": "2_run@1"
         },
         {
           "command": "SAS.clinical.job.copyId",
-          "when": "view == clinicaljobsprovider && viewItem =~ /;run;/",
+          "when": "view == clinicaljobsview && viewItem =~ /;run;/",
           "group": "3_copy@0"
         },
         {
           "command": "SAS.clinical.job.hide",
-          "when": "view == clinicaljobsprovider && viewItem =~ /;run;/ && viewItem =~ /;listed;/",
+          "when": "view == clinicaljobsview && viewItem =~ /;run;/ && viewItem =~ /;listed;/",
           "group": "4_list@0"
         },
         {
           "command": "SAS.clinical.job.restore",
-          "when": "view == clinicaljobsprovider && viewItem =~ /;run;/ && viewItem =~ /;hidden;/",
+          "when": "view == clinicaljobsview && viewItem =~ /;run;/ && viewItem =~ /;hidden;/",
           "group": "4_list@0"
         },
         {
@@ -3516,17 +3598,17 @@
         },
         {
           "command": "SAS.clinical.job.showManifest",
-          "when": "view == clinicaljobsprovider && viewItem =~ /;run;/ && viewItem =~ /;done;/",
+          "when": "view == clinicaljobsview && viewItem =~ /;run;/ && viewItem =~ /;done;/",
           "group": "inline@0"
         },
         {
           "command": "SAS.clinical.job.showManifest",
-          "when": "view == clinicaljobsprovider && viewItem =~ /;run;/ && viewItem =~ /;done;/",
+          "when": "view == clinicaljobsview && viewItem =~ /;run;/ && viewItem =~ /;done;/",
           "group": "0_manifest@0"
         },
         {
           "command": "SAS.clinical.job.exportManifest",
-          "when": "view == clinicaljobsprovider && viewItem =~ /;run;/ && viewItem =~ /;done;/",
+          "when": "view == clinicaljobsview && viewItem =~ /;run;/ && viewItem =~ /;done;/",
           "group": "0_manifest@1"
         },
         {
@@ -3965,6 +4047,14 @@
         {
           "when": "false",
           "command": "SAS.backgroundJobs.refresh"
+        },
+        {
+          "when": "false",
+          "command": "SAS.jobs.refresh"
+        },
+        {
+          "when": "false",
+          "command": "SAS.clinical.jobsView.refresh"
         },
         {
           "when": "false",
@@ -4858,19 +4948,9 @@
           "when": "SAS.authorized && SAS.connectionType == rest"
         },
         {
-          "id": "sasbackgroundjobsprovider",
-          "name": "%views.SAS.backgroundJobs%",
+          "id": "sasjobsview",
+          "name": "%views.SAS.jobs%",
           "when": "(SAS.authorized && SAS.connectionType == rest && SAS.backgroundJobsAvailable) || SAS.connectionType =~ /^(stdio|ssh|com|iom)$/"
-        },
-        {
-          "id": "sasjobsprovider",
-          "name": "%views.SAS.sasJobs%",
-          "when": "SAS.authorized && SAS.connectionType == rest && SAS.backgroundJobsAvailable && SAS.jobDefinitionsAvailable"
-        },
-        {
-          "id": "sasjobschedulesprovider",
-          "name": "%views.SAS.sasJobSchedules%",
-          "when": "SAS.authorized && SAS.connectionType == rest && SAS.backgroundJobsAvailable && SAS.jobDefinitionsAvailable && SAS.jobSchedulingAvailable"
         },
         {
           "id": "serverdataprovider",
@@ -4911,13 +4991,8 @@
           "when": "SAS.authorized && SAS.connectionType == rest && SAS.clinicalAvailable"
         },
         {
-          "id": "clinicaljobsprovider",
+          "id": "clinicaljobsview",
           "name": "%clinical.views.jobs%",
-          "when": "SAS.authorized && SAS.connectionType == rest && SAS.clinicalAvailable && SAS.clinical.jobsAvailable"
-        },
-        {
-          "id": "clinicaljobschedulesprovider",
-          "name": "%clinical.views.schedules%",
           "when": "SAS.authorized && SAS.connectionType == rest && SAS.clinicalAvailable && SAS.clinical.jobsAvailable"
         },
         {

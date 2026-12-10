@@ -71,7 +71,8 @@ export const JOB_SUBMISSIONS = `${JOBS_ROOT}/submissions`;
 export const JOB_SCHEDULES = `${JOBS_ROOT}/schedules`;
 export const JOBS_PROBE = `${JOB_SUBMISSIONS}?limit=1`;
 export const JOBS_AVAILABLE_CONTEXT_KEY = "SAS.clinical.jobsAvailable";
-export const JOBS_VIEW_ID = "clinicaljobsprovider";
+/** The Clinical Jobs view: runs and schedules as groups. */
+export const JOBS_VIEW_ID = "clinicaljobsview";
 /** Context keys of the view toggles: hidden runs, everyone's schedules. */
 export const SHOW_HIDDEN_RUNS_KEY = "SAS.clinical.showHiddenRuns";
 export const SHOW_ALL_SCHEDULES_KEY = "SAS.clinical.showAllSchedules";

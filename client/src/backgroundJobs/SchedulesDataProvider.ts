@@ -13,11 +13,11 @@ import {
   ThemeIcon,
   TreeDataProvider,
   TreeItem,
-  TreeView,
   l10n,
   window,
 } from "vscode";
 
+import type { TreeHost } from "../components/groupedTree";
 import type { SchedulesModel } from "./SchedulesModel";
 import { JOBS_PAGE_LIMIT } from "./const";
 import {
@@ -33,8 +33,6 @@ import {
   lastRun,
 } from "./schedules";
 
-export const SCHEDULES_VIEW_ID = "sasjobschedulesprovider";
-
 export type ScheduleNode =
   | { kind: "schedule"; schedule: SchedulerJob }
   | { kind: "message"; text: string; icon?: string }
@@ -49,7 +47,6 @@ export class SchedulesDataProvider
 {
   private readonly changed = new EventEmitter<ScheduleNode | undefined>();
   readonly onDidChangeTreeData = this.changed.event;
-  readonly treeView: TreeView<ScheduleNode>;
   private schedules: SchedulerJob[] = [];
   private hasMore = false;
   private loaded = false;
@@ -59,12 +56,10 @@ export class SchedulesDataProvider
   constructor(
     private readonly model: SchedulesModel,
     private readonly log: (message: string) => void,
+    /** The Jobs view this list is shown in. */
+    host: TreeHost<ScheduleNode>,
   ) {
-    this.treeView = window.createTreeView(SCHEDULES_VIEW_ID, {
-      treeDataProvider: this,
-      canSelectMany: true,
-    });
-    this.disposables.push(this.treeView, this.changed);
+    this.disposables.push(host.attach(this), this.changed);
   }
 
   refresh(): void {
