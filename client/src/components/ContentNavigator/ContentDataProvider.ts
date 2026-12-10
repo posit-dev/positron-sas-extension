@@ -203,7 +203,7 @@ class ContentDataProvider
       this._treeView,
       this._dropEditProvider,
       bindUserDescription(this._treeView, (users) =>
-        viyaHeader(users, l10n.t("SAS Administrator")),
+        viyaHeader(users, l10n.t("Viya Admin")),
       ),
     ];
   }

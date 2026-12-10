@@ -69,7 +69,7 @@ export function effectiveUserName(
  */
 export function viyaHeader(
   users: ProfileUsers | undefined,
-  adminLabel = "SAS Administrator",
+  adminLabel = "Viya Admin",
 ): string | undefined {
   const user = effectiveUserName(users);
   if (!users?.account?.sasAdministrator) {
@@ -134,7 +134,7 @@ export function describeUsers(
   if (users?.account?.sasAdministrator) {
     notes.push(
       t(
-        "This sign-in acts as SAS administrator (SASAdministrators was chosen when signing in).",
+        "Viya Admin: this sign-in acts as SAS administrator (SASAdministrators was chosen when signing in).",
       ),
     );
   }

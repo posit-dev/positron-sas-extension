@@ -73,7 +73,7 @@ export function onDidChangeDetectedClinicalAdmin(listener: Listener): {
 export function repositoryHeader(
   user: string | undefined,
   admin: boolean,
-  adminLabel = "Administrator",
+  adminLabel = "CA Admin",
 ): string | undefined {
   if (!admin) {
     return user;

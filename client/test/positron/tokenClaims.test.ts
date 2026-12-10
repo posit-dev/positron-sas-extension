@@ -60,7 +60,7 @@ describe("SAS administrator", () => {
     expect(viyaHeader({ account: { user: "michael" } })).to.equal("michael");
     expect(
       viyaHeader({ account: { user: "michael", sasAdministrator: true } }),
-    ).to.equal("michael · SAS Administrator");
+    ).to.equal("michael · Viya Admin");
     expect(
       viyaHeader(
         { account: { user: "michael", sasAdministrator: true } },
