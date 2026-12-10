@@ -224,11 +224,13 @@ function waitingTitle(
           .replace("{name}", name);
   return homeOpened
     ? l10n
-        .t("In Posit Workbench, {action}. Positron continues from there.")
+        .t(
+          "In Posit Workbench, {action}. Positron continues from there; Workbench can take a minute to pass on the new sign-in.",
+        )
         .replace("{action}", action)
     : l10n
         .t(
-          "Open the Posit Workbench homepage, then {action}. Positron continues from there.",
+          "Open the Posit Workbench homepage, then {action}. Positron continues from there; Workbench can take a minute to pass on the new sign-in.",
         )
         .replace("{action}", action);
 }
@@ -374,7 +376,7 @@ function waitForLogoutReturn(
     {
       location: ProgressLocation.Notification,
       title: l10n.t(
-        "Confirm the logout in your browser. Positron continues from there.",
+        "Confirm the logout in your browser. Positron continues from there; Workbench can take a minute to pass on the new sign-in.",
       ),
       cancellable: true,
     },

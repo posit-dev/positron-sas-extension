@@ -335,6 +335,75 @@ export type WorkbenchAuthErrorReason =
   | "notFound"
   | "signInRequired";
 
+/** The ID that stands for the token file in place of a Workbench integration ID. */
+export const MANAGED_TOKEN_FILE_UID = "sas-viya-token-file";
+
+/**
+ * The Workbench-managed SAS Viya integration (type `sasviya`) has no ID and no
+ * token over the session RPC: Workbench writes the access token to the file
+ * in `SAS_VIYA_TOKEN_FILE` and names the server in `SAS_VIYA_URL`.
+ */
+export type ManagedTokenFile =
+  /** The file holds a token that has not expired. */
+  | { kind: "token"; token: WorkbenchToken }
+  /** The session has the integration, but no usable token: signed out, or stale. */
+  | { kind: "signedOut" };
+
+/** The `exp` claim of a JWT in milliseconds since the epoch, if it has one. */
+export function jwtExpiry(jwt: string): number | undefined {
+  const parts = jwt.split(".");
+  if (parts.length !== 3) {
+    return undefined;
+  }
+  try {
+    const claims = JSON.parse(
+      Buffer.from(parts[1], "base64url").toString("utf8"),
+    );
+    return typeof claims?.exp === "number" ? claims.exp * 1000 : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function sameOrigin(a: string, b: string): boolean {
+  try {
+    return new URL(a).origin.toLowerCase() === new URL(b).origin.toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The token of the managed SAS Viya integration, when this session has one for
+ * `endpoint`. Undefined when the session has none (the variables are not set,
+ * or name another server).
+ */
+export function readManagedToken(
+  endpoint: string,
+  env: NodeJS.ProcessEnv = process.env,
+  readFile: (path: string) => string = (path) => readFileSync(path, "utf8"),
+  now: number = Date.now(),
+): ManagedTokenFile | undefined {
+  const file = env.SAS_VIYA_TOKEN_FILE;
+  const url = env.SAS_VIYA_URL;
+  if (!file || !url || !sameOrigin(url, endpoint)) {
+    return undefined;
+  }
+  let accessToken: string;
+  try {
+    accessToken = readFile(file).trim();
+  } catch {
+    return { kind: "signedOut" };
+  }
+  if (!accessToken) {
+    return { kind: "signedOut" };
+  }
+  const token: WorkbenchToken = { accessToken, expiry: jwtExpiry(accessToken) };
+  return isExpired(token, now)
+    ? { kind: "signedOut" }
+    : { kind: "token", token };
+}
+
 export interface ResolveOptions {
   mode: ViyaAuthenticationMode | undefined;
   endpoint: string;
@@ -342,6 +411,7 @@ export interface ResolveOptions {
   force?: boolean;
   env?: NodeJS.ProcessEnv;
   socketExists?: (path: string) => boolean;
+  readFile?: (path: string) => string;
   log?: Logger;
   now?: () => number;
 }
@@ -358,6 +428,40 @@ export async function resolveWorkbenchAuth(
     return { kind: "sasLogon" };
   }
   const strict = mode === "workbench";
+  // The managed integration hands the session its token in a file. An ID in
+  // the profile names a Custom OAuth integration instead, which wins.
+  if (!options.workbenchIntegration) {
+    const managed = readManagedToken(
+      options.endpoint,
+      env,
+      options.readFile,
+      now(),
+    );
+    if (managed) {
+      const integration = {
+        uid: MANAGED_TOKEN_FILE_UID,
+        name: "sas-viya",
+        display_name: "SAS Viya (managed)",
+        type: "sasviya",
+      };
+      if (managed.kind === "token") {
+        log.info(
+          "Using the token of the Posit Workbench managed SAS Viya integration",
+        );
+        return { kind: "token", integration, token: managed.token };
+      }
+      log.info(
+        "The Posit Workbench managed SAS Viya integration has no valid token (signed out?)",
+      );
+      return strict
+        ? {
+            kind: "error",
+            reason: "signInRequired",
+            detail: "SAS Viya (managed)",
+          }
+        : { kind: "signInRequired", integration };
+    }
+  }
   const fail = (
     reason: WorkbenchAuthErrorReason,
     detail?: string,
