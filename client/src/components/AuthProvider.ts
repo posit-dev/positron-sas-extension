@@ -108,6 +108,20 @@ export function getSignedInAccount():
   return activeProvider?.signedInAccount();
 }
 
+/** Whether the active profile's session is a Posit Workbench token. */
+export function usesWorkbenchToken(): boolean {
+  return activeProvider?.usesWorkbenchToken() ?? false;
+}
+
+/**
+ * Sign out of the active profile for a user switch: forget its session
+ * without touching other profiles' sessions, and sign in with SAS Logon
+ * rather than the Workbench token the next time.
+ */
+export async function signOutForUserSwitch(): Promise<void> {
+  await activeProvider?.signOutForUserSwitch();
+}
+
 export class SASAuthProvider implements AuthenticationProvider, Disposable {
   static id = "SAS";
 
@@ -157,6 +171,20 @@ export class SASAuthProvider implements AuthenticationProvider, Disposable {
     return this._lastSession?.id === profileName
       ? this._lastSession.account
       : undefined;
+  }
+
+  usesWorkbenchToken(): boolean {
+    return this._workbench?.profileName === profileConfig.getActiveProfile();
+  }
+
+  async signOutForUserSwitch(): Promise<void> {
+    const profileName = profileConfig.getActiveProfile();
+    if (this.usesWorkbenchToken()) {
+      this._useSasLogon.add(profileName);
+    }
+    await this.removeSession(profileName, true);
+    // A silent removal leaves the context alone: nobody is signed in now.
+    commands.executeCommand("setContext", "SAS.authorized", false);
   }
 
   dispose(): void {

@@ -76,6 +76,30 @@ With a Posit Workbench token, the extension keeps the token in memory only and g
 }
 ```
 
+## Sign In as Another User
+
+To work as another SAS Viya user, for example an administrator account, run **SAS: Switch User**, click **Switch User** in the tooltip of the status bar item, or open the **...** menu in the title bar of **SAS Content** or **Clinical Repository**. The status bar item and those views show who you are signed in as.
+
+Switching users:
+
+- closes the profile's SAS console and its SAS session, because they belong to the user who signs out (variables and `WORK` tables in it are lost);
+- signs you out of SAS Logon in your browser, which also signs you out of other SAS applications in that browser, because SAS Logon keeps its own session and would otherwise sign the same user straight back in;
+- when the SAS Logon login page offers a Keycloak sign-in, also opens Keycloak's logout page, where you confirm the logout, because Keycloak keeps a browser session of its own and would otherwise sign the same user back in when you click its button (see [Return to Positron after the Keycloak logout](#return-to-positron-after-the-keycloak-logout)); and
+- asks you to sign in again, then starts a console for the new user.
+
+If the browser signs you in as the same user without asking, the extension says so. That happens when an identity provider keeps a browser session that the extension doesn't know how to end. Only Keycloak is recognised; for Microsoft Entra ID, Okta or another provider, sign out of it in your browser first, then switch again.
+
+### Return to Positron after the Keycloak logout
+
+Without further setup, you come back to Positron yourself after you confirm the Keycloak logout, and click **Sign In**. To make Positron continue by itself, a Keycloak administrator adds the address of Positron to the **Valid post logout redirect URIs** of the client that SAS Logon uses for Keycloak (in the Keycloak admin console: **Clients**, the client named in the Keycloak sign-in link of the SAS Logon login page, `sas-viya-logon` in a typical SAS Viya deployment, **Settings**):
+
+- Positron on your computer: `positron://posit.positron-sas`. The extension leaves out the window number that Positron adds to this address, so that the logout returns to the window Positron considers active, normally the one you just used.
+- Positron inside Posit Workbench: the address that the **SAS Authentication** output channel reports. When you run **SAS: Switch User**, it logs either "The identity provider returns to ... after the logout" or "The identity provider does not accept ... as a post logout redirect URI". The second line contains the exact address to add.
+
+The extension tests this before it opens the browser, so it uses the redirect only when Keycloak accepts it, and otherwise asks you to click **Sign In** as before. The same works for VS Code with `vscode://posit.positron-sas`.
+
+A profile that signs in through Posit Workbench (`"authentication": "workbench"`, or `"auto"` inside Workbench) switches to SAS Logon until you reload the window. The Workbench credentials stay as they are. Other connection types (SSH, local SAS, IOM, COM) have no account to switch: change the `username` in the profile.
+
 ## Context Properties
 
 In Viya environments, SAS Administrators have the option to specify the `allowDownload` property on the context definition for the SAS Compute Server. This property determines the appearance of the `Download` menu item in these areas:

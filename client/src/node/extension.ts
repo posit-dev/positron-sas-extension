@@ -24,6 +24,7 @@ import * as path from "path";
 
 import { checkProfileAndAuthorize } from "../commands/authorize";
 import { closeSession } from "../commands/closeSession";
+import { switchUser } from "../commands/switchUser";
 import { exportSaspyConfig } from "../commands/exportSaspyConfig";
 import { saveViyaTokenForSaspy } from "../commands/saveViyaToken";
 import { newSASFile, newSASNotebook } from "../commands/new";
@@ -193,6 +194,7 @@ export async function activate(context: ExtensionContext) {
       );
     }),
     commands.registerCommand("SAS.switchProfile", switchProfile),
+    commands.registerCommand("SAS.switchUser", switchUser),
     commands.registerCommand("SAS.addProfile", addProfile),
     commands.registerCommand("SAS.deleteProfile", deleteProfile),
     commands.registerCommand("SAS.updateProfile", updateProfile),

@@ -5,6 +5,7 @@ import { MarkdownString, StatusBarAlignment, Uri, l10n, window } from "vscode";
 import { profileConfig } from "../commands/profile";
 import { localUsername } from "../connection/ssh/defaults";
 import { describeUsers, effectiveUserName, userStore } from "./effectiveUser";
+import { ConnectionType } from "./profile";
 
 const statusBarItem = window.createStatusBarItem(StatusBarAlignment.Left);
 statusBarItem.command = "SAS.switchProfile";
@@ -32,6 +33,12 @@ export async function updateStatusBarItem(connected?: boolean) {
   } else {
     const targetURL = profileConfig.remoteTarget(activeProfileName);
     const closeSessionUri = Uri.parse("command:SAS.close");
+    const switchUserUri = Uri.parse("command:SAS.switchUser");
+    const switchUserLink =
+      "connectionType" in activeProfile &&
+      activeProfile.connectionType === ConnectionType.Rest
+        ? `\n\n[${l10n.t("Switch User")}](${switchUserUri})`
+        : "";
     const users = userStore.get(activeProfileName);
     const user = effectiveUserName(users);
     const description = describeUsers(users, localUsername(), l10n.t);
@@ -46,8 +53,10 @@ export async function updateStatusBarItem(connected?: boolean) {
       `#### ${l10n.t("SAS Profile")}\n\n${activeProfileName}\n\n${targetURL}${userSection}${
         connected
           ? `\n\n---\n\n[${l10n.t("Close Session")}](${closeSessionUri})`
-          : ""
-      }`,
+          : switchUserLink
+            ? "\n\n---"
+            : ""
+      }${switchUserLink}`,
     );
     tooltip.isTrusted = true;
     tooltip.supportThemeIcons = true;
