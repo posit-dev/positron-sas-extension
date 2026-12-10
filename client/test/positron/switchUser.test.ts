@@ -24,9 +24,10 @@ describe("switch user", () => {
       clientId: "vscode-positron",
       clientSecret: "",
     };
-    expect(profileForSasLogon(profile, { browser: true })).to.deep.equal({
-      endpoint: "https://viya.example.com",
-    });
+    const used = profileForSasLogon(profile, { browser: true });
+    expect(used.endpoint).to.equal("https://viya.example.com");
+    expect(used.clientId).to.equal(undefined);
+    expect(used.clientSecret).to.equal(undefined);
     // A computer keeps the client; the profile itself is not changed.
     expect(profileForSasLogon(profile, { browser: false })).to.equal(profile);
     expect(profile.clientId).to.equal("vscode-positron");

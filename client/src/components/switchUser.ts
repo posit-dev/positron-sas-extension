@@ -257,8 +257,7 @@ export function profileForSasLogon<
   if (!options.browser || (!profile.clientId && !profile.clientSecret)) {
     return profile;
   }
-  const { clientId: _clientId, clientSecret: _clientSecret, ...rest } = profile;
-  return rest as T;
+  return { ...profile, clientId: undefined, clientSecret: undefined };
 }
 
 /** What the confirmation says the switch does. */
