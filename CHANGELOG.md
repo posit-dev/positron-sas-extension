@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Bug Fixes
+
+- **SAS: Switch User** in Posit Workbench no longer leaves the sign-in waiting for a code that can't arrive. With a client that redirects to `positron://posit.positron-sas` (`"clientId"` in the profile), the browser tried to open a desktop Positron after the sign-in, and nothing came back to Positron in the browser. In a browser, the extension now signs in with the built-in client after the switch, which shows an authorization code to paste into Positron, and the confirmation says so
+
 ## 1.8.0 - 2026-12-10
 
 Still based on SAS Extension for VS Code 1.21.0 (tag v1.21.0).
