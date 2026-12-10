@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Features
+
+- The status bar item and the top view of the **SAS** and **Clinical Acceleration** containers show who the connection runs as, for every connection type, and say so when that is not your local account. For SAS Viya it is the account you signed in with (Clinical Acceleration always runs as that account); once a SAS session runs, the status bar shows the user SAS reports (`&SYSUSERID`), which differs when the compute context runs as someone else. For SSH it is the user SAS runs as on the server, which can differ from the one on your computer. Hover over the status bar item for the details ([#272](https://github.com/posit-dev/positron-sas-extension/issues/272))
+
 ## 1.7.0 - 2026-12-08
 
 Still based on SAS Extension for VS Code 1.21.0 (tag v1.21.0).

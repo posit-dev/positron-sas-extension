@@ -53,6 +53,7 @@ import {
   resetStatusBarItem,
   updateStatusBarItem,
 } from "../components/StatusBarItem";
+import { registerEffectiveUser } from "../components/effectiveUserView";
 import { registerDebugger } from "../components/debugger";
 import { LogTokensProvider, legend } from "../components/logViewer";
 import { sasDiagnostic } from "../components/logViewer/sasDiagnostics";
@@ -250,6 +251,8 @@ export async function activate(context: ExtensionContext) {
   Sas7bdatEditorProvider.register(context);
   XptEditorProvider.register(context);
   ClinicalRepository.register(context);
+  // Who each connection runs as: status bar and view headers.
+  registerEffectiveUser(context);
   // Submit programs as SAS Viya background jobs (#150).
   BackgroundJobs.register(context);
   // View SAS Studio flows (.flw) as a canvas and as formatted JSON.

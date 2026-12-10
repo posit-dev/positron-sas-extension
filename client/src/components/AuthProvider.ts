@@ -97,6 +97,17 @@ export async function getViyaSession(): Promise<AuthenticationSession> {
   });
 }
 
+/**
+ * The account this window holds the active profile's session for, without a
+ * request. VS Code's own cache for `authentication.getSession` can still hand
+ * out the previous account right after a user switch, because both accounts
+ * share one session id (the profile name), so ask the provider.
+ */
+export function getSignedInAccount():
+  { id: string; label: string } | undefined {
+  return activeProvider?.signedInAccount();
+}
+
 export class SASAuthProvider implements AuthenticationProvider, Disposable {
   static id = "SAS";
 
@@ -136,6 +147,16 @@ export class SASAuthProvider implements AuthenticationProvider, Disposable {
     ];
     this.secretStorage = getSecretStorage<SASAuthSession>(SECRET_KEY);
     setActiveProvider(this);
+  }
+
+  signedInAccount(): { id: string; label: string } | undefined {
+    const profileName = profileConfig.getActiveProfile();
+    if (this._workbench?.profileName === profileName) {
+      return this._workbench.session.account;
+    }
+    return this._lastSession?.id === profileName
+      ? this._lastSession.account
+      : undefined;
   }
 
   dispose(): void {

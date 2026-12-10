@@ -39,6 +39,7 @@ import { promisify } from "util";
 import { profileConfig } from "../../commands/profile";
 import { getResourceId, isStudioFlowId } from "../../connection/rest/util";
 import { SubscriptionProvider } from "../SubscriptionProvider";
+import { bindUserDescription } from "../effectiveUserView";
 import { ViyaProfile } from "../profile";
 import { ContentModel } from "./ContentModel";
 import {
@@ -197,7 +198,11 @@ class ContentDataProvider
   }
 
   public getSubscriptions(): Disposable[] {
-    return [this._treeView, this._dropEditProvider];
+    return [
+      this._treeView,
+      this._dropEditProvider,
+      bindUserDescription(this._treeView),
+    ];
   }
 
   get onDidChangeFile(): Event<FileChangeEvent[]> {
