@@ -1,6 +1,14 @@
 // Copyright © 2026, Posit Software, PBC. All Rights Reserved.
 // SPDX-License-Identifier: Apache-2.0
-import { ProgressLocation, Uri, commands, env, l10n, window } from "vscode";
+import {
+  ProgressLocation,
+  UIKind,
+  Uri,
+  commands,
+  env,
+  l10n,
+  window,
+} from "vscode";
 
 import axios from "axios";
 import { randomUUID } from "crypto";
@@ -82,6 +90,7 @@ export async function switchUser(): Promise<void> {
   const workbench = usesWorkbenchToken();
   const detail = switchConsequences({
     workbenchToken: workbench,
+    browser: env.uiKind === UIKind.Web,
     runningConsole: hasConsoleForProfile(profileName),
     identityProviders: idpLogouts.map((url) => new URL(url).host),
     returnsToPositron,

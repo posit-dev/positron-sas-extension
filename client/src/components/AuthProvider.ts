@@ -8,8 +8,10 @@ import {
   Disposable,
   Event,
   EventEmitter,
+  UIKind,
   authentication,
   commands,
+  env,
   l10n,
   window,
   workspace,
@@ -17,6 +19,7 @@ import {
 
 import { profileConfig } from "../commands/profile";
 import { ConnectionType, ViyaProfile } from "../components/profile";
+import { profileForSasLogon } from "../components/switchUser";
 import { getAuthLog, getTokens, refreshToken } from "../connection/rest/auth";
 import { getApiConfig } from "../connection/rest/common";
 import { getCurrentUser } from "../connection/rest/identities";
@@ -263,10 +266,13 @@ export class SASAuthProvider implements AuthenticationProvider, Disposable {
       return [];
     }
 
-    const tokens = await refreshToken(profile, {
-      access_token: session.accessToken,
-      refresh_token: session.refreshToken,
-    });
+    const tokens = await refreshToken(
+      this.sasLogonProfile(profile, profileName),
+      {
+        access_token: session.accessToken,
+        refresh_token: session.refreshToken,
+      },
+    );
     if (!tokens) {
       // refresh token failed, the stored session is not valid anymore
       await this.removeSession(session.id, true);
@@ -340,7 +346,7 @@ export class SASAuthProvider implements AuthenticationProvider, Disposable {
     }
 
     const { access_token: accessToken, refresh_token: refreshToken } =
-      await getTokens(profile);
+      await getTokens(this.sasLogonProfile(profile, activeProfileName));
     const user = await getCurrentUser({
       endpoint: profile.endpoint,
       accessToken,
@@ -365,6 +371,20 @@ export class SASAuthProvider implements AuthenticationProvider, Disposable {
     commands.executeCommand("setContext", "SAS.authorized", true);
 
     return session;
+  }
+
+  /**
+   * The profile to talk to SAS Logon with. After the user chose SAS Logon
+   * over Posit Workbench, a browser can't use a client that redirects to
+   * Positron on a computer (see `profileForSasLogon`).
+   */
+  private sasLogonProfile(
+    profile: ViyaProfile,
+    profileName: string,
+  ): ViyaProfile {
+    return profileForSasLogon(profile, {
+      browser: this._useSasLogon.has(profileName) && env.uiKind === UIKind.Web,
+    });
   }
 
   private async writeSession(session: SASAuthSession): Promise<void> {
