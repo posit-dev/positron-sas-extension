@@ -34,6 +34,7 @@ import {
   repositoryHeader,
 } from "./admin";
 import { CLINICAL_SCHEME, VIEW_ID } from "./const";
+import { isClosed } from "./contexts";
 import { Messages, errorMessage } from "./messages";
 import { parentPath } from "./searchQuery";
 import type { RepositoryItem } from "./types";
@@ -184,7 +185,11 @@ export class RepositoryDataProvider
       id: item.id,
       label: item.name,
       // SAS's "Signed" status chip: the latest version is signed.
-      description: isSigned(item) ? Messages.Signed : undefined,
+      description: isSigned(item)
+        ? Messages.Signed
+        : isClosed(item)
+          ? Messages.Closed
+          : undefined,
       resourceUri: uri,
       tooltip: item.path,
       iconPath: this.iconFor(item, type?.name),

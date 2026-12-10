@@ -16,8 +16,58 @@ import type { SigningStatus } from "./types";
 import type { CheckInBlock, ValidationError } from "./utils";
 
 export const Messages = {
+  NewContextTitle: l10n.t("New Context"),
+  NewContextTypePrompt: l10n.t("Select the kind of context to create."),
+  NewContextNamePrompt: l10n.t("Enter the name of the new {type}."),
+  NewContextNothing: l10n.t('You cannot create a context in "{location}".'),
+  ContextCreationSuccess: l10n.t(
+    'Created {type} "{name}" at "{location}". Nobody has privileges in it until you add a role to it.',
+  ),
+  ContextCreationError: l10n.t(
+    'Unable to create {type} "{name}" at "{location}". {message}',
+  ),
+  CloseContextMessage: l10n.t("Closing..."),
+  CloseContextSuccess: l10n.t("Closed the selected context(s)."),
+  CloseContextWarning: l10n.t(
+    "There was a warning closing the selected context(s). {message}",
+  ),
+  CloseContextError: l10n.t(
+    "Unable to close the selected context(s). {message}",
+  ),
+  ReopenContextMessage: l10n.t("Reopening..."),
+  ReopenContextSuccess: l10n.t("Reopened the selected context(s)."),
+  ReopenContextWarning: l10n.t(
+    "There was a warning reopening the selected context(s). {message}",
+  ),
+  ReopenContextError: l10n.t(
+    "Unable to reopen the selected context(s). {message}",
+  ),
+  ContextStateTitle: l10n.t("Context State"),
+  ReopenChildrenPrompt: l10n.t(
+    "Contexts inside a closed context were closed with it.",
+  ),
+  ReopenThisOnly: l10n.t("Reopen only this context"),
+  ReopenWithChildren: l10n.t("Reopen it and the contexts inside it"),
+  ContextStatePrivilegeMissing: l10n.t(
+    "You do not have the Manage State privilege here, so the server will not open or close this context. Ask an administrator to add you to a role that has it.",
+  ),
+  DeleteContextConfirm: l10n.t('Delete the {type} "{name}" for good?'),
+  DeleteContextDetail: l10n.t(
+    "This deletes the {type} with everything in it: its folders and files, its roles and its groups. The recycle bin does not keep it and it cannot be undone.",
+  ),
+  DeleteContextAction: l10n.t("Delete for Good"),
+  DeleteContextTypePrompt: l10n.t('Type "{name}" to confirm the deletion.'),
+  DeleteContextTypeTitle: l10n.t("Delete Context"),
+  DeleteContextSuccess: l10n.t('Deleted the {type} "{name}".'),
+  DeleteContextError: l10n.t('Unable to delete the {type} "{name}". {message}'),
+  DeleteContextPrivilegeMissing: l10n.t(
+    "You do not have the Permanently Delete Items privilege here, so the server will not delete this context. Ask an administrator.",
+  ),
   AdminOnly: l10n.t(
     "Only SAS Clinical Acceleration administrators can do this. Ask an administrator, or sign in with an administrator account.",
+  ),
+  ClosedItem: l10n.t(
+    "The item, or a context inside it, is closed, and closed items cannot be changed. Reopen it, including the contexts inside it, and try again.",
   ),
   AdminModeMisused: l10n.t(
     "The server refused this request because it was sent in administrator mode inside a context. This is a problem in the extension; please report it.",
@@ -192,6 +242,7 @@ export const Messages = {
   ),
   VersionTitle: l10n.t("Version"),
   Signed: l10n.t("Signed"),
+  Closed: l10n.t("Closed"),
   SignatureHistoryError: l10n.t(
     "Unable to load the signature history. {message}",
   ),
@@ -519,6 +570,8 @@ export function errorMessage(error: unknown): string {
       return Messages.AdminOnly;
     case "adminNotAllowed":
       return Messages.AdminModeMisused;
+    case "closedItem":
+      return Messages.ClosedItem;
   }
   if (isAxiosError(error)) {
     const data: unknown = error.response?.data;

@@ -15,6 +15,7 @@ import {
   WORKSPACE_FOLDERS,
   WORKSPACE_ITEMS,
 } from "./const";
+import { canContainContexts, hasStateCapability, isClosed } from "./contexts";
 import type {
   CheckInBody,
   CheckoutState,
@@ -245,10 +246,25 @@ export function buildContextValue(
       tokens.push(kind);
     }
   }
+  if (item.primaryType === "CONTEXT") {
+    tokens.push("context");
+    if (isTopLevelContext(item, type)) {
+      tokens.push("topLevelContext");
+    }
+    if (hasStateCapability(type)) {
+      tokens.push("hasState", isClosed(item) ? "closed" : "active");
+    }
+    if (canContainContexts(type)) {
+      tokens.push("canAddContext");
+    }
+  }
+  // Renaming a top-level context is for administrators, who get their own
+  // menu entry (topLevelContext).
   if (!isTopLevelContext(item, type)) {
     tokens.push("canRename");
   }
-  // Contexts (organizations, studies) are only removed by administrators.
+  // A context is deleted with its own command (it is gone for good), not
+  // with the recycle-bin delete of files and folders.
   if (item.primaryType !== "CONTEXT") {
     tokens.push("canDelete");
   }

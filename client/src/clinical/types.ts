@@ -149,6 +149,10 @@ export interface ObjectType {
   id: string;
   name: string;
   capabilities?: Capability[];
+  /** True for types that are contexts: organization, study, ... */
+  contextType?: boolean;
+  /** The ids of the types the server lets you create inside this one. */
+  allowableChildTypes?: string[];
 }
 
 export interface ResourceCollection<T> {

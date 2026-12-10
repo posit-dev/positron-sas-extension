@@ -346,6 +346,195 @@ describe("Clinical RepositoryModel", () => {
     );
   });
 
+  describe("contexts", () => {
+    const org: RepositoryItem = {
+      id: "2",
+      name: "Acme",
+      path: "/Acme",
+      typeId: "organization",
+      primaryType: "CONTEXT",
+    };
+    const project: RepositoryItem = {
+      id: "3",
+      name: "Trial",
+      path: "/Acme/Trial",
+      typeId: "project",
+      primaryType: "CONTEXT",
+    };
+    const adminHeader = "X-SAS-Clinical-Authorization";
+
+    beforeEach(() => {
+      connection.get.withArgs("/clinicalRepository/types").resolves({
+        data: {
+          items: [
+            {
+              id: "tenant",
+              name: "Tenant",
+              allowableChildTypes: ["organization", "businessunit"],
+            },
+            {
+              id: "organization",
+              name: "Organization",
+              contextType: true,
+              capabilities: ["TOP", "MEMBERSHIP", "FILES"],
+              allowableChildTypes: ["project", "folder", "file"],
+            },
+            {
+              id: "businessunit",
+              name: "Business Unit",
+              contextType: true,
+              capabilities: ["TOP", "MEMBERSHIP", "FILES"],
+              allowableChildTypes: ["folder", "file"],
+            },
+            {
+              id: "project",
+              name: "Project",
+              contextType: true,
+              capabilities: ["MEMBERSHIP", "STATE", "FILES"],
+              allowableChildTypes: ["folder", "file"],
+            },
+          ],
+        },
+      });
+      connection.get
+        .withArgs("/clinicalRepository/repository/paths?path=%2F")
+        .resolves({ data: { id: "1" } });
+    });
+
+    it("lists the context types the server allows, at the top and inside", async () => {
+      expect(
+        (await model.getContextTypes(undefined)).map((type) => type.id),
+      ).to.deep.equal(["organization", "businessunit"]);
+      expect(
+        (await model.getContextTypes(org)).map((type) => type.id),
+      ).to.deep.equal(["project"]);
+      expect(await model.getContextTypes(project)).to.deep.equal([]);
+    });
+
+    it("creates a top-level context in administrator mode", async () => {
+      connection.post.resolves({ data: org });
+      await model.createContext(undefined, "Acme Corp", "organization");
+      const [url, body, config] = connection.post.firstCall.args;
+      expect(url).to.equal(
+        "/clinicalRepository/repository/items/1/children?name=Acme%20Corp&type=CONTEXT&typeId=organization",
+      );
+      expect(body).to.be.undefined;
+      expect(config?.headers?.Accept).to.equal("application/json");
+      expect(config?.headers?.[adminHeader]).to.equal("ADMIN");
+    });
+
+    it("creates a context inside another without administrator mode", async () => {
+      connection.post.resolves({ data: project });
+      await model.createContext(org, "Trial", "project");
+      const [url, , config] = connection.post.firstCall.args;
+      expect(url).to.equal(
+        "/clinicalRepository/repository/items/2/children?name=Trial&type=CONTEXT&typeId=project",
+      );
+      // The server refuses the header inside a context (error 145022).
+      expect(config?.headers).to.not.have.property(adminHeader);
+    });
+
+    it("renames a top-level context in administrator mode only", async () => {
+      connection.get
+        .withArgs(
+          "/clinicalRepository/repository/items/2?includeSynchronizationInfo=true",
+        )
+        .resolves({ data: org, headers: { etag: '"o1"' } });
+      connection.get
+        .withArgs(
+          "/clinicalRepository/repository/items/3?includeSynchronizationInfo=true",
+        )
+        .resolves({ data: project, headers: { etag: '"p1"' } });
+      connection.patch.resolves({ data: org });
+      await model.rename(org, "Acme Corp");
+      expect(
+        connection.patch.firstCall.args[2]?.headers?.[adminHeader],
+      ).to.equal("ADMIN");
+      await model.rename(project, "Trial 2");
+      expect(connection.patch.secondCall.args[2]?.headers).to.not.have.property(
+        adminHeader,
+      );
+    });
+
+    it("deletes a context for good with its ETag", async () => {
+      connection.get
+        .withArgs(
+          "/clinicalRepository/repository/items/3?includeSynchronizationInfo=true",
+        )
+        .resolves({ data: project, headers: { etag: '"p1"' } });
+      connection.delete.resolves({});
+      await model.deleteContext(project);
+      const [url, config] = connection.delete.firstCall.args;
+      // A context cannot be deleted softly (error 145020).
+      expect(url).to.equal(
+        "/clinicalRepository/repository/items/3?permanent=true",
+      );
+      expect(config?.headers?.["If-Match"]).to.equal('"p1"');
+      expect(config?.headers).to.not.have.property(adminHeader);
+    });
+
+    it("deletes a top-level context in administrator mode", async () => {
+      connection.get
+        .withArgs(
+          "/clinicalRepository/repository/items/2?includeSynchronizationInfo=true",
+        )
+        .resolves({ data: org, headers: { etag: '"o1"' } });
+      connection.delete.resolves({});
+      await model.deleteContext(org);
+      expect(
+        connection.delete.firstCall.args[1]?.headers?.[adminHeader],
+      ).to.equal("ADMIN");
+    });
+
+    it("opens and closes contexts with the STATE batch action", async () => {
+      connection.post.resolves({
+        headers: { location: "/clinicalActionStatus/actionstatus/act-9" },
+      });
+      connection.get
+        .withArgs("/clinicalActionStatus/actionstatus/act-9")
+        .resolves({
+          data: { summary: { endTimeStamp: "2026-12-09T12:00:00Z" } },
+        });
+      await model.runStateAction(
+        [project],
+        "ACTIVE",
+        "again",
+        true,
+        () => false,
+      );
+      const [url, body, config] = connection.post.firstCall.args;
+      expect(url).to.match(
+        /^\/clinicalRepository\/repository\/items\/batch\?action=STATE&clientId=[0-9a-f-]{36}$/,
+      );
+      expect(body).to.deep.equal({
+        paths: ["/Acme/Trial"],
+        comment: "again",
+        cascade: true,
+        state: "ACTIVE",
+      });
+      expect(config).to.be.undefined;
+    });
+
+    it("tells administrators from the groups in the access token", async () => {
+      const jwt = (authorities: string[]) =>
+        [
+          Buffer.from("{}").toString("base64url"),
+          Buffer.from(JSON.stringify({ authorities })).toString("base64url"),
+          "sig",
+        ].join(".");
+      const session = (accessToken: string) => ({
+        accessToken,
+        account: { id: "me", label: "Me" },
+        id: "session",
+        scopes: [],
+      });
+      getSession.resolves(session(jwt(["ClinicalAdministrators"])));
+      expect(await model.isAdmin()).to.be.true;
+      getSession.resolves(session(jwt(["SASAdministrators"])));
+      expect(await model.isAdmin()).to.be.false;
+    });
+  });
+
   describe("versions", () => {
     const versionsUrl = "/clinicalRepository/repository/items/11/versions";
 

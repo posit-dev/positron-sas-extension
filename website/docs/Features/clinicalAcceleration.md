@@ -30,13 +30,13 @@ To refresh the **Clinical Repository** view and detect the service again, click 
 
 ## Browse the repository
 
-Expand folders in the **Clinical Repository** view and click a file to open it read-only. Studies and organizations appear as top-level items. Administrators manage organizations, so you cannot rename or delete them.
+Expand folders in the **Clinical Repository** view and click a file to open it read-only. Organizations and business units appear as top-level items, with their studies and other contexts inside. [Administrators](#administer-the-repository) create, rename and delete them.
 
 Right-click an item to see the actions you can use. The extension shows an action that changes an item only where you have write permission.
 
 - **New Folder**: create a folder in the selected folder.
 - **Rename**: rename a file or folder.
-- **Delete**: move the selected items to the recycle bin of the Clinical Repository. You can restore them with the Manage Data Repository application of SAS Clinical Acceleration. You cannot delete studies or organizations.
+- **Delete**: move the selected items to the recycle bin of the Clinical Repository. You can restore them with the Manage Data Repository application of SAS Clinical Acceleration. Contexts such as studies and organizations are not deleted this way: see [Delete a context](#delete-a-context).
 - **Upload** and **Upload and Expand**: add files to a folder. **Upload and Expand** unpacks a zip file into the folder.
 - **Download**: save the selected items to your computer. A folder or a selection of several items arrives as a zip file.
 - **Copy Path**: copy the repository path of the selected items.
@@ -398,6 +398,32 @@ To save the report, select **Export Manifest...** in the same places. Save it as
 The server returns the manifest of a run only while its `.cmnf` file is unchanged. The next run of the same job overwrites that file, so the report of the earlier run is no longer available. Export the report of a run to keep it.
 
 :::
+
+## Administer the repository
+
+Some actions are for administrators of SAS Clinical Acceleration, meaning members of the `ClinicalAdministrators` group. The extension reads that from your SAS Viya sign-in and shows these actions only to administrators. Other actions on contexts (organizations, business units, projects, studies and so on) depend on the privileges that roles give you in that context, and the extension shows them to anyone who can write there. In both cases the server decides: if it refuses an action, the message says why.
+
+### Create a context
+
+Administrators see **New Context...** in the title bar of the **Clinical Repository** view. It creates an organization or a business unit at the top level. To create a context inside another one, right-click the context and select **New Context...**. The extension offers only the kinds that the server allows there. In a standard installation, an organization holds projects, and a project holds analyses. A business unit holds therapeutic areas and drugs, a drug holds indications, an indication holds studies, and a study holds deliveries. Folders and files can go in any of them with **New Folder** and **Upload**.
+
+A new context has no roles, so nobody has privileges in it yet: the person who created it owns it, but cannot, for example, close it. Add a role in SAS Clinical Acceleration Repository.
+
+### Rename a context
+
+Administrators can rename organizations and business units with **Rename...**. Other contexts are renamed like folders.
+
+### Close and reopen a context
+
+Projects, analyses, studies and deliveries have a state. Right-click one and select **Close Context...** to close it, or **Reopen Context...** to open it again. A closed context shows **Closed** next to its name, and its contents can't be changed. You need the **Manage State** privilege, which a role in the context gives you.
+
+Closing a context also closes the contexts inside it. When you reopen one, the extension asks whether to reopen the contexts inside it too. If you reopen only the context itself, the ones inside stay closed, and a closed context inside blocks deleting the context around it.
+
+### Delete a context
+
+Administrators can delete a context with **Delete Context for Good...**. Unlike a file or folder, a context is **not** moved to a recycle bin: it is gone for good, together with its folders and files, its roles and its groups. The extension asks you to confirm twice: first in a warning that names what is lost, then by typing the name of the context.
+
+Deleting an organization or a business unit is an administrator action. Deleting a context inside one needs the **Permanently Delete Items** privilege. If a context inside is closed, the server refuses the deletion: reopen the context, including the contexts inside it, first.
 
 ## Permissions and errors
 

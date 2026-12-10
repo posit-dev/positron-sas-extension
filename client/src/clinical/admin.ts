@@ -105,12 +105,15 @@ export type AdminErrorKind =
   /** 145022: administrator mode was used where it is not allowed. */
   | "adminNotAllowed"
   /** 145200: the user lacks a privilege such as Permanently Delete Items. */
-  | "privilegeMissing";
+  | "privilegeMissing"
+  /** 145111: an item inside is closed, which blocks changes such as a delete. */
+  | "closedItem";
 
 const ADMIN_ERROR_CODES: Record<number, AdminErrorKind> = {
   145021: "adminRequired",
   145022: "adminNotAllowed",
   145200: "privilegeMissing",
+  145111: "closedItem",
 };
 
 /** Classify an axios error from the repository, if it is an admin refusal. */

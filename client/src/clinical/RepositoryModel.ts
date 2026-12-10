@@ -10,7 +10,7 @@ import { randomUUID } from "crypto";
 import { getViyaSession } from "../components/AuthProvider";
 import { ViyaConnection } from "../viya/connection";
 import { getActionToken, pollActionStatus } from "./actionStatus";
-import { isClinicalAdmin } from "./admin";
+import { adminRequestConfig, isClinicalAdmin } from "./admin";
 import { buildAuditEntriesUrl } from "./auditQuery";
 import {
   AUDIT_ACTIONS,
@@ -26,12 +26,19 @@ import {
   REPOSITORY_ITEM_MEDIA_TYPE,
   REPOSITORY_PATHS,
   ROOT_ITEM_ID,
+  ROOT_TYPE_ID,
   SIGNATURE_KEYS,
   SIGNATURE_REASONS,
   SIGNATURE_ROLES,
   TYPES,
   WORKSPACE_ITEMS_BATCH,
 } from "./const";
+import {
+  ContextState,
+  STATE_ACTION,
+  allowedContextTypes,
+  buildStateRequest,
+} from "./contexts";
 import { buildSearchUrl } from "./searchQuery";
 import { parseQrImage } from "./signatureKey";
 import { SIGN_ACTION, SignRequest, parseStringList } from "./signing";
@@ -57,6 +64,7 @@ import {
   collectPages,
   createLimiter,
   getLink,
+  isTopLevelContext,
   parsePermissionNames,
   parsePrivileges,
   parseWritePermission,
@@ -327,6 +335,7 @@ export class RepositoryModel {
   async rename(item: RepositoryItem, name: string): Promise<RepositoryItem> {
     // Re-read the item first so the If-Match ETag is current.
     await this.getItem(item.id);
+    const topLevel = await this.isTopLevel(item);
     const connection = await this.getConnection();
     const response = await connection.patch<RepositoryItem>(
       `${REPOSITORY_ITEMS}/${encodeURIComponent(item.id)}`,
@@ -335,10 +344,98 @@ export class RepositoryModel {
         headers: {
           Accept: REPOSITORY_ITEM_MEDIA_TYPE,
           "If-Match": this.etags.get(item.id) ?? "",
+          // Renaming an organization is an administrator action.
+          ...(topLevel ? adminRequestConfig().headers : {}),
         },
       },
     );
     return response.data;
+  }
+
+  /** Whether an item is a top-level context: an organization or business unit. */
+  private async isTopLevel(item: RepositoryItem): Promise<boolean> {
+    return isTopLevelContext(item, await this.getObjectType(item.typeId));
+  }
+
+  /**
+   * The kinds of context the server lets you create inside `parent`, or at
+   * the top level when `parent` is undefined.
+   */
+  async getContextTypes(
+    parent: RepositoryItem | undefined,
+  ): Promise<ObjectType[]> {
+    await this.getObjectType(ROOT_TYPE_ID);
+    const types = this.objectTypes ?? [];
+    const parentType = types.find(
+      (type) => type.id === (parent?.typeId ?? ROOT_TYPE_ID),
+    );
+    return allowedContextTypes(parentType, types);
+  }
+
+  /**
+   * Create a context. At the top level (no `parent`) this is an administrator
+   * action; inside a context the administrator header is refused, so it is
+   * only sent there.
+   */
+  async createContext(
+    parent: RepositoryItem | undefined,
+    name: string,
+    typeId: string,
+  ): Promise<RepositoryItem> {
+    const connection = await this.getConnection();
+    const parentId = parent?.id ?? (await this.getRootId());
+    const response = await connection.post<RepositoryItem>(
+      `${REPOSITORY_ITEMS}/${encodeURIComponent(parentId)}/children?name=${encodeURIComponent(name)}&type=CONTEXT&typeId=${encodeURIComponent(typeId)}`,
+      undefined,
+      {
+        headers: {
+          Accept: "application/json",
+          ...(parent ? {} : adminRequestConfig().headers),
+        },
+      },
+    );
+    return response.data;
+  }
+
+  /**
+   * Delete a context for good. The server keeps no copy of a context in the
+   * recycle bin: its folders, files, roles and groups go with it. A top-level
+   * context needs administrator mode; inside one the header is refused and
+   * the Permanently Delete Items privilege is needed instead.
+   */
+  async deleteContext(item: RepositoryItem): Promise<void> {
+    // Re-read the item first so the If-Match ETag is current.
+    await this.getItem(item.id);
+    const topLevel = await this.isTopLevel(item);
+    const connection = await this.getConnection();
+    await connection.delete(
+      `${REPOSITORY_ITEMS}/${encodeURIComponent(item.id)}?permanent=true`,
+      {
+        headers: {
+          "If-Match": this.etags.get(item.id) ?? "",
+          ...(topLevel ? adminRequestConfig().headers : {}),
+        },
+      },
+    );
+  }
+
+  /**
+   * Open or close contexts, and wait for the server. Needs the Manage State
+   * privilege on each; without it the action ends with an error per item.
+   */
+  runStateAction(
+    items: RepositoryItem[],
+    state: ContextState,
+    comment: string,
+    includeChildren: boolean,
+    isCancelled: () => boolean,
+  ): Promise<ActionStatus> {
+    return this.runBatchAction(
+      REPOSITORY_ITEMS_BATCH,
+      STATE_ACTION,
+      buildStateRequest(items, state, comment, includeChildren),
+      isCancelled,
+    );
   }
 
   async upload(
