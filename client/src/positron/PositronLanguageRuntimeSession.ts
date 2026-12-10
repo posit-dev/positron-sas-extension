@@ -15,6 +15,7 @@ import {
 import { v4 as uuidv4 } from "uuid";
 
 import { profileConfig } from "../commands/profile";
+import { userStore } from "../components/effectiveUser";
 import { ConnectionType } from "../components/profile";
 import {
   type LogLine,
@@ -464,6 +465,7 @@ export class SASLanguageRuntimeSession implements LanguageRuntimeSession {
       };
 
       this.setState(RuntimeState.Ready);
+      void this.detectSasUser(profile);
 
       // DISABLED: Auto-execution on session start
       // Enable ODS HTML5 output for plots (now called manually when first plot is needed)
@@ -531,6 +533,39 @@ export class SASLanguageRuntimeSession implements LanguageRuntimeSession {
   }
 
   /** The SAS-side account: the signed-in Viya user, or the profile username. */
+  /**
+   * Show who SAS runs as: the profile's user at once, where it names one,
+   * then the user SAS reports (&SYSUSERID), which can be someone else (a
+   * run-as compute context, a different ssh login). A SAS Viya profile's
+   * sign-in is the account, which the status bar tracks separately.
+   */
+  private async detectSasUser(
+    profile: ReturnType<typeof profileConfig.getProfileByName>,
+  ): Promise<void> {
+    if (this.sessionMode === LanguageRuntimeSessionMode.Background) {
+      return;
+    }
+    const profileName = this._profileName;
+    try {
+      if (
+        profile &&
+        "connectionType" in profile &&
+        profile.connectionType !== ConnectionType.Rest
+      ) {
+        const configured = await this.getSasUser(profile);
+        if (configured && !userStore.get(profileName)?.session) {
+          userStore.setSession(profileName, { user: configured });
+        }
+      }
+      const reported = await this.getSasClient().getSessionUser();
+      if (reported && this._sasSession) {
+        userStore.setSession(profileName, reported);
+      }
+    } catch (error) {
+      console.warn("Could not read the SAS session user:", error);
+    }
+  }
+
   private async getSasUser(
     profile: ReturnType<typeof profileConfig.getProfileByName>,
   ): Promise<string | undefined> {
@@ -1345,6 +1380,9 @@ export class SASLanguageRuntimeSession implements LanguageRuntimeSession {
       unregisterConsoleSession(this);
     }
     this._sasClient = undefined;
+    if (this.sessionMode !== LanguageRuntimeSessionMode.Background) {
+      userStore.setSession(this._profileName, undefined);
+    }
     // A restart starts a new SAS, so its startup variables are recorded again.
     this._startupMacros = new StartupMacros();
 
