@@ -48,6 +48,18 @@ describe("switch user", () => {
     );
   });
 
+  it("names the integration to sign in to", () => {
+    const text = (signedIn: boolean) =>
+      switchConsequences({
+        workbenchToken: true,
+        workbenchIntegration: { label: "SAS Viya", signedIn },
+        runningConsole: false,
+      }).join("\n");
+    expect(text(true)).to.contain('sign out of "SAS Viya"');
+    expect(text(false)).to.contain('sign in to "SAS Viya"');
+    expect(text(false)).to.not.contain("sign out of");
+  });
+
   it("finds the Workbench homepage from a proxied address", () => {
     expect(
       workbenchHomeUrl("https://posit.example.com/s/ab12/p/3f9c/"),

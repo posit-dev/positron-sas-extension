@@ -281,6 +281,8 @@ export function workbenchHomeUrl(external: string): string | undefined {
 /** What the confirmation says the switch does. */
 export function switchConsequences(options: {
   workbenchToken: boolean;
+  /** The Workbench integration the profile signs in with, and whether it is signed in. */
+  workbenchIntegration?: { label: string; signedIn: boolean };
   runningConsole: boolean;
   /** Hosts of identity providers whose logout page the switch opens. */
   identityProviders?: string[];
@@ -314,10 +316,20 @@ export function switchConsequences(options: {
     );
   }
   if (options.workbenchToken) {
+    const integration = options.workbenchIntegration;
+    const name = integration ? `"${integration.label}"` : "";
     lines.push(
-      t(
-        "This profile signs in through Posit Workbench. After the logout, Positron opens the Workbench homepage: sign out of the SAS Viya integration there (Settings, Managed Credentials) and sign in to it again as the user you want. Positron continues by itself.",
-      ),
+      integration && !integration.signedIn
+        ? t(
+            "This profile signs in through Posit Workbench. After the logout, Positron opens the Workbench homepage: sign in to {name} there (Settings, Managed Credentials) as the user you want. Positron continues by itself.",
+          ).replace("{name}", name)
+        : integration
+          ? t(
+              "This profile signs in through Posit Workbench. After the logout, Positron opens the Workbench homepage: sign out of {name} there (Settings, Managed Credentials) and sign in to it again as the user you want. Positron continues by itself.",
+            ).replace("{name}", name)
+          : t(
+              "This profile signs in through Posit Workbench. After the logout, Positron opens the Workbench homepage: sign out of the SAS Viya integration there (Settings, Managed Credentials) and sign in to it again as the user you want. Positron continues by itself.",
+            ),
       t(
         "To sign in with SAS Logon instead, choose Use SAS Logon: it shows an authorization code to paste into Positron, until you reload the window. The Workbench credentials stay as they are.",
       ),

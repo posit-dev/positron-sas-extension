@@ -7,6 +7,7 @@ import { randomUUID } from "crypto";
 
 import { profileConfig } from "../commands/profile";
 import {
+  findWorkbenchIntegration,
   getSignedInAccessToken,
   getViyaSession,
   signOutForUserSwitch,
@@ -69,7 +70,10 @@ export async function switchUser(): Promise<void> {
   // With the logout page's redirect, the browser returns to Positron by
   // itself and the sign-in goes on without a click. The provider has to list
   // Positron's address for that; otherwise the user comes back on their own.
-  const workbench = usesWorkbenchToken();
+  // A signed-out integration counts too: the profile may be on a stored SAS
+  // Logon session only because nobody signed in to the integration yet.
+  const integration = await findWorkbenchIntegration();
+  const workbench = !!integration || usesWorkbenchToken();
   const callback =
     idpLogouts.length === 1
       ? postLogoutReturnUri(
@@ -86,6 +90,7 @@ export async function switchUser(): Promise<void> {
   const sasLogonLabel = l10n.t("Use SAS Logon");
   const detail = switchConsequences({
     workbenchToken: workbench,
+    workbenchIntegration: integration,
     runningConsole: hasConsoleForProfile(profileName),
     identityProviders: idpLogouts.map((url) => new URL(url).host),
     returnsToPositron,
@@ -161,7 +166,10 @@ export async function switchUser(): Promise<void> {
       return;
     }
   }
-  if (viaWorkbench && !(await reauthorizeInWorkbench(before, previousToken))) {
+  if (
+    viaWorkbench &&
+    !(await reauthorizeInWorkbench(before, previousToken, integration))
+  ) {
     return;
   }
 
@@ -193,6 +201,38 @@ export async function switchUser(): Promise<void> {
   void startConsoleForProfile(profileName);
 }
 
+/** What the notification says while the switch waits for Workbench. */
+function waitingTitle(
+  homeOpened: boolean,
+  integration: { label: string; signedIn: boolean } | undefined,
+): string {
+  const name = integration ? `"${integration.label}"` : undefined;
+  const action = !name
+    ? l10n.t(
+        "sign out of the SAS Viya integration (Settings, Managed Credentials) and sign in again as the user you want",
+      )
+    : integration?.signedIn
+      ? l10n
+          .t(
+            "sign out of {name} (Settings, Managed Credentials) and sign in again as the user you want",
+          )
+          .replace("{name}", name)
+      : l10n
+          .t(
+            "sign in to {name} (Settings, Managed Credentials) as the user you want",
+          )
+          .replace("{name}", name);
+  return homeOpened
+    ? l10n
+        .t("In Posit Workbench, {action}. Positron continues from there.")
+        .replace("{action}", action)
+    : l10n
+        .t(
+          "Open the Posit Workbench homepage, then {action}. Positron continues from there.",
+        )
+        .replace("{action}", action);
+}
+
 /**
  * Posit Workbench holds the token of the SAS Viya integration. Open the
  * Workbench homepage, where the user signs out of the integration and in again
@@ -201,6 +241,7 @@ export async function switchUser(): Promise<void> {
 async function reauthorizeInWorkbench(
   before: string | undefined,
   previousToken: string | undefined,
+  integration: { label: string; signedIn: boolean } | undefined,
 ): Promise<boolean> {
   const log = getAuthLog();
   let home: string | undefined;
@@ -222,13 +263,7 @@ async function reauthorizeInWorkbench(
   const result = await window.withProgress(
     {
       location: ProgressLocation.Notification,
-      title: home
-        ? l10n.t(
-            "Sign out of the SAS Viya integration in Posit Workbench (Settings, Managed Credentials) and sign in again as the user you want. Positron continues from there.",
-          )
-        : l10n.t(
-            "Open the Posit Workbench homepage, sign out of the SAS Viya integration (Settings, Managed Credentials) and sign in again as the user you want. Positron continues from there.",
-          ),
+      title: waitingTitle(home !== undefined, integration),
       cancellable: true,
     },
     (_progress, token) =>

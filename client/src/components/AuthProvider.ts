@@ -124,6 +124,16 @@ export function usesWorkbenchToken(): boolean {
 }
 
 /**
+ * The Posit Workbench OAuth integration that the active profile signs in with,
+ * if there is one (signed in or not): its name, and whether it holds a token.
+ */
+export async function findWorkbenchIntegration(): Promise<
+  { label: string; signedIn: boolean } | undefined
+> {
+  return activeProvider?.findWorkbenchIntegration();
+}
+
+/**
  * Sign out of the active profile for a user switch: forget its session
  * without touching other profiles' sessions. With `sasLogon`, a profile that
  * uses a Workbench token signs in with SAS Logon the next time; otherwise it
@@ -228,6 +238,26 @@ export class SASAuthProvider implements AuthenticationProvider, Disposable {
     await this.removeSession(profileName, true);
     // A silent removal leaves the context alone: nobody is signed in now.
     commands.executeCommand("setContext", "SAS.authorized", false);
+  }
+
+  async findWorkbenchIntegration(): Promise<
+    { label: string; signedIn: boolean } | undefined
+  > {
+    const profile = profileConfig.getActiveProfileDetail().profile;
+    if (profile.connectionType !== ConnectionType.Rest) {
+      return undefined;
+    }
+    const outcome = await this.resolveWorkbench(
+      profile,
+      profileConfig.getActiveProfile(),
+    );
+    if (outcome.kind === "token") {
+      return { label: integrationLabel(outcome.integration), signedIn: true };
+    }
+    if (outcome.kind === "signInRequired") {
+      return { label: integrationLabel(outcome.integration), signedIn: false };
+    }
+    return undefined;
   }
 
   async waitForWorkbenchReauthorization(options: {
