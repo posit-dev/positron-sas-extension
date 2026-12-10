@@ -1538,6 +1538,21 @@
         "category": "SAS Clinical Acceleration"
       },
       {
+        "command": "SAS.clinical.manageMembers",
+        "title": "%commands.SAS.clinical.manageMembers%",
+        "category": "SAS Clinical Acceleration"
+      },
+      {
+        "command": "SAS.clinical.editPermissions",
+        "title": "%commands.SAS.clinical.editPermissions%",
+        "category": "SAS Clinical Acceleration"
+      },
+      {
+        "command": "SAS.clinical.changeOwner",
+        "title": "%commands.SAS.clinical.changeOwner%",
+        "category": "SAS Clinical Acceleration"
+      },
+      {
         "command": "SAS.clinical.checkoutWithContent",
         "title": "%clinical.commands.withContent%",
         "category": "SAS Clinical Acceleration"
@@ -2982,6 +2997,21 @@
           "group": "6_context@2"
         },
         {
+          "command": "SAS.clinical.manageMembers",
+          "when": "(view == clinicalrepositorydataprovider || view == clinicalsearchprovider) && viewItem =~ /;hasMembership;/ && viewItem =~ /;canWrite;/ && !listMultiSelection",
+          "group": "7_access@0"
+        },
+        {
+          "command": "SAS.clinical.editPermissions",
+          "when": "(view == clinicalrepositorydataprovider || view == clinicalsearchprovider) && viewItem =~ /;hasMembership;/ && SAS.clinical.isAdmin && !listMultiSelection",
+          "group": "7_access@1"
+        },
+        {
+          "command": "SAS.clinical.changeOwner",
+          "when": "(view == clinicalrepositorydataprovider || view == clinicalsearchprovider) && viewItem =~ /;hasMembership;/ && SAS.clinical.isAdmin && !listMultiSelection",
+          "group": "7_access@2"
+        },
+        {
           "submenu": "SAS.clinical.checkOutSubmenu",
           "when": "(view == clinicalrepositorydataprovider || view == clinicalsearchprovider) && viewItem =~ /;canWrite;/ && (viewItem =~ /;container;/ || viewItem =~ /;coNone;/)",
           "group": "2_checkout@0"
@@ -4081,6 +4111,18 @@
         {
           "when": "false",
           "command": "SAS.clinical.deleteContext"
+        },
+        {
+          "when": "false",
+          "command": "SAS.clinical.manageMembers"
+        },
+        {
+          "when": "false",
+          "command": "SAS.clinical.editPermissions"
+        },
+        {
+          "when": "false",
+          "command": "SAS.clinical.changeOwner"
         },
         {
           "when": "false",

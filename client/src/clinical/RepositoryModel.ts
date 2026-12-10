@@ -9,14 +9,27 @@ import { randomUUID } from "crypto";
 
 import { getViyaSession } from "../components/AuthProvider";
 import { ViyaConnection } from "../viya/connection";
+import {
+  AclEntry,
+  ItemAcl,
+  Principal,
+  buildCandidatesUrl,
+  buildMembersUpdate,
+  buildMembersUrl,
+  buildMembershipUrl,
+  buildPermissionsUpdate,
+  parseAcl,
+  parsePrincipals,
+} from "./access";
 import { getActionToken, pollActionStatus } from "./actionStatus";
-import { adminRequestConfig, isClinicalAdmin } from "./admin";
+import { adminErrorKind, adminRequestConfig, isClinicalAdmin } from "./admin";
 import { buildAuditEntriesUrl } from "./auditQuery";
 import {
   AUDIT_ACTIONS,
   AUDIT_ENTRIES,
   AUTHORIZATIONS,
   CHILDREN_PAGE_LIMIT,
+  COLLECTION_MEDIA_TYPE,
   PERMISSION_CONCURRENCY,
   REPOSITORY_FILES,
   REPOSITORY_FILES_CONTENT,
@@ -436,6 +449,134 @@ export class RepositoryModel {
       buildStateRequest(items, state, comment, includeChildren),
       isCancelled,
     );
+  }
+
+  /**
+   * Run a request that changes who has access. It is first sent as it is;
+   * when the server says it is for administrators (error 145021) and the user
+   * is one, it is sent again in administrator mode. Where a request needs the
+   * header depends on the context, and the header is refused where it is not
+   * needed (error 145022), so it is not sent unless the server asks.
+   */
+  private async withAdminFallback<T>(
+    run: (config: { headers: Record<string, string> }) => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await run({ headers: {} });
+    } catch (error) {
+      if (adminErrorKind(error) === "adminRequired" && (await this.isAdmin())) {
+        return run(adminRequestConfig());
+      }
+      throw error;
+    }
+  }
+
+  /** The users and groups that are members of a context. */
+  async getMembers(
+    contextId: string,
+    onTruncated?: (reason: string) => void,
+  ): Promise<Principal[]> {
+    const connection = await this.getConnection();
+    const members = await collectPages<unknown>(
+      async (url) =>
+        (
+          await connection.get<ResourceCollection<unknown>>(url, {
+            headers: { Accept: COLLECTION_MEDIA_TYPE },
+          })
+        ).data,
+      `${buildMembersUrl(contextId)}?limit=${CHILDREN_PAGE_LIMIT}`,
+      onTruncated,
+    );
+    return parsePrincipals(members);
+  }
+
+  /**
+   * Users and groups that can be added to a context, at most `limit`, those
+   * whose name contains `search` when given. Current members can be among
+   * them, so callers leave those out.
+   */
+  async getMemberCandidates(
+    contextId: string,
+    search: string | undefined,
+    limit = 50,
+  ): Promise<Principal[]> {
+    const connection = await this.getConnection();
+    const { data } = await connection.get<unknown>(
+      buildCandidatesUrl(contextId, search, limit),
+      { headers: { Accept: COLLECTION_MEDIA_TYPE } },
+    );
+    return parsePrincipals(data);
+  }
+
+  /** Add and remove members of a context in one request. */
+  async updateMembers(
+    contextId: string,
+    add: Principal[],
+    remove: Principal[],
+  ): Promise<void> {
+    const connection = await this.getConnection();
+    const body = buildMembersUpdate(add, remove);
+    await this.withAdminFallback(async (config) => {
+      // The update needs the ETag of the membership as it is now.
+      const current = await connection.get<unknown>(
+        buildMembershipUrl(contextId),
+        { headers: { Accept: "application/json", ...config.headers } },
+      );
+      await connection.patch(
+        `${buildMembersUrl(contextId)}?action=UPDATE_MEMBERS`,
+        body,
+        {
+          headers: {
+            Accept: "application/json",
+            "If-Match": String(current.headers?.etag ?? ""),
+            ...config.headers,
+          },
+        },
+      );
+    });
+  }
+
+  /** The access control list and owner of an item. */
+  async getAcl(itemId: string): Promise<ItemAcl | undefined> {
+    const connection = await this.getConnection();
+    const { data } = await connection.get<unknown>(
+      `${REPOSITORY_ITEMS}/${encodeURIComponent(itemId)}/permissions`,
+      { headers: { Accept: "application/json" } },
+    );
+    return parseAcl(data);
+  }
+
+  /** Change entries of an item's access control list. */
+  async updatePermissions(
+    itemId: string,
+    changes: {
+      additions?: AclEntry[];
+      updates?: AclEntry[];
+      removals?: Principal[];
+    },
+  ): Promise<void> {
+    const connection = await this.getConnection();
+    const body = buildPermissionsUpdate(changes);
+    await this.withAdminFallback(async (config) => {
+      await connection.patch(
+        `${REPOSITORY_ITEMS}/${encodeURIComponent(itemId)}/permissions?action=UPDATE`,
+        body,
+        { headers: { Accept: "application/json", ...config.headers } },
+      );
+    });
+  }
+
+  /** Make a user the owner of an item. */
+  async setOwner(itemId: string, userId: string): Promise<void> {
+    const connection = await this.getConnection();
+    await this.withAdminFallback(async (config) => {
+      // The query parameter is `owner`, not `ownerId` as the API documents.
+      await connection.put(
+        `${REPOSITORY_ITEMS}/${encodeURIComponent(itemId)}/owner?owner=${encodeURIComponent(userId)}`,
+        undefined,
+        { headers: { Accept: "application/json", ...config.headers } },
+      );
+    });
   }
 
   async upload(

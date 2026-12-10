@@ -210,7 +210,7 @@ describe("buildContextValue", () => {
       state: "ACTIVE",
     };
     expect(buildContextValue(project, projectType, "me", "write")).to.equal(
-      ";clinical;canWrite;container;canCreate;context;hasState;active;canAddContext;canRename;",
+      ";clinical;canWrite;container;canCreate;context;hasMembership;hasState;active;canAddContext;canRename;",
     );
     expect(
       buildContextValue(

@@ -47,6 +47,20 @@ const labels: PropertyLabels = {
   noPermissions: "noPermissions",
   privilegeEnable: "privilegeEnable",
   privilegeManage: "privilegeManage",
+  privilegeManageState: "privilegeManageState",
+  privilegeManageMembership: "privilegeManageMembership",
+  privilegeManageRoles: "privilegeManageRoles",
+  privilegePermanentlyDelete: "privilegePermanentlyDelete",
+  members: "members",
+  accessControl: "accessControl",
+  andMore: "+{count} more",
+  denied: "denied",
+  permissionNames: {
+    read: "Read",
+    write: "Write",
+    delete: "Delete",
+    admin: "Admin",
+  },
   signatures: "signatures",
   signingStatuses: {
     NONE: "signedNone",
@@ -256,6 +270,65 @@ describe("buildPropertyRows", () => {
           },
         }).privileges,
       ).to.equal("noPermissions");
+    });
+
+    it("lists the administration privileges too", () => {
+      const privileges = {
+        enableVersioning: false,
+        manageVersioning: false,
+        signFiles: false,
+        manageState: true,
+        manageMembership: true,
+        manageRoles: false,
+        permanentlyDelete: true,
+      };
+      expect(access(file(), { privileges }).privileges).to.equal(
+        "privilegeManageState, privilegeManageMembership, privilegePermanentlyDelete",
+      );
+    });
+
+    it("names the members of a context, and counts the rest", () => {
+      const member = (id: string) => ({ id, typeId: "user", name: id });
+      expect(
+        access(file(), { members: [member("ann"), member("bob")] }).members,
+      ).to.equal("ann, bob");
+      const many = Array.from({ length: 11 }, (_, i) => member(`u${i}`));
+      expect(access(file(), { members: many }).members).to.equal(
+        "u0, u1, u2, u3, u4, u5, u6, u7 +3 more",
+      );
+    });
+
+    it("sums up the access control list", () => {
+      const principal = (id: string, typeId: string, displayName: string) => ({
+        id,
+        typeId,
+        displayName,
+      });
+      const permissions = (
+        read: "ALLOW" | "UNSET" | "DENY",
+        write: "ALLOW" | "UNSET" | "DENY",
+        remove: "ALLOW" | "UNSET" | "DENY",
+        admin: "ALLOW" | "UNSET" | "DENY",
+      ) => ({ read, write, delete: remove, admin });
+      const rows = access(file(), {
+        acl: [
+          {
+            principal: principal("o", "aclOwner", "Owner"),
+            permissions: permissions("ALLOW", "ALLOW", "ALLOW", "ALLOW"),
+          },
+          {
+            principal: principal("m", "aclMembers", "Members"),
+            permissions: permissions("ALLOW", "UNSET", "DENY", "UNSET"),
+          },
+          {
+            principal: principal("n", "user", "nobody"),
+            permissions: permissions("UNSET", "UNSET", "UNSET", "UNSET"),
+          },
+        ],
+      });
+      expect(rows.accessControl).to.equal(
+        "Owner: Read, Write, Delete, Admin; Members: Read (denied: Delete); nobody: noPermissions",
+      );
     });
 
     it("leaves the rows out until the access is known", () => {
