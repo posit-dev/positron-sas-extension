@@ -76,6 +76,24 @@ With a Posit Workbench token, the extension keeps the token in memory only and g
 }
 ```
 
+## Sign In Without Copying the Code
+
+With the built-in client (`vscode`), SAS Logon ends the browser sign-in on a page that shows an authorization code, and you copy it into the box that Positron opens. A client whose redirect address is the extension skips that step: SAS Logon sends the browser to `positron://posit.positron-sas`, Positron opens, and the extension takes the code itself.
+
+Ask your SAS administrator to register a client like this (the SAS Logon client API, `POST /SASLogon/oauth/clients`):
+
+| Setting                  | Value                                                                  |
+| ------------------------ | ---------------------------------------------------------------------- |
+| `authorized_grant_types` | `authorization_code`, `refresh_token`                                  |
+| `allowpublic`            | `true` (no client secret; the extension signs in with PKCE)            |
+| `redirect_uri`           | `positron://posit.positron-sas`, **and no other address**              |
+| `scope`                  | the same as the `vscode` client, for example `openid`, `uaa.user`, `*` |
+| `autoapprove`            | `true`                                                                 |
+
+The redirect address has to be the only one, because the extension doesn't send a `redirect_uri` and SAS Logon only picks one for a client that has exactly one. Then set `"clientId"` in the connection profile to the new client's id and leave `clientSecret` out. Positron asks once whether the extension may open the link; tick **Do not ask me again for this extension**.
+
+If the client's redirect address is wrong, SAS Logon has nowhere to send the code and the sign-in doesn't finish; remove `clientId` to use the built-in client again. When several Positron windows are open, the link goes to the window that was active last, which is normally the one you signed in from.
+
 ## Sign In as Another User
 
 To work as another SAS Viya user, for example an administrator account, run **SAS: Switch User**, click **Switch User** in the tooltip of the status bar item, or open the **...** menu in the title bar of **SAS Content** or **Clinical Repository**. The status bar item and those views show who you are signed in as.
