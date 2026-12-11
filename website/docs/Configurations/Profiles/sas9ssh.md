@@ -51,7 +51,7 @@ Without `saspath`, the extension looks for SAS on a UNIX or Linux server when th
 3. In `/opt/sas/SASHome`, `/usr/local/SASHome`, `/opt/sasinside/SASHome` and `/opt/SASHome`: `SASFoundation/9.4/sas`, then `SASFoundation/9.4/bin/sas_u8`
 4. `sas` on the `PATH` of the server: the `PATH` of a command run over SSH, then the `PATH` of a login shell, which also reads profile files such as `~/.profile`
 
-The Positron console banner shows the path it found ("Using SAS at ... on the server."). The extension looks once per server and Positron window; **Developer: Reload Window** makes it look again. Background jobs of the profile use the same path, and **SAS: Export saspy Configuration** writes it into the saspy configuration once SAS has been found.
+The Positron console banner shows the path it found ("Using SAS at ... on the server."). The extension looks once per server and Positron window; **Developer: Reload Window** makes it look again. Background jobs of the profile use the same path, and **SAS: Export saspy Configuration** writes it into the saspy configuration as `saspath`: the profile's `saspath`, else the path found on the server (the export looks on the server itself if no session has yet). Only if the server can't be reached or has no SAS does the file say `'sas'`, to be replaced by hand.
 
 If SAS is somewhere else, or you want another launcher than the first one found (such as `bin/sas_en`), set `saspath`. If none of these places has SAS, the session doesn't start, and the message lists the places the extension looked.
 

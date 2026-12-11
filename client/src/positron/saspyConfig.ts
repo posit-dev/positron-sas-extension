@@ -303,8 +303,9 @@ export function profileToSaspyConfig(name: string, profile: Profile): string {
         ];
         return lines.join("\n");
       }
-      // A profile without saspath: SAS on the server's PATH. Callers pass
-      // the path the extension found on the server, when it has.
+      // A profile without saspath: callers pass the path found on the server
+      // (withDetectedSasPath). Only when the server can't be reached or has
+      // no SAS is it left to the user.
       const saspath = profile.saspath
         ? py(profile.saspath)
         : `'sas',  # the path of SAS on the server`;

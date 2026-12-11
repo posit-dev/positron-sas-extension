@@ -24,6 +24,7 @@ import {
   foundSasPath,
   parseFoundSas,
   serverKey,
+  withDetectedSasPath,
   withFoundSasPath,
 } from "../../../src/connection/ssh/findSas";
 
@@ -167,6 +168,21 @@ describe("finding SAS on an SSH server", function () {
     expect(serverKey({ host: "h" })).to.equal(`${userInfo().username}@h:22`);
     // Another port is another server.
     expect(foundSasPath({ ...server, port: 2222 })).to.equal(undefined);
+  });
+
+  it("looks on the server only for SSH profiles to UNIX without saspath", async () => {
+    const withPath: SSHProfile = {
+      connectionType: ConnectionType.SSH,
+      host: "h",
+      saspath: "/mine/sas",
+    };
+    expect(await withDetectedSasPath(withPath)).to.equal(withPath);
+    const windows: SSHProfile = {
+      connectionType: ConnectionType.SSH,
+      host: "h",
+      platform: "windows",
+    };
+    expect(await withDetectedSasPath(windows)).to.equal(windows);
   });
 
   it("says where it looked when SAS isn't there", async () => {

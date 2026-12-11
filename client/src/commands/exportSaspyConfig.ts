@@ -6,7 +6,7 @@ import * as fs from "fs";
 import * as path from "path";
 
 import { ConnectionType, ProfileConfig } from "../components/profile";
-import { withFoundSasPath } from "../connection/ssh/findSas";
+import { withDetectedSasPath } from "../connection/ssh/findSas";
 import {
   SASPY_TOKEN_ENV,
   profileToSaspyConfig,
@@ -107,7 +107,7 @@ export async function exportSaspyConfig(
   // it. A different file is kept as a backup instead.
   const result = writeSaspyConfig(
     dir,
-    profileToSaspyConfig(profileName, withFoundSasPath(profile)),
+    profileToSaspyConfig(profileName, await withDetectedSasPath(profile)),
   );
 
   const tokenEnvVar =
