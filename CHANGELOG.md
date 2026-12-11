@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Bug fixes
+
+- **SAS: Export saspy Configuration** (and Posit Assistant's saspy tool) for an SSH profile without `saspath` now looks for SAS on the server when no session has yet, and writes the path it found as `saspath` instead of `'sas'`. The profile's own `saspath` is used first, as before
+
 ## 1.8.0 - 2026-12-10
 
 Still based on SAS Extension for VS Code 1.21.0 (tag v1.21.0).

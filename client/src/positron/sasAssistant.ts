@@ -10,7 +10,7 @@ import type {
 import { EventEmitter } from "vscode";
 
 import { ConnectionType, ProfileConfig } from "../components/profile";
-import { withFoundSasPath } from "../connection/ssh/findSas";
+import { withDetectedSasPath } from "../connection/ssh/findSas";
 import type { SasClient } from "./sasClient";
 import { SASPY_TOKEN_ENV, profileToSaspyConfig } from "./saspyConfig";
 
@@ -79,7 +79,7 @@ async function describeTable(
   );
 }
 
-function exportSaspyConfig(): vscode.LanguageModelToolResult {
+async function exportSaspyConfig(): Promise<vscode.LanguageModelToolResult> {
   const profileConfig = new ProfileConfig();
   const activeProfileName = profileConfig.getActiveProfile();
 
@@ -96,7 +96,7 @@ function exportSaspyConfig(): vscode.LanguageModelToolResult {
 
   const config = profileToSaspyConfig(
     activeProfileName,
-    withFoundSasPath(profile),
+    await withDetectedSasPath(profile),
   );
   const output = [
     `## saspy configuration (sascfg_personal.py)`,
@@ -289,7 +289,7 @@ export function registerAssistantIntegration(
 
   disposables.push(
     vscode.lm.registerTool<Record<string, never>>("sas_export_saspy_config", {
-      invoke: async () => exportSaspyConfig(),
+      invoke: () => exportSaspyConfig(),
     }),
   );
 
