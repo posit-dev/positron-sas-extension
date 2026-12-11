@@ -55,14 +55,16 @@ To turn it off, set `"reconnect": false`. The console is then gone after a reloa
 
 When running in Posit Workbench with a SAS Viya OAuth integration configured by your administrator, the extension can use the SAS Viya token that Posit Workbench already manages for you, so you do not sign in to SAS Viya a second time. Your administrator sets this up as a custom OAuth integration in Posit Workbench, and you sign in to it once from the Posit Workbench homepage (Managed Credentials).
 
+Workbench offers two kinds of SAS Viya integration. The built-in **SAS Viya (managed)** integration (**Managed Credentials**, **SAS Viya**) puts the token in a file for each session and names the server in two environment variables, `SAS_VIYA_TOKEN_FILE` and `SAS_VIYA_URL`; the extension reads that file when `SAS_VIYA_URL` is the `endpoint` of the profile, and again before the token expires. A custom OAuth integration (**Custom OAuth**) is found through Workbench, as described below. The token of the managed integration carries the scopes `openid` and `sas-compute.user_impersonation`; SAS Viya accepted it for the identities, folders and compute services.
+
 Two optional profile settings control this:
 
 | Name                   | Description                                                           | Additional Notes                                                                                        |
 | ---------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | `authentication`       | How to sign in to SAS Viya: `"auto"`, `"workbench"`, or `"sasLogon"`. | Defaults to `"auto"`.                                                                                   |
-| `workbenchIntegration` | GUID of the Posit Workbench OAuth integration to use.                 | Only needed when several integrations point at the same SAS Viya server. Ask your administrator for it. |
+| `workbenchIntegration` | GUID of the Posit Workbench OAuth integration to use.                 | Only needed when several integrations point at the same SAS Viya server. Ask your administrator for it. With a GUID, the token file of the managed integration is not used. |
 
-- `"auto"`: in Posit Workbench, use the OAuth integration whose token URL is the `SASLogon/oauth/token` URL of `endpoint` (or the integration set in `workbenchIntegration`). If you have not signed in to that integration yet, a message asks you to sign in to it in Posit Workbench, with the option to sign in with SAS Logon instead. Outside Posit Workbench, or when no integration matches, the extension signs in with SAS Logon as before.
+- `"auto"`: in Posit Workbench, use the managed integration's token file, or else the OAuth integration whose token URL is the `SASLogon/oauth/token` URL of `endpoint` (or the integration set in `workbenchIntegration`). If you have not signed in to that integration yet, a message asks you to sign in to it in Posit Workbench, with the option to sign in with SAS Logon instead. Outside Posit Workbench, or when no integration matches, the extension signs in with SAS Logon as before.
 - `"workbench"`: always use the Posit Workbench OAuth integration. If none is available, connecting fails with an error that explains why.
 - `"sasLogon"`: always sign in with SAS Logon in the browser.
 

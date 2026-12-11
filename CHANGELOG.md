@@ -2,8 +2,9 @@
 
 ## Unreleased
 
-### Bug fixes
+### Bug Fixes
 
+- In Posit Workbench, a SAS Viya profile now signs in with the token of the built-in **SAS Viya (managed)** integration (Managed Credentials). Workbench gives such a session the token in the file named by `SAS_VIYA_TOKEN_FILE` (and the server in `SAS_VIYA_URL`), and the extension only knew integrations that Workbench lists with a GUID, such as a custom OAuth integration. It found none, signed in with SAS Logon, and kept a stale stored session, so it could show another user than the one signed in to Workbench. The file is read again before the token expires. With `workbenchIntegration` in the profile, the custom OAuth integration is used as before
 - **SAS: Export saspy Configuration** (and Posit Assistant's saspy tool) for an SSH profile without `saspath` now looks for SAS on the server when no session has yet, and writes the path it found as `saspath` instead of `'sas'`. The profile's own `saspath` is used first, as before
 
 ## 1.8.0 - 2026-12-10
