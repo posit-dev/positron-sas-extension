@@ -1152,6 +1152,11 @@
         "category": "SAS"
       },
       {
+        "command": "SAS.exportR2sasConfig",
+        "title": "%commands.SAS.exportR2sasConfig%",
+        "category": "SAS"
+      },
+      {
         "command": "SAS.addLocalSasProfile",
         "title": "%commands.SAS.addLocalSasProfile%",
         "category": "SAS"

@@ -25,6 +25,7 @@ import * as path from "path";
 import { checkProfileAndAuthorize } from "../commands/authorize";
 import { closeSession } from "../commands/closeSession";
 import { switchUser } from "../commands/switchUser";
+import { exportR2sasConfig } from "../commands/exportR2sasConfig";
 import { exportSaspyConfig } from "../commands/exportSaspyConfig";
 import { saveViyaTokenForSaspy } from "../commands/saveViyaToken";
 import { newSASFile, newSASNotebook } from "../commands/new";
@@ -250,6 +251,7 @@ export async function activate(context: ExtensionContext) {
     commands.registerCommand("SAS.deleteProfile", deleteProfile),
     commands.registerCommand("SAS.updateProfile", updateProfile),
     commands.registerCommand("SAS.exportSaspyConfig", exportSaspyConfig),
+    commands.registerCommand("SAS.exportR2sasConfig", exportR2sasConfig),
     commands.registerCommand("SAS.addLocalSasProfile", () =>
       addLocalProfile(context, true),
     ),

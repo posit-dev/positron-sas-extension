@@ -8,12 +8,15 @@ import { tmpdir } from "os";
 import { join } from "path";
 
 import {
+  MANAGED_TOKEN_FILE_UID,
   WorkbenchIntegration,
   detectWorkbench,
   findIntegration,
   getToken,
   isExpired,
+  jwtExpiry,
   listIntegrations,
+  readManagedToken,
   readRpcCookie,
   redact,
   resolveWorkbenchAuth,
@@ -701,6 +704,111 @@ describe("workbenchAuth", () => {
       expect(redact("HTTP 404 from /oauth_token")).to.equal(
         "HTTP 404 from /oauth_token",
       );
+    });
+  });
+});
+
+describe("managed SAS Viya token file", () => {
+  const endpoint = "https://viya.example.com";
+  const jwt = (exp: number) =>
+    [
+      "eyJhbGciOiJSUzI1NiJ9",
+      Buffer.from(JSON.stringify({ user_name: "michael", exp })).toString(
+        "base64url",
+      ),
+      "signature",
+    ].join(".");
+  const NOW = 1_800_000_000_000;
+  const env = {
+    SAS_VIYA_TOKEN_FILE: "/tmp/token",
+    SAS_VIYA_URL: "https://viya.example.com",
+  };
+  const files = (content?: string) => (path: string) => {
+    if (path !== "/tmp/token" || content === undefined) {
+      throw new Error("ENOENT");
+    }
+    return content;
+  };
+
+  it("reads the expiry of a JWT", () => {
+    expect(jwtExpiry(jwt(1_800_003_600))).to.equal(1_800_003_600_000);
+    expect(jwtExpiry("not a jwt")).to.equal(undefined);
+    expect(jwtExpiry("a.b.c")).to.equal(undefined);
+  });
+
+  it("uses the token in the file", () => {
+    const exp = NOW / 1000 + 3600;
+    const result = readManagedToken(endpoint, env, files(`${jwt(exp)}\n`), NOW);
+    expect(result).to.deep.equal({
+      kind: "token",
+      token: { accessToken: jwt(exp), expiry: exp * 1000 },
+    });
+  });
+
+  it("is signed out without a file, with an empty file or an expired token", () => {
+    const signedOut = { kind: "signedOut" };
+    expect(
+      readManagedToken(endpoint, env, files(undefined), NOW),
+    ).to.deep.equal(signedOut);
+    expect(readManagedToken(endpoint, env, files("  \n"), NOW)).to.deep.equal(
+      signedOut,
+    );
+    expect(
+      readManagedToken(endpoint, env, files(jwt(NOW / 1000 - 10)), NOW),
+    ).to.deep.equal(signedOut);
+  });
+
+  it("does not apply to another server or without the variables", () => {
+    const content = files(jwt(NOW / 1000 + 3600));
+    expect(
+      readManagedToken("https://other.example.com", env, content, NOW),
+    ).to.equal(undefined);
+    expect(readManagedToken(endpoint, {}, content, NOW)).to.equal(undefined);
+    expect(
+      readManagedToken(
+        endpoint,
+        { SAS_VIYA_TOKEN_FILE: "/tmp/token" },
+        content,
+        NOW,
+      ),
+    ).to.equal(undefined);
+  });
+
+  it("comes first when resolving, without an integration ID", async () => {
+    const exp = NOW / 1000 + 3600;
+    const resolve = (
+      mode: "auto" | "workbench" | "sasLogon",
+      options: { workbenchIntegration?: string; content?: string } = {},
+    ) =>
+      resolveWorkbenchAuth({
+        mode,
+        endpoint,
+        workbenchIntegration: options.workbenchIntegration,
+        env,
+        socketExists: () => false,
+        readFile: files(options.content ?? jwt(exp)),
+        now: () => NOW,
+      });
+    const token = await resolve("auto");
+    expect(token.kind).to.equal("token");
+    if (token.kind === "token") {
+      expect(token.integration.uid).to.equal(MANAGED_TOKEN_FILE_UID);
+      expect(token.token.accessToken).to.equal(jwt(exp));
+    }
+    expect((await resolve("workbench")).kind).to.equal("token");
+    // Settings win: SAS Logon on request, or an explicit Custom OAuth ID.
+    expect((await resolve("sasLogon")).kind).to.equal("sasLogon");
+    expect(
+      (await resolve("auto", { workbenchIntegration: "guid" })).kind,
+    ).to.equal("sasLogon");
+    // Signed out: sign in (auto) or fail with the reason (workbench).
+    const stale = jwt(NOW / 1000 - 10);
+    expect((await resolve("auto", { content: stale })).kind).to.equal(
+      "signInRequired",
+    );
+    expect(await resolve("workbench", { content: stale })).to.deep.include({
+      kind: "error",
+      reason: "signInRequired",
     });
   });
 });

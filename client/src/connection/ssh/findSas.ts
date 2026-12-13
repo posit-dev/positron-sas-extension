@@ -6,10 +6,12 @@
 // looks on this machine (connection/sasLocations.ts), then on PATH.
 import { l10n } from "vscode";
 
+import { SshShell } from "../../backgroundJobs/process/shell";
 import { ConnectionType, Profile } from "../../components/profile";
 import { KNOWN_SAS_PATHS, SAS_COMMAND } from "../sasLocations";
 import { DEFAULT_SSH_PORT_NUMBER, sshUsername } from "./defaults";
 import { shellQuote } from "./persistent/scripts";
+import { isWindowsSSHProfile } from "./platform";
 
 /** Runs a command on the server. */
 export type RunOnServer = (
@@ -81,6 +83,36 @@ export function withFoundSasPath(profile: Profile): Profile {
   }
   const saspath = foundSasPath(profile);
   return saspath ? { ...profile, saspath } : profile;
+}
+
+/**
+ * Like withFoundSasPath, but looks for SAS on the server when it hasn't been
+ * looked for yet in this window (before any session connected). If the server
+ * can't be reached or has no SAS, the profile comes back unchanged.
+ */
+export async function withDetectedSasPath(profile: Profile): Promise<Profile> {
+  if (
+    profile.connectionType !== ConnectionType.SSH ||
+    profile.saspath ||
+    isWindowsSSHProfile(profile)
+  ) {
+    return profile;
+  }
+  const known = withFoundSasPath(profile);
+  if (known.connectionType === ConnectionType.SSH && known.saspath) {
+    return known;
+  }
+  const shell = new SshShell(profile);
+  try {
+    const saspath = await findSasOnServer(profile, (command) =>
+      shell.run(command),
+    );
+    return { ...profile, saspath };
+  } catch {
+    return profile;
+  } finally {
+    shell.dispose();
+  }
 }
 
 /**
