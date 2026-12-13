@@ -5,7 +5,7 @@ import { Uri, l10n, window, workspace } from "vscode";
 import * as fs from "fs";
 import * as path from "path";
 
-import { ConnectionType, ProfileConfig } from "../components/profile";
+import { ConnectionType, Profile, ProfileConfig } from "../components/profile";
 import { withDetectedSasPath } from "../connection/ssh/findSas";
 import {
   SASPY_TOKEN_ENV,
@@ -33,14 +33,14 @@ export interface ExportSaspyConfigResult {
 }
 
 /** A folder from the command argument: a folder, or a file in the folder. */
-function folderFromArgument(target: string | Uri): string {
+export function folderFromArgument(target: string | Uri): string {
   const fsPath = typeof target === "string" ? target : target.fsPath;
   return fs.existsSync(fsPath) && fs.statSync(fsPath).isDirectory()
     ? fsPath
     : path.dirname(fsPath);
 }
 
-async function pickFolder(): Promise<string | undefined> {
+export async function pickFolder(): Promise<string | undefined> {
   // Next to the .qmd file when one is open: saspy searches the working
   // directory, and Quarto renders with the document's folder as that.
   const editor = window.activeTextEditor;
@@ -66,19 +66,8 @@ async function pickFolder(): Promise<string | undefined> {
   return picked?.[0]?.fsPath;
 }
 
-/**
- * Write the active SAS connection profile as a saspy configuration
- * (sascfg_personal.py), the file sasquatch and saspy read to connect to SAS.
- * Never writes secrets: SAS Viya reads its token from the environment.
- *
- * Also called by Posit Assistant, so it returns a result and throws on errors.
- *
- * @param target Optional folder, or a file in the folder, to write into.
- *   Without it, the folder of the open .qmd file, or the workspace folder.
- */
-export async function exportSaspyConfig(
-  target?: string | Uri,
-): Promise<ExportSaspyConfigResult | undefined> {
+/** The active connection profile and its name; throws when there is none. */
+export function activeProfile(): { profileName: string; profile: Profile } {
   const profileConfig = new ProfileConfig();
   const profileName = profileConfig.getActiveProfile();
   if (!profileName) {
@@ -97,6 +86,23 @@ export async function exportSaspyConfig(
       ),
     );
   }
+  return { profileName, profile };
+}
+
+/**
+ * Write the active SAS connection profile as a saspy configuration
+ * (sascfg_personal.py), the file sasquatch and saspy read to connect to SAS.
+ * Never writes secrets: SAS Viya reads its token from the environment.
+ *
+ * Also called by Posit Assistant, so it returns a result and throws on errors.
+ *
+ * @param target Optional folder, or a file in the folder, to write into.
+ *   Without it, the folder of the open .qmd file, or the workspace folder.
+ */
+export async function exportSaspyConfig(
+  target?: string | Uri,
+): Promise<ExportSaspyConfigResult | undefined> {
+  const { profileName, profile } = activeProfile();
 
   const dir = target ? folderFromArgument(target) : await pickFolder();
   if (!dir) {

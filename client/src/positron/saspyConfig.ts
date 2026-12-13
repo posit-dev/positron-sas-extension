@@ -64,7 +64,7 @@ function py(value: string): string {
 }
 
 /** A double-quoted R string literal (for the names in the R example). */
-function rq(value: string): string {
+export function rq(value: string): string {
   return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 
@@ -403,17 +403,19 @@ function backUpFile(file: string, date: Date): string {
 }
 
 /**
- * Write the configuration as sascfg_personal.py into a directory. A file with
+ * Write the configuration as sascfg_personal.py (or `fileName`, such as
+ * r2sas's sascfg_personal.R) into a directory. A file with
  * the same content is left alone. A file with other content is copied to
- * `sascfg_personal.py.old-<timestamp>` first and then replaced, so nothing is
+ * `<file>.old-<timestamp>` first and then replaced, so nothing is
  * lost and no one has to be asked (the caller may be an unattended assistant).
  */
 export function writeSaspyConfig(
   dir: string,
   config: string,
   now: Date = new Date(),
+  fileName: string = SASPY_CONFIG_FILE,
 ): SaspyWriteResult {
-  const file = path.join(dir, SASPY_CONFIG_FILE);
+  const file = path.join(dir, fileName);
   const text = config.endsWith("\n") ? config : `${config}\n`;
   let backupPath: string | undefined;
   if (fs.existsSync(file)) {
