@@ -12,13 +12,19 @@ import {
   profileToR2sasConfig,
   r2sasConfigName,
 } from "../../src/positron/r2sasConfig";
-import { writeSaspyConfig } from "../../src/positron/saspyConfig";
+import {
+  CONNECT_COMPUTE_CONTEXT,
+  SASPY_CONNECT_CONTEXT_ENV,
+  SASPY_CONNECT_INTEGRATION_ENV,
+  SASPY_CONNECT_USER_TOKEN_VAR,
+  writeSaspyConfig,
+} from "../../src/positron/saspyConfig";
 
 // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
 const asProfile = (p: object) => p as Profile;
 
 describe("profileToR2sasConfig", () => {
-  it("exports a SAS Viya profile as sas_http with a lazy token", () => {
+  it("exports a SAS Viya profile as sas_http with a lazy token and context", () => {
     const config = profileToR2sasConfig(
       "viya",
       asProfile({
@@ -32,8 +38,9 @@ describe("profileToR2sasConfig", () => {
     expect(config).to.include('sas_config_names <- "viya"');
     expect(config).to.include("viya <- sas_http(");
     expect(config).to.include('url = "https://viya.example.com/",');
-    expect(config).to.include('context = "SAS Studio compute context",');
+    expect(config).to.include("context = .viya_context,");
     expect(config).to.include("authtoken = .viya_token");
+    expect(config).to.include('"SAS Studio compute context"');
     expect(config).to.include('Sys.getenv("SAS_VIYA_TOKEN"');
     expect(config).to.include(".positron-sas");
     // The saved token is for this server only.
@@ -42,12 +49,34 @@ describe("profileToR2sasConfig", () => {
     expect(config).not.to.include("my-client");
   });
 
+  it("gets the token of a Posit Connect OAuth integration", () => {
+    const config = profileToR2sasConfig(
+      "viya",
+      asProfile({ connectionType: "rest", endpoint: "https://v" }),
+    );
+    // Viewer and Service Account integrations, as in the saspy configuration.
+    expect(config).to.include("urn:posit:connect:");
+    expect(config).to.include("/__api__/v1/oauth/integrations/credentials");
+    expect(config).to.include(
+      '"urn:ietf:params:oauth:grant-type:token-exchange"',
+    );
+    expect(config).to.include(`"${SASPY_CONNECT_USER_TOKEN_VAR}"`);
+    expect(config).to.include('"CONNECT_CONTENT_SESSION_TOKEN_FILE"');
+    expect(config).to.include(`"${SASPY_CONNECT_INTEGRATION_ENV}"`);
+    expect(config).to.include("shiny::getDefaultReactiveDomain()");
+    // A token without a user runs in the service account's compute context.
+    expect(config).to.include(
+      `Sys.getenv("${SASPY_CONNECT_CONTEXT_ENV}", "${CONNECT_COMPUTE_CONTEXT}")`,
+    );
+    expect(config).to.include('!("user_name" %in% names(claims))');
+  });
+
   it("uses the default compute context without one in the profile", () => {
     const config = profileToR2sasConfig(
       "viya",
       asProfile({ connectionType: "rest", endpoint: "https://v" }),
     );
-    expect(config).to.include('context = "SAS Job Execution compute context"');
+    expect(config).to.include('"SAS Job Execution compute context"');
   });
 
   it("exports an SSH profile as sas_stdio over ssh", () => {

@@ -4,7 +4,7 @@
 
 ### Features
 
-- **SAS: Export r2sas Configuration** writes the active connection profile as `sascfg_personal.R`, the configuration file of [r2sas](https://github.com/sol-eng/r2sas), the native R interface to SAS, in the way **SAS: Export saspy Configuration** writes the saspy one. SAS Viya, local SAS and SAS over SSH to UNIX or Linux profiles are supported; other types are refused. For SAS Viya, the token comes from the environment, the token file of **SAS: Save Viya Token for saspy** or the Posit Workbench integration, and never from the file itself. Checked by loading the generated files with r2sas
+- **SAS: Export r2sas Configuration** writes the active connection profile as `sascfg_personal.R`, the configuration file of [r2sas](https://github.com/sol-eng/r2sas), the native R interface to SAS, in the way **SAS: Export saspy Configuration** writes the saspy one. SAS Viya, local SAS and SAS over SSH to UNIX or Linux profiles are supported; other types are refused. For SAS Viya, the token comes from the environment, the OAuth integration of the content on Posit Connect (Viewer or Service Account, with the service account's compute context), the token file of **SAS: Save Viya Token for saspy** or the Posit Workbench integration, and never from the file itself. Checked by loading the generated files with r2sas, and the Connect token exchange against a stand-in server, not yet against Posit Connect
 
 ### Bug Fixes
 
