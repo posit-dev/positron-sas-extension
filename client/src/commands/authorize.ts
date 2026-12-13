@@ -28,6 +28,10 @@ export const checkProfileAndAuthorize =
       profileConfig.getActiveProfile(),
     );
 
+    if (!activeProfile) {
+      return finishAuthorization(profileConfig);
+    }
+
     switch (viewConnectionType(activeProfile)) {
       case ConnectionType.Rest:
         try {
