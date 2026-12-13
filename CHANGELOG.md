@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Features
+
+- **SAS: Export r2sas Configuration** writes the active connection profile as `sascfg_personal.R`, the configuration file of [r2sas](https://github.com/sol-eng/r2sas), the native R interface to SAS, in the way **SAS: Export saspy Configuration** writes the saspy one. SAS Viya, local SAS and SAS over SSH to UNIX or Linux profiles are supported; other types are refused. For SAS Viya, the token comes from the environment, the OAuth integration of the content on Posit Connect (Viewer or Service Account, with the service account's compute context), the token file of **SAS: Save Viya Token for saspy** or the Posit Workbench integration, and never from the file itself. Checked by loading the generated files with r2sas, and the Connect token exchange against a stand-in server, not yet against Posit Connect
+
 ### Bug Fixes
 
 - In Posit Workbench, a SAS Viya profile now signs in with the token of the built-in **SAS Viya (managed)** integration (Managed Credentials). Workbench gives such a session the token in the file named by `SAS_VIYA_TOKEN_FILE` (and the server in `SAS_VIYA_URL`), and the extension only knew integrations that Workbench lists with a GUID, such as a custom OAuth integration. It found none, signed in with SAS Logon, and kept a stale stored session, so it could show another user than the one signed in to Workbench. The file is read again before the token expires. With `workbenchIntegration` in the profile, the custom OAuth integration is used as before

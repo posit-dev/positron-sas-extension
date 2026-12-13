@@ -29,6 +29,7 @@
   "commands.SAS.debugDataStep": "Debug DATA Step",
   "commands.SAS.deleteProfile": "Delete Connection Profile",
   "commands.SAS.exportSaspyConfig": "Export saspy Configuration",
+  "commands.SAS.exportR2sasConfig": "Export r2sas Configuration",
   "commands.SAS.addLocalSasProfile": "Add Local SAS Profile",
   "commands.SAS.saveViyaTokenForSaspy": "Save Viya Token for saspy",
   "commands.SAS.console.chooseLogOutput": "Choose Console Log Output",
