@@ -169,6 +169,7 @@ class RestSession extends Session {
     }
 
     //Start a new session (retry up to 3 times for transient 5xx errors)
+    this.notifySessionChanged();
     const maxRetries = 3;
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
       try {
@@ -330,21 +331,15 @@ class RestSession extends Session {
       throw new Error();
     }
 
-    //Check the args for extra information
-    const variables: { [key: string]: string } = {};
-
-    //If baseDirectory is passed in, use it as a sas variable
+    // _SASPROGRAMDIR is no longer sent as a job variable: SASCodeDocument
+    // sets it in the code it wraps (upstream #2038).
     const runArgs = args[0] || {};
-    const basePath = runArgs.baseDirectory || undefined;
-    if (basePath) {
-      variables._SASPROGRAMDIR = basePath;
-    }
 
     //Get the job
     const job = await this._computeSession.execute({
       ...runArgs.jobTags,
       code: [code],
-      variables: variables,
+      variables: {},
     });
     this._jobSubmitted = true;
 

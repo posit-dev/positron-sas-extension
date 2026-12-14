@@ -4,7 +4,9 @@ import { l10n } from "vscode";
 
 import {
   AuthType,
+  COMProfile,
   ConnectionType,
+  IOMProfile,
   ProfileConfig,
   ProfileDetail,
   ViyaProfile,
@@ -14,7 +16,7 @@ import {
   createSession as createITCSession,
   getSession as getITCSession,
 } from "./itc";
-import { ITCProtocol } from "./itc/types";
+import { Config as ITCConfig, ITCProtocol } from "./itc/types";
 import {
   Config as RestConfig,
   createSession as createRestSession,
@@ -109,9 +111,9 @@ export function getSession(): Session {
     case ConnectionType.Stdio:
       return getStdioSession(profile);
     case ConnectionType.COM:
-      return getITCSession(profile, ITCProtocol.COM);
+      return getITCSession(toITCConfig(profile), ITCProtocol.COM);
     case ConnectionType.IOM:
-      return getITCSession(profile, ITCProtocol.IOMBridge);
+      return getITCSession(toITCConfig(profile), ITCProtocol.IOMBridge);
     default:
       throw invalidConnectionType();
   }
@@ -153,9 +155,9 @@ export function createSessionForProfile(
     case ConnectionType.Stdio:
       return createStdioSession(profile);
     case ConnectionType.COM:
-      return createITCSession(profile, ITCProtocol.COM);
+      return createITCSession(toITCConfig(profile), ITCProtocol.COM);
     case ConnectionType.IOM:
-      return createITCSession(profile, ITCProtocol.IOMBridge);
+      return createITCSession(toITCConfig(profile), ITCProtocol.IOMBridge);
     default:
       throw invalidConnectionType();
   }
@@ -172,5 +174,21 @@ function toRestConfig(profile: ViyaProfile): RestConfig {
   if (profile.autoExec) {
     mapped.autoExecLines = toAutoExecLines(profile.autoExec);
   }
+  return mapped;
+}
+
+/**
+ * Translates a {@link COMProfile} or {@link IOMProfile} interface to a {@link ITCConfig} interface.
+ * @param profile an input {@link COMProfile} or {@link IOMProfile} to translate.
+ * @returns ITCConfig instance derived from the input profile.
+ */
+
+function toITCConfig(profile: COMProfile | IOMProfile): Partial<ITCConfig> {
+  const mapped: Partial<ITCConfig> = profile;
+
+  if (profile.autoExec) {
+    mapped.autoExecLines = toAutoExecLines(profile.autoExec);
+  }
+
   return mapped;
 }
