@@ -243,9 +243,28 @@ export function sameAccount(
   );
 }
 
+/**
+ * The profile to sign in to SAS Logon with. A client registered for Positron
+ * on a computer redirects to `positron://...`, which a browser opens in a
+ * desktop application that isn't there: the code never reaches Positron in the
+ * browser (Posit Workbench), and the sign-in waits for a code that can't come.
+ * Without `clientId`, the built-in client shows the code, to paste into
+ * Positron.
+ */
+export function profileForSasLogon<
+  T extends { clientId?: string; clientSecret?: string },
+>(profile: T, options: { browser: boolean }): T {
+  if (!options.browser || (!profile.clientId && !profile.clientSecret)) {
+    return profile;
+  }
+  return { ...profile, clientId: undefined, clientSecret: undefined };
+}
+
 /** What the confirmation says the switch does. */
 export function switchConsequences(options: {
   workbenchToken: boolean;
+  /** Positron runs in a browser (Posit Workbench). */
+  browser?: boolean;
   runningConsole: boolean;
   /** Hosts of identity providers whose logout page the switch opens. */
   identityProviders?: string[];
@@ -284,6 +303,13 @@ export function switchConsequences(options: {
         "This profile signs in through Posit Workbench. Switching signs in with SAS Logon instead, until you reload the window. The Workbench credentials stay as they are.",
       ),
     );
+    if (options.browser) {
+      lines.push(
+        t(
+          "After you sign in, SAS Logon shows an authorization code: copy it and paste it into Positron.",
+        ),
+      );
+    }
   }
   return lines;
 }
