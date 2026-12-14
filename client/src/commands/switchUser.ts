@@ -85,7 +85,19 @@ export async function switchUser(): Promise<void> {
         )
       : undefined;
   const returnsToPositron =
-    !!callback && (await postLogoutRedirectAccepted(idpLogouts[0], callback));
+    !!callback &&
+    (await postLogoutRedirectAccepted(idpLogouts[0], callback, "Positron"));
+  // Without a return to Positron, the identity provider's logout can end
+  // SAS Logon's session as well: it sends the browser on to SAS Logon's
+  // logout. That is one tab and one confirmation instead of two.
+  const oneTab =
+    idpLogouts.length === 1 &&
+    !returnsToPositron &&
+    (await postLogoutRedirectAccepted(
+      idpLogouts[0],
+      logoutUrl(profile.endpoint),
+      "SAS Logon",
+    ));
   const switchLabel = l10n.t("Switch User");
   const workbench = usesWorkbenchToken();
   const detail = switchConsequences({
@@ -94,6 +106,7 @@ export async function switchUser(): Promise<void> {
     runningConsole: hasConsoleForProfile(profileName),
     identityProviders: idpLogouts.map((url) => new URL(url).host),
     returnsToPositron,
+    oneTab,
     t: l10n.t,
   }).join("\n");
   const choice = await window.showWarningMessage(
@@ -119,8 +132,11 @@ export async function switchUser(): Promise<void> {
   const returned = returnsToPositron ? waitForLogoutReturn(state) : undefined;
 
   // SASLogon keeps its own browser session, which would sign the same user
-  // straight back in. Ending it brings back the login page.
-  await env.openExternal(Uri.parse(logoutUrl(profile.endpoint)));
+  // straight back in. Ending it brings back the login page. With one tab,
+  // the identity provider's logout leads to it.
+  if (!oneTab) {
+    await env.openExternal(Uri.parse(logoutUrl(profile.endpoint)));
+  }
   // An identity provider has a browser session of its own, which
   // would sign the same user back in when its button is clicked.
   for (const url of idpLogouts) {
@@ -128,7 +144,9 @@ export async function switchUser(): Promise<void> {
       Uri.parse(
         returnsToPositron && callback
           ? withPostLogoutRedirect(url, callback, state)
-          : url,
+          : oneTab
+            ? withPostLogoutRedirect(url, logoutUrl(profile.endpoint), state)
+            : url,
       ),
     );
   }
@@ -140,13 +158,17 @@ export async function switchUser(): Promise<void> {
   } else {
     const signIn = l10n.t("Sign In");
     const next = await window.showInformationMessage(
-      idpLogouts.length > 0
+      oneTab
         ? l10n.t(
-            "You are signed out of SAS Logon in your browser. Confirm the logout on your identity provider's page too. Close the browser tabs the switch opened, because an old tab makes the next sign-in fail, then come back here and sign in as the user you want.",
+            "Confirm the logout on your identity provider's page. It signs you out of SAS Logon too. Close that browser tab, because an old tab makes the next sign-in fail, then come back here and sign in as the user you want.",
           )
-        : l10n.t(
-            "You are signed out of SAS Logon in your browser. Sign in again as the user you want.",
-          ),
+        : idpLogouts.length > 0
+          ? l10n.t(
+              "You are signed out of SAS Logon in your browser. Confirm the logout on your identity provider's page too. Close the browser tabs the switch opened, because an old tab makes the next sign-in fail, then come back here and sign in as the user you want.",
+            )
+          : l10n.t(
+              "You are signed out of SAS Logon in your browser. Sign in again as the user you want.",
+            ),
       { modal: true },
       signIn,
     );
@@ -310,6 +332,7 @@ function waitForLogoutReturn(
 async function postLogoutRedirectAccepted(
   logout: string,
   callback: string,
+  target: "Positron" | "SAS Logon",
 ): Promise<boolean> {
   const log = getAuthLog();
   try {
@@ -331,7 +354,9 @@ async function postLogoutRedirectAccepted(
     log.info(
       accepted
         ? `The identity provider returns to ${callback} after the logout`
-        : `The identity provider does not accept ${callback} as a post logout redirect URI (HTTP ${response.status}). Register it as a post logout redirect URI of the client that SAS Logon uses (in Keycloak: "Valid post logout redirect URIs") to return to Positron automatically.`,
+        : target === "Positron"
+          ? `The identity provider does not accept ${callback} as a post logout redirect URI (HTTP ${response.status}). Register it as a post logout redirect URI of the client that SAS Logon uses (in Keycloak: "Valid post logout redirect URIs") to return to Positron automatically.`
+          : `The identity provider does not accept ${callback} as a post logout redirect URI (HTTP ${response.status}), so the switch opens SAS Logon's logout and the identity provider's logout in two tabs. Register it (in Keycloak: "Valid post logout redirect URIs") to use one tab.`,
     );
     return accepted;
   } catch (error) {

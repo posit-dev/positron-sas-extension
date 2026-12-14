@@ -75,6 +75,19 @@ describe("switch user", () => {
     expect(all[3]).to.match(/Posit Workbench/);
   });
 
+  it("says that one identity provider tab does it all", () => {
+    const line = (oneTab: boolean) =>
+      switchConsequences({
+        workbenchToken: false,
+        runningConsole: false,
+        identityProviders: ["keycloak.example.com"],
+        oneTab,
+      }).filter((text) => text.includes("keycloak.example.com"));
+    expect(line(true)).to.have.length(1);
+    expect(line(true)[0]).to.match(/signs you out of SAS Logon too/);
+    expect(line(false)[0]).to.match(/Close the browser tabs/);
+  });
+
   it("translates through the function it is given", () => {
     const lines = switchConsequences({
       workbenchToken: false,
