@@ -1,6 +1,7 @@
 // Copyright © 2026, Posit Software, PBC. All Rights Reserved.
 // SPDX-License-Identifier: Apache-2.0
 import { LISTING_CLOSE, listingOpenCode } from "../connection/listing";
+import { isWindowsSSHProfile } from "../connection/ssh/platform";
 
 /**
  * Code the console wraps around user code, and the filter that hides the log
@@ -12,12 +13,43 @@ import { LISTING_CLOSE, listingOpenCode } from "../connection/listing";
 export const CONSOLE_OPTIONS = "options source notes;";
 
 /**
+ * Whether a profile runs SAS through the ITC (COM or IOM) bridge: SAS 9.4 on
+ * Windows, locally or over SSH. Its server starts with the default ODS
+ * destinations open, and nothing reads their output (#262).
+ */
+export function usesItcBridge(
+  profile:
+    | {
+        connectionType?: string;
+        platform?: "unix" | "windows";
+        saspath?: string;
+      }
+    | undefined,
+): boolean {
+  return (
+    !!profile &&
+    (profile.connectionType === "com" ||
+      profile.connectionType === "iom" ||
+      isWindowsSSHProfile(profile))
+  );
+}
+
+/**
  * Open ODS HTML5 to `<bodyId>.htm`, with graphs drawn as PNG so they can go
  * to the Plots pane and Posit Assistant (#74). Each line must be under 80
  * chars to avoid SSH pty line-wrapping.
+ *
+ * With `closeDefaults`, the server's default ODS destinations are closed
+ * first. Left open, they write each PNG into the server's working directory,
+ * which on Windows is `C:\Windows\system32`, so the step fails (#262).
  */
-export function odsOpenCode(bodyId: string, listing = false): string {
+export function odsOpenCode(
+  bodyId: string,
+  listing = false,
+  closeDefaults = false,
+): string {
   return [
+    ...(closeDefaults ? [ODS_CLOSE_DEFAULTS] : []),
     `ods graphics / outputfmt=png; ods html5(id=vscode) style=HTMLBlue`,
     `  options(bitmap_mode='inline' svg_mode='inline')`,
     `  body="${bodyId}.htm";`,
@@ -26,6 +58,9 @@ export function odsOpenCode(bodyId: string, listing = false): string {
     ...(listing ? [listingOpenCode(bodyId)] : []),
   ].join("\n");
 }
+
+/** Closes the destinations the server opened, such as LISTING and HTML. */
+const ODS_CLOSE_DEFAULTS = "ods _all_ close;";
 
 /** Close any open statement or comment, then close ODS. */
 export const CONSOLE_POSTAMBLE = `;*';*";*/;run;quit;ods html5(id=vscode) close;`;
@@ -43,6 +78,7 @@ export function stripSubmissionTag(text: string): string {
 
 const WRAPPER_SOURCE: RegExp[] = [
   /^options source notes;$/i,
+  /^ods _all_ close;$/i,
   /^ods graphics \/ outputfmt=png; ods html5\(id=vscode\) style=HTMLBlue$/i,
   /^options\(bitmap_mode='inline' svg_mode='inline'\)$/i,
   /^body="[0-9a-f-]+\.htm";$/i,

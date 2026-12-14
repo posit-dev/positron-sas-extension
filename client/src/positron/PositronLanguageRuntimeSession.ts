@@ -47,6 +47,7 @@ import {
   isWrapperLogLine,
   odsOpenCode,
   stripSubmissionTag,
+  usesItcBridge,
 } from "./consoleLog";
 import { getConsoleLogOutput } from "./consoleLogFilter";
 import {
@@ -1047,7 +1048,11 @@ export class SASLanguageRuntimeSession implements LanguageRuntimeSession {
       !hasOdsHtml &&
       isSaveNextToProgramEnabled() &&
       listingFromFile(this._identity.connectionType);
-    const odsOpen = odsOpenCode(bodyId, saveListing);
+    const odsOpen = odsOpenCode(
+      bodyId,
+      saveListing,
+      usesItcBridge(profileConfig.getProfileByName(this._profileName)),
+    );
     const postamble = saveListing
       ? CONSOLE_POSTAMBLE_WITH_LISTING
       : CONSOLE_POSTAMBLE;

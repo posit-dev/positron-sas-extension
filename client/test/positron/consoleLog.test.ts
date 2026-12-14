@@ -14,6 +14,7 @@ import {
   odsOpenCode,
   parseLogOutputSetting,
   stripSubmissionTag,
+  usesItcBridge,
 } from "../../src/positron/consoleLog";
 
 const tag =
@@ -49,6 +50,36 @@ describe("isWrapperLogLine", () => {
       );
     });
     expect(odsOpenCode(id)).to.not.include("ods listing");
+  });
+
+  it("closes the default ODS destinations first, and hides that line (#262)", () => {
+    const id = "6f1e2d3c-4b5a-4987-a6b5-c4d3e2f1a0b9";
+    expect(odsOpenCode(id)).to.not.include("_all_");
+    const lines = odsOpenCode(id, false, true).split("\n");
+    expect(lines[0]).to.equal("ods _all_ close;");
+    lines.forEach((code, i) => {
+      expect(isWrapperLogLine(`${i + 1}          ${code}`), code).to.equal(
+        true,
+      );
+      expect(code.length, code).to.be.lessThan(80);
+    });
+  });
+
+  it("closes the defaults only for the ITC bridge connections (#262)", () => {
+    expect(usesItcBridge({ connectionType: "com" })).to.equal(true);
+    expect(usesItcBridge({ connectionType: "iom" })).to.equal(true);
+    expect(
+      usesItcBridge({ connectionType: "ssh", saspath: "C:\\SAS\\sas.exe" }),
+    ).to.equal(true);
+    expect(
+      usesItcBridge({ connectionType: "ssh", platform: "windows" }),
+    ).to.equal(true);
+    expect(
+      usesItcBridge({ connectionType: "ssh", saspath: "/opt/sas/sas" }),
+    ).to.equal(false);
+    expect(usesItcBridge({ connectionType: "stdio" })).to.equal(false);
+    expect(usesItcBridge({ connectionType: "rest" })).to.equal(false);
+    expect(usesItcBridge(undefined)).to.equal(false);
   });
 
   it("keeps an `ods listing` statement of the user's", () => {
