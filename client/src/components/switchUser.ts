@@ -292,7 +292,7 @@ export function switchConsequences(options: {
             "It also opens the logout page of your identity provider ({hosts}). Confirm the logout there, and Positron continues the sign-in by itself. Otherwise it would sign you straight back in as the same user.",
           )
         : t(
-            "It also opens the logout page of your identity provider ({hosts}), where you confirm the logout. Then come back here to sign in. Otherwise it would sign you straight back in as the same user.",
+            "It also opens the logout page of your identity provider ({hosts}), where you confirm the logout. Close the browser tabs the switch opened, then come back here to sign in. Otherwise it would sign you straight back in as the same user.",
           )
       ).replace("{hosts}", hosts),
     );
