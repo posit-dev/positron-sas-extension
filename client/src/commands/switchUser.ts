@@ -142,7 +142,7 @@ export async function switchUser(): Promise<void> {
     const next = await window.showInformationMessage(
       idpLogouts.length > 0
         ? l10n.t(
-            "You are signed out of SAS Logon in your browser. Confirm the logout on your identity provider's page too, then come back here and sign in as the user you want.",
+            "You are signed out of SAS Logon in your browser. Confirm the logout on your identity provider's page too. Close the browser tabs the switch opened, because an old tab makes the next sign-in fail, then come back here and sign in as the user you want.",
           )
         : l10n.t(
             "You are signed out of SAS Logon in your browser. Sign in again as the user you want.",

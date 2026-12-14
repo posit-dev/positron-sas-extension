@@ -116,6 +116,10 @@ The extension finds the logout page in the provider's OpenID configuration (`/.w
 
 If the browser signs you in as the same user without asking, the extension says so. That happens when an identity provider keeps a browser session that the extension doesn't know how to end: a SAML provider, whose sign-in link leads to SAS Logon itself, or a provider that publishes no logout page, such as Google. Sign out of it in your browser first, then switch again. The **SAS Authentication** output channel logs which logout pages the extension found.
 
+Close the browser tabs that the switch opened (SAS Logon's logout, the provider's logout and any earlier sign-in page) before you sign in. The provider ties a sign-in page to your browser session, so an old tab that is still open makes the sign-in fail (Keycloak logs `RESTART_AUTHENTICATION_ERROR`, `already_logged_in`), and you switch again.
+
+If the user is signed in to Posit Workbench through Keycloak with SAML, the Keycloak client of Workbench must not use front-channel logout. Workbench doesn't answer SAML logout requests, so the provider's logout never finishes, the single sign-on session survives and the next sign-in is silent. Turn off **Front channel logout** on that client and leave its **Master SAML Processing URL** empty. The Keycloak log then no longer shows `Some clients have not been logged out`.
+
 ### Return to Positron after the identity provider logout
 
 Without further setup, you come back to Positron yourself after you confirm the logout, and click **Sign In**. To make Positron continue by itself, an administrator of the identity provider registers the address of Positron as a post logout redirect URI of the client that SAS Logon uses for the provider, the client named (`client_id`) in the provider's sign-in link on the SAS Logon login page. In Keycloak, that is the client's **Valid post logout redirect URIs** (in the admin console: **Clients**, the client, `sas-viya-logon` in a typical SAS Viya deployment, **Settings**). The address is:
