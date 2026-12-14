@@ -270,6 +270,8 @@ export function switchConsequences(options: {
   identityProviders?: string[];
   /** The identity provider sends the browser back to Positron by itself. */
   returnsToPositron?: boolean;
+  /** The identity provider's logout also ends the SAS Logon session. */
+  oneTab?: boolean;
   t?: (message: string) => string;
 }): string[] {
   const t = options.t ?? ((message: string) => message);
@@ -287,13 +289,17 @@ export function switchConsequences(options: {
   if (options.identityProviders?.length) {
     const hosts = options.identityProviders.join(", ");
     lines.push(
-      (options.returnsToPositron
+      (options.oneTab
         ? t(
-            "It also opens the logout page of your identity provider ({hosts}). Confirm the logout there, and Positron continues the sign-in by itself. Otherwise it would sign you straight back in as the same user.",
+            "It also opens the logout page of your identity provider ({hosts}), where you confirm the logout. That signs you out of SAS Logon too. Then close that tab and come back here to sign in. Otherwise it would sign you straight back in as the same user.",
           )
-        : t(
-            "It also opens the logout page of your identity provider ({hosts}), where you confirm the logout. Close the browser tabs the switch opened, then come back here to sign in. Otherwise it would sign you straight back in as the same user.",
-          )
+        : options.returnsToPositron
+          ? t(
+              "It also opens the logout page of your identity provider ({hosts}). Confirm the logout there, and Positron continues the sign-in by itself. Otherwise it would sign you straight back in as the same user.",
+            )
+          : t(
+              "It also opens the logout page of your identity provider ({hosts}), where you confirm the logout. Close the browser tabs the switch opened, then come back here to sign in. Otherwise it would sign you straight back in as the same user.",
+            )
       ).replace("{hosts}", hosts),
     );
   }
