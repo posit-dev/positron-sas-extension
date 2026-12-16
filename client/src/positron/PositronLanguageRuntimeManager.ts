@@ -16,6 +16,7 @@ import { EventEmitter } from "vscode";
 import { ProfileConfig } from "../components/profile";
 import type { Profile } from "../components/profile";
 import { SASLanguageRuntimeSession } from "./PositronLanguageRuntimeSession";
+import { SAS_ICON_SVG_BASE64 } from "./sasIcon";
 import {
   forgetConsole,
   isPersistentProfile,
@@ -320,14 +321,7 @@ export class SASLanguageRuntimeManager implements LanguageRuntimeManager {
    * Get SAS icon as base64-encoded SVG
    */
   private getSASIconSvg(): string {
-    // Simple SAS logo placeholder - in production, use the actual SAS icon
-    const svg = `
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-        <circle cx="50" cy="50" r="45" fill="#0066CC"/>
-        <text x="50" y="60" font-family="Arial" font-size="40" fill="white" text-anchor="middle" font-weight="bold">S</text>
-      </svg>
-    `;
-    return Buffer.from(svg.trim()).toString("base64");
+    return SAS_ICON_SVG_BASE64;
   }
 
   /**

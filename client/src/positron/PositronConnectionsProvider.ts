@@ -10,7 +10,7 @@ import type {
 } from "./positron-types";
 import { Disposable } from "vscode";
 import { ProfileConfig } from "../components/profile";
-import { SAS_ICON_SVG } from "./sasIcon";
+import { SAS_ICON_SVG_BASE64 } from "./sasIcon";
 
 /**
  * Provides SAS libraries as connections in Positron's Connections pane
@@ -126,7 +126,7 @@ export class PositronConnectionsProvider implements Disposable {
    * Get SAS icon as base64-encoded SVG
    */
   private getSASIconSvg(): string {
-    return Buffer.from(SAS_ICON_SVG).toString("base64");
+    return SAS_ICON_SVG_BASE64;
   }
 
   /**
