@@ -27,6 +27,7 @@ import {
   type JupyterKernelSpec,
 } from "./SupervisorAdapter";
 import type { LanguageRuntimeDynState } from "./positron-types";
+import { SAS_ICON_SVG_BASE64 } from "./sasIcon";
 
 /**
  * A language runtime session that wraps a Jupyter kernel
@@ -290,12 +291,6 @@ export class SASLanguageRuntimeManager_Supervisor implements LanguageRuntimeMana
    * Helper: Get SAS icon
    */
   private getSASIconSvg(): string {
-    const svg = `
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-        <circle cx="50" cy="50" r="45" fill="#0066CC"/>
-        <text x="50" y="60" font-family="Arial" font-size="40" fill="white" text-anchor="middle" font-weight="bold">S</text>
-      </svg>
-    `;
-    return Buffer.from(svg.trim()).toString("base64");
+    return SAS_ICON_SVG_BASE64;
   }
 }
