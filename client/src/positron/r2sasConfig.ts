@@ -105,7 +105,7 @@ function viyaTokenCode(
 #    session token, or a Service Account integration with the content's
 # 3. in Posit Workbench, the SAS Viya (managed) integration or an OAuth
 #    integration, which r2sas finds itself (this returns NULL)
-# 4. the file that the command "SAS: Save Viya Token for saspy" writes from the
+# 4. the file that the command "SAS: Export Viya Token for saspy/r2sas" writes from the
 #    extension's own sign-in
 .viya_context <- function() {
   # A token without a user (client credentials, such as a Posit Connect "Service

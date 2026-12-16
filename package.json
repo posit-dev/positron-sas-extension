@@ -911,6 +911,13 @@
             ],
             "markdownDescription": "%configuration.SAS.console.logOutput%"
           },
+          "SAS.tokenFile.keepFresh": {
+            "order": 11,
+            "type": "boolean",
+            "default": false,
+            "scope": "application",
+            "markdownDescription": "%configuration.SAS.tokenFile.keepFresh%"
+          },
           "SAS.variablesPane.enabled": {
             "order": 11,
             "type": "boolean",

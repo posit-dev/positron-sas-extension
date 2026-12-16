@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Uri, l10n, window } from "vscode";
 
+import { ConnectionType } from "../components/profile";
 import { withDetectedSasPath } from "../connection/ssh/findSas";
 import {
   R2SAS_CONFIG_FILE,
@@ -9,7 +10,7 @@ import {
   profileToR2sasConfig,
   r2sasConfigName,
 } from "../positron/r2sasConfig";
-import { writeSaspyConfig } from "../positron/saspyConfig";
+import { SASPY_TOKEN_ENV, writeSaspyConfig } from "../positron/saspyConfig";
 import {
   activeProfile,
   folderFromArgument,
@@ -21,6 +22,13 @@ export interface ExportR2sasConfigResult {
   path: string;
   /** Name of the configuration in the file, for r2sas's `cfgname`. */
   configName: string;
+  /** Set when the connection needs a token in this environment variable. */
+  tokenEnvVar?: string;
+  /**
+   * Set when the connection needs a token. Run this command, or set the
+   * environment variable, before connecting.
+   */
+  tokenCommand?: string;
   /** False when the file already had this exact content. */
   changed: boolean;
   /** Set when a different file was there: where its content was kept. */
@@ -61,13 +69,28 @@ export async function exportR2sasConfig(
     R2SAS_CONFIG_FILE,
   );
 
-  const message = result.backupPath
-    ? l10n.t(
-        "Saved {0}. The previous file was kept as {1}.",
-        result.path,
-        result.backupPath,
-      )
-    : l10n.t("Saved {0}.", result.path);
+  const tokenEnvVar =
+    profile.connectionType === ConnectionType.Rest
+      ? SASPY_TOKEN_ENV
+      : undefined;
+  const parts = [
+    result.backupPath
+      ? l10n.t(
+          "Saved {0}. The previous file was kept as {1}.",
+          result.path,
+          result.backupPath,
+        )
+      : l10n.t("Saved {0}.", result.path),
+  ];
+  if (tokenEnvVar) {
+    parts.push(
+      l10n.t(
+        "Before a render, run SAS: Export Viya Token for saspy/r2sas, or set the {0} environment variable to a SAS Viya access token.",
+        tokenEnvVar,
+      ),
+    );
+  }
+  const message = parts.join(" ");
   // Not awaited: the message stays up until dismissed, and callers need the result.
   window
     .showInformationMessage(message, l10n.t("Open"))
@@ -78,6 +101,8 @@ export async function exportR2sasConfig(
   return {
     path: result.path,
     configName: r2sasConfigName(profileName),
+    tokenEnvVar,
+    tokenCommand: tokenEnvVar ? "SAS.saveViyaTokenForSaspy" : undefined,
     changed: result.status === "written",
     backupPath: result.backupPath,
   };
