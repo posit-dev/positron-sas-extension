@@ -19,16 +19,12 @@ import {
   propertyList,
 } from "./datasetProperties";
 import type { ColumnInfo, SasClient } from "./sasClient";
+import { SAS_ICON_SVG } from "./sasIcon";
 import {
   type ServerFilesBrowser,
   guessLanguage,
 } from "./sasServerFilesConnection";
 import { serverDataFileKind } from "./dataFileReaders";
-
-export const SAS_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <circle cx="50" cy="50" r="45" fill="#0066CC"/>
-  <text x="50" y="60" font-family="Arial" font-size="40" fill="white" text-anchor="middle" font-weight="bold">S</text>
-</svg>`;
 
 const MECHANISM_ID = "session";
 const CONTENT_LIBRARIES = "libraries";

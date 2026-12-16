@@ -10,7 +10,7 @@ import type {
 } from "./positron-types";
 import { Disposable } from "vscode";
 import { ProfileConfig } from "../components/profile";
-import { SAS_ICON_SVG } from "./sasDataConnections";
+import { SAS_ICON_SVG } from "./sasIcon";
 
 /**
  * Provides SAS libraries as connections in Positron's Connections pane
