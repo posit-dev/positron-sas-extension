@@ -106,6 +106,17 @@ export async function getViyaSession(): Promise<AuthenticationSession> {
 }
 
 /**
+ * The SAS Viya session for the active profile when one is available without
+ * user interaction, else undefined. It never opens a sign-in.
+ */
+export async function getSilentViyaSession(): Promise<
+  AuthenticationSession | undefined
+> {
+  const [session] = (await activeProvider?.getSessions()) ?? [];
+  return session;
+}
+
+/**
  * The account this window holds the active profile's session for, without a
  * request. VS Code's own cache for `authentication.getSession` can still hand
  * out the previous account right after a user switch, because both accounts

@@ -71,3 +71,18 @@ export function writeViyaTokenFile(
   fs.renameSync(temp, file);
   return content;
 }
+
+/** Delete the token file. Returns whether there was one. */
+export function removeViyaTokenFile(
+  file: string = viyaTokenFilePath(),
+): boolean {
+  try {
+    fs.unlinkSync(file);
+    return true;
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+      return false;
+    }
+    throw error;
+  }
+}

@@ -259,7 +259,7 @@ export function profileToSaspyConfig(name: string, profile: Profile): string {
         `                return creds['access_token']`,
         `    except Exception:`,
         `        pass`,
-        `    # 5. the file that the command "SAS: Save Viya Token for saspy" writes`,
+        `    # 5. the file that the command "SAS: Export Viya Token for saspy/r2sas" writes`,
         `    #    from the extension's own sign-in`,
         `    try:`,
         `        with open(_os.path.join(_os.path.expanduser('~'), '.positron-sas', 'viya-token.json')) as f:`,

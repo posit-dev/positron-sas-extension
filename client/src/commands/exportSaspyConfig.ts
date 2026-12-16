@@ -132,7 +132,7 @@ export async function exportSaspyConfig(
   if (tokenEnvVar) {
     parts.push(
       l10n.t(
-        "Before a render, run SAS: Save Viya Token for saspy, or set the {0} environment variable to a SAS Viya access token.",
+        "Before a render, run SAS: Export Viya Token for saspy/r2sas, or set the {0} environment variable to a SAS Viya access token.",
         tokenEnvVar,
       ),
     );

@@ -86,6 +86,7 @@ import {
   stdioSasPath,
 } from "../positron/localSasProfile";
 import { XptEditorProvider } from "../positron/XptEditorProvider";
+import { TokenFileKeeper } from "../positron/tokenFileKeeper";
 import { registerWorkbenchJobs } from "../workbenchJobs";
 
 let client: LanguageClient;
@@ -265,6 +266,7 @@ export async function activate(context: ExtensionContext) {
       "SAS",
       new SASAuthProvider(),
     ),
+    new TokenFileKeeper(),
     languages.registerDocumentSemanticTokensProvider(
       { language: "sas-log" },
       LogTokensProvider,

@@ -316,8 +316,8 @@ wait for the user to mention tokens:
    expired", or a prompt for a user ID and password), run the command again and
    render once more. Tokens expire, so this also covers a long session.
 
-If the command is not available, ask the user to run **SAS: Save Viya Token for
-saspy** from the Command Palette.
+If the command is not available, ask the user to run **SAS: Export Viya Token for
+saspy/r2sas** from the Command Palette.
 
 **Never read that file, print the token, or put a token, password or client
 secret into a file or the report.** The token must not appear in the conversation.

@@ -17,8 +17,10 @@ export interface SaveViyaTokenResult {
 
 /**
  * Save the SAS Viya access token of the extension's sign-in to a file that only
- * the user can read, so that saspy in a Quarto render (a separate R and Python
- * process) can use it. The generated sascfg_personal.py reads that file.
+ * the user can read, so that saspy and r2sas in a Quarto render (a separate R
+ * and Python process) can use it. The generated sascfg_personal.py and
+ * sascfg_personal.R read that file. The setting SAS.tokenFile.keepFresh keeps
+ * it up to date without running this command (positron/tokenFileKeeper.ts).
  *
  * Also called by Posit Assistant right before a render, so it returns where
  * the file is and never the token itself: the token must not end up in a chat.
@@ -42,7 +44,10 @@ export async function saveViyaTokenForSaspy(): Promise<SaveViyaTokenResult> {
     session.accessToken,
   );
 
-  window.setStatusBarMessage(l10n.t("SAS Viya token saved for saspy."), 5000);
+  window.setStatusBarMessage(
+    l10n.t("SAS Viya token exported for saspy and r2sas."),
+    5000,
+  );
   return {
     path: viyaTokenFilePath(),
     endpoint: saved.endpoint,
