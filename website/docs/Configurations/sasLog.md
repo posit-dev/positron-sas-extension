@@ -48,7 +48,7 @@ To view the SAS log as a text file, click the `...` icon on the top right of the
 
 ## Save the log and results next to the program
 
-SAS running in batch mode writes `program.log` and `program.lst` next to `program.sas`. The extension does the same when you turn on `SAS.output.saveNextToProgram` (default: `false`). It writes the files into the folder of the program, also when SAS runs on another machine, over SSH or in SAS Viya:
+SAS running in batch mode writes `program.log` and `program.lst` next to `program.sas`. The extension does the same for every background job, and for **Run** when you turn on `SAS.output.saveNextToProgram` (default: `false`). It writes the files into the folder of the program, also when SAS runs on another machine, over SSH or in SAS Viya:
 
 | File             | Content                                  |
 | ---------------- | ---------------------------------------- |
@@ -60,10 +60,12 @@ The extension fetches the output from where SAS ran, the same way it shows it to
 
 ### When files are written
 
-- **Run** (F3) on the whole program. Running a selection or a region writes nothing, so it never replaces the output of the full program.
-- A **background job** submitted from a saved program or SAS Studio flow, when the job ends. This includes **Run Again**. A job that ends after you close the window, and a job started from a selection, writes nothing.
+- **Run** (F3) on the whole program, when `SAS.output.saveNextToProgram` is on. Running a selection or a region writes nothing, so it never replaces the output of the full program.
+- A **background job** submitted from a saved program or SAS Studio flow, when the job ends. This doesn't need the setting and includes **Run Again**. A job that ends after you close the window, and a job started from a selection, writes nothing.
 
-Nothing is written for a program that isn't a saved file in your workspace: a new unsaved editor, or a file in SAS Content or on a SAS server. The extension notes this once in the **SAS Output Files** output channel. If a file can't be written, for example because the folder is read-only, a warning says so and the run continues.
+A background job also writes beside a program in **SAS Content** or **SAS Server**, into the same folder there, as SAS Studio does. If you switch the connection profile while such a job runs, its files are not written, and a warning says so.
+
+**Run** writes nothing for a file in SAS Content or on a SAS server, and nothing is ever written for a new unsaved editor. The extension notes this once in the **SAS Output Files** output channel. If a file can't be written, for example because the folder is read-only, a warning says so.
 
 ### Which connections write a listing
 

@@ -41,50 +41,56 @@ export function canSaveBeside(programUri: string, untitled = false): boolean {
   if (untitled || !WORKSPACE_SCHEMES.test(programUri)) {
     return false;
   }
-  return baseOf(programUri) !== undefined;
+  return !stripQuery(programUri).endsWith("/");
 }
 
-/** The URI up to, and without, the extension of the file's name. */
-function baseOf(programUri: string): string | undefined {
-  const end = programUri.search(/[?#]/);
-  const uri = end === -1 ? programUri : programUri.slice(0, end);
-  const slash = uri.lastIndexOf("/");
-  const name = uri.slice(slash + 1);
-  if (!name) {
-    return undefined;
-  }
-  const dot = name.lastIndexOf(".");
-  // A name that is only an extension (".sas") keeps it as its stem.
-  const stem = dot > 0 ? name.slice(0, dot) : name;
-  return uri.slice(0, slash + 1) + stem;
+/** One file to write, by its name in the program's folder. */
+export interface NamedOutput {
+  name: string;
+  text: string;
 }
 
 /**
- * The files for the parts that a run produced. A part that is missing or
- * blank is left out, so a program with no listing doesn't get an empty .lst,
- * and a file never overwrites the program itself (a program named x.log).
+ * The names and contents of the files for the parts that a run produced. A
+ * part that is missing or blank is left out, so a program with no listing
+ * doesn't get an empty .lst, and a file never overwrites the program itself
+ * (a program named x.log).
  */
+export function outputNames(
+  programName: string,
+  output: ProgramOutput,
+): NamedOutput[] {
+  const dot = programName.lastIndexOf(".");
+  // A name that is only an extension (".sas") keeps it as its stem.
+  const stem = dot > 0 ? programName.slice(0, dot) : programName;
+  const files: NamedOutput[] = [];
+  for (const [part, extension] of EXTENSIONS) {
+    const text = output[part];
+    const name = stem + extension;
+    if (text === undefined || text.trim() === "" || name === programName) {
+      continue;
+    }
+    files.push({ name, text });
+  }
+  return files;
+}
+
+/** The files for a program in the workspace, as URIs in its folder. */
 export function outputFiles(
   programUri: string,
   output: ProgramOutput,
 ): OutputFile[] {
-  const base = baseOf(programUri);
-  if (base === undefined) {
+  const path = stripQuery(programUri);
+  const slash = path.lastIndexOf("/");
+  const folder = path.slice(0, slash + 1);
+  const name = path.slice(slash + 1);
+  if (!name) {
     return [];
   }
-  const files: OutputFile[] = [];
-  for (const [part, extension] of EXTENSIONS) {
-    const text = output[part];
-    if (text === undefined || text.trim() === "") {
-      continue;
-    }
-    const uri = base + extension;
-    if (uri === stripQuery(programUri)) {
-      continue;
-    }
-    files.push({ uri, text });
-  }
-  return files;
+  return outputNames(name, output).map((file) => ({
+    uri: folder + file.name,
+    text: file.text,
+  }));
 }
 
 function stripQuery(uri: string): string {
