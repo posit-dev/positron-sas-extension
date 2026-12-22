@@ -1,13 +1,19 @@
 // Copyright © 2026, Posit Software, PBC. All Rights Reserved.
 // SPDX-License-Identifier: Apache-2.0
+import type { Uri } from "vscode";
+
 import { expect } from "chai";
 
 import { jobOutput } from "../../src/backgroundJobs/output";
 import type { ExecutionJob } from "../../src/backgroundJobs/types";
+import type { ContentItem } from "../../src/components/ContentNavigator/types";
+import { writeBesideContent } from "../../src/components/programOutput/content";
+import type { OutputModel } from "../../src/components/programOutput/content";
 import {
   canSaveBeside,
   logText,
   outputFiles,
+  outputNames,
   writeFiles,
 } from "../../src/components/programOutput/core";
 
@@ -77,6 +83,102 @@ describe("programOutput", () => {
     it("ignores a query or fragment", () => {
       const [log] = outputFiles("file:///a/b.sas?x=1#top", { log: "x" });
       expect(log.uri).to.equal("file:///a/b.log");
+    });
+  });
+
+  describe("outputNames", () => {
+    it("names the files after the program", () => {
+      expect(
+        outputNames("test.sas", { log: "x", html: "y", listing: " " }),
+      ).to.deep.equal([
+        { name: "test.log", text: "x" },
+        { name: "test.html", text: "y" },
+      ]);
+    });
+
+    it("never names the program itself", () => {
+      expect(outputNames("run.log", { log: "x" })).to.deep.equal([]);
+    });
+  });
+
+  describe("writeBesideContent", () => {
+    // SAS Content and SAS Server URIs name a resource by ID.
+    const uriOf = (name: string) =>
+      `sasContent:/${name}?id=/files/${name}` as unknown as Uri;
+    const item = (name: string) =>
+      ({ name, vscUri: uriOf(name) }) as unknown as ContentItem;
+
+    function fakeModel(
+      files: Record<string, string>,
+      { refuseUpdate = false, refuseCreate = false, noFolder = false } = {},
+    ) {
+      const nameOf = (uri: Uri) => String(uri).split("?id=/files/")[1];
+      const model: OutputModel = {
+        getResourceByUri: async (uri) => item(nameOf(uri)),
+        getParent: async () => (noFolder ? undefined : item("study")),
+        getChildren: async () => Object.keys(files).map(item),
+        createFile: async (_folder, name, buffer) => {
+          if (refuseCreate) {
+            return undefined;
+          }
+          files[name] = Buffer.from(buffer!).toString();
+          return item(name);
+        },
+        saveContentToUri: async (uri, content) => {
+          if (!refuseUpdate) {
+            files[nameOf(uri)] = Buffer.from(content).toString();
+          }
+        },
+        getContentByUri: async (uri) =>
+          new TextEncoder().encode(files[nameOf(uri)]),
+      };
+      return model;
+    }
+
+    const output = { log: "new log", html: "<html></html>" };
+
+    it("creates new files and replaces old ones", async () => {
+      const files = { "test.sas": "data a; run;", "test.log": "old" };
+      const result = await writeBesideContent(
+        fakeModel(files),
+        uriOf("test.sas"),
+        output,
+      );
+      expect(result).to.deep.equal({
+        written: ["test.log", "test.html"],
+        failed: [],
+      });
+      expect(files).to.deep.equal({
+        "test.sas": "data a; run;",
+        "test.log": "new log",
+        "test.html": "<html></html>",
+      });
+    });
+
+    it("reports an update and a create that did nothing", async () => {
+      const result = await writeBesideContent(
+        fakeModel(
+          { "test.sas": "", "test.log": "old" },
+          { refuseUpdate: true, refuseCreate: true },
+        ),
+        uriOf("test.sas"),
+        output,
+      );
+      expect(result.written).to.deep.equal([]);
+      expect(result.failed.map((f) => f.uri)).to.deep.equal([
+        "test.log",
+        "test.html",
+      ]);
+    });
+
+    it("throws when the program's folder is not found", async () => {
+      let message = "";
+      await writeBesideContent(
+        fakeModel({ "test.sas": "" }, { noFolder: true }),
+        uriOf("test.sas"),
+        output,
+      ).catch((error: Error) => (message = error.message));
+      expect(message).to.contain("test.sas");
     });
   });
 
