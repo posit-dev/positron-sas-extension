@@ -2,7 +2,7 @@
   "name": "positron-sas",
   "displayName": "Positron SAS",
   "description": "SAS Language Pack for Positron",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "categories": [
     "Programming Languages",
     "Data Science",
@@ -1227,7 +1227,9 @@
             {
               "name": "profile",
               "description": "The name of a SAS connection profile, from the profiles of SAS.agent.listSessions. Defaults to the active profile.",
-              "schema": { "type": "string" },
+              "schema": {
+                "type": "string"
+              },
               "required": false
             }
           ],
@@ -1244,19 +1246,25 @@
             {
               "name": "path",
               "description": "The folder on the SAS server.",
-              "schema": { "type": "string" },
+              "schema": {
+                "type": "string"
+              },
               "required": true
             },
             {
               "name": "sessionId",
               "description": "The console whose SAS server to look at, from SAS.agent.listSessions. Defaults to the foreground SAS console.",
-              "schema": { "type": "string" },
+              "schema": {
+                "type": "string"
+              },
               "required": false
             },
             {
               "name": "limit",
               "description": "The most entries to return (default 500, at most 5000).",
-              "schema": { "type": "number" },
+              "schema": {
+                "type": "number"
+              },
               "required": false
             }
           ],
@@ -1274,19 +1282,25 @@
             {
               "name": "path",
               "description": "The file on the SAS server.",
-              "schema": { "type": "string" },
+              "schema": {
+                "type": "string"
+              },
               "required": true
             },
             {
               "name": "sessionId",
               "description": "The console whose SAS server to read from, from SAS.agent.listSessions. Defaults to the foreground SAS console.",
-              "schema": { "type": "string" },
+              "schema": {
+                "type": "string"
+              },
               "required": false
             },
             {
               "name": "maxLines",
               "description": "The most lines to return (default 200, at most 2000).",
-              "schema": { "type": "number" },
+              "schema": {
+                "type": "number"
+              },
               "required": false
             }
           ],
@@ -1304,13 +1318,17 @@
             {
               "name": "code",
               "description": "The SAS code to run, e.g. 'proc means data=sashelp.class; run;'.",
-              "schema": { "type": "string" },
+              "schema": {
+                "type": "string"
+              },
               "required": true
             },
             {
               "name": "sessionId",
               "description": "The console to run in, from SAS.agent.listSessions. Defaults to the foreground SAS console.",
-              "schema": { "type": "string" },
+              "schema": {
+                "type": "string"
+              },
               "required": false
             }
           ],

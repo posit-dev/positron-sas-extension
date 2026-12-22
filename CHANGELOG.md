@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.9.0 - 2026-12-22
+
+Based on SAS Extension for VS Code 1.22.0 (tag v1.22.0).
+
 ### Features
 
 - The **Clinical Acceleration** activity bar icon is now the SAS swirl with a small flask. The flask alone looked like the **Testing** icon ([#297](https://github.com/posit-dev/positron-sas-extension/issues/297))
