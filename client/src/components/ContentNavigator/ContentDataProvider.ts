@@ -42,6 +42,8 @@ import { SubscriptionProvider } from "../SubscriptionProvider";
 import { viyaHeader } from "../effectiveUser";
 import { bindUserDescription } from "../effectiveUserView";
 import { ConnectionType, ViyaProfile } from "../profile";
+import { writeBesideContent } from "../programOutput/content";
+import type { ProgramOutput, WriteResult } from "../programOutput/core";
 import { ContentModel } from "./ContentModel";
 import {
   FAVORITES_FOLDER_TYPE,
@@ -426,6 +428,17 @@ class ContentDataProvider
     }
     await this.ensureConnected();
     return this.model.saveContentToUri(uri, content);
+  }
+
+  /** Write a background job's output beside a program of this view (#263). */
+  public async writeProgramOutput(
+    program: Uri,
+    output: ProgramOutput,
+  ): Promise<WriteResult> {
+    await this.ensureConnected();
+    const result = await writeBesideContent(this.model, program, output);
+    this.refresh();
+    return result;
   }
 
   public async deleteResource(item: ContentItem): Promise<boolean> {

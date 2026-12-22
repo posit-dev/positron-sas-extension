@@ -20,12 +20,10 @@ import {
   workspace,
 } from "vscode";
 
+import { profileConfig } from "../commands/profile";
 import { bindUserDescription } from "../components/effectiveUserView";
 import { GroupedTreeView } from "../components/groupedTree";
-import {
-  isSaveNextToProgramEnabled,
-  saveProgramOutput,
-} from "../components/programOutput";
+import { saveProgramOutput, warnNotSaved } from "../components/programOutput";
 import { ViyaConnection } from "../viya/connection";
 import { getActiveViyaEndpoint } from "../viya/endpoint";
 import { ServiceAvailability, probeService } from "../viya/probe";
@@ -105,11 +103,12 @@ export class BackgroundJobs implements Disposable {
   /** Jobs submitted in this window, to notify about when they end. */
   private readonly watched = new Map<string, JobsBackend>();
   /**
-   * The saved program of each job submitted in this window, when its output
-   * is to be written beside it (SAS.output.saveNextToProgram, #255), and for
-   * Run Again. Selections and unsaved editors have none.
+   * The saved program of each job submitted in this window, to write the
+   * job's output beside it (#263), also after Run Again. Selections and
+   * unsaved editors have none. The connection profile tells whose SAS Content
+   * or SAS Server the program is in.
    */
-  private readonly programs = new Map<string, Uri>();
+  private readonly programs = new Map<string, { uri: Uri; profile: string }>();
   private readonly log: (message: string) => void;
   private watchTimer: ReturnType<typeof setInterval> | undefined;
 
@@ -683,7 +682,10 @@ export class BackgroundJobs implements Disposable {
     this.provider.upsert(job);
     this.watch(job, backend);
     if (program) {
-      this.programs.set(job.id, program);
+      this.programs.set(job.id, {
+        uri: program,
+        profile: profileConfig.getActiveProfile(),
+      });
     }
     const choice = await window.showInformationMessage(
       l10n.t(BackgroundJobMessages.Submitted, { name }),
@@ -889,19 +891,27 @@ export class BackgroundJobs implements Disposable {
   }
 
   private programOfRun(jobId: string): Uri | undefined {
-    return this.programs.get(jobId);
+    return this.programs.get(jobId)?.uri;
   }
 
   /**
    * Write the log, listing and HTML of a job that ended beside its program,
-   * when the setting is on (#255).
+   * as SAS Studio does (#263).
    */
   private async saveOutput(
     job: ExecutionJob,
     backend: JobsBackend,
-    program: Uri,
+    { uri, profile }: { uri: Uri; profile: string },
   ): Promise<void> {
-    if (!isSaveNextToProgramEnabled()) {
+    // The same folder path on another profile's server is another folder.
+    if (
+      uri.scheme.startsWith("sas") &&
+      profile !== profileConfig.getActiveProfile()
+    ) {
+      warnNotSaved(
+        uri,
+        l10n.t("the connection profile changed while the job ran"),
+      );
       return;
     }
     try {
@@ -910,7 +920,7 @@ export class BackgroundJobs implements Disposable {
           `Could not read the ${part} of ${job.id}: ${backgroundJobErrorMessage(error)}`,
         ),
       );
-      await saveProgramOutput(program, output);
+      await saveProgramOutput(uri, output, { backgroundJob: true });
     } catch (error) {
       this.log(
         `Could not save the output of ${job.id}: ${backgroundJobErrorMessage(error)}`,

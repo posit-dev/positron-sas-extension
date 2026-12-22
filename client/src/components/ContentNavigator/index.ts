@@ -30,6 +30,7 @@ import {
   ProfileWithFileRootOptions,
   hasActiveProfileChanged,
 } from "../profile";
+import { registerContentWriter } from "../programOutput";
 import { treeViewSelections } from "../utils/treeViewSelections";
 import ContentAdapterFactory from "./ContentAdapterFactory";
 import ContentDataProvider from "./ContentDataProvider";
@@ -106,6 +107,9 @@ class ContentNavigator implements SubscriptionProvider {
     workspace.registerTextDocumentContentProvider(
       `${config.sourceType}ReadOnly`,
       this.contentDataProvider,
+    );
+    registerContentWriter(config.sourceType, (program, output) =>
+      this.contentDataProvider.writeProgramOutput(program, output),
     );
 
     // Remove any image preview cache files left behind by a previous session
